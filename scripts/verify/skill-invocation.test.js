@@ -21,10 +21,14 @@ function validate(compatibility, invocation, claudeFlag, policy) {
 }
 
 const both = ["claude-code", "codex"];
+const allHosts = ["claude-code", "codex", "antigravity"];
 const disabledPolicy = "policy:\n  allow_implicit_invocation: false\n";
 assert.match(validate(both, "explicit-only", true), /codex.*disable implicit invocation/i);
 assert.match(validate(both, "explicit-only", false, disabledPolicy), /claude-code.*disable implicit invocation/i);
 assert.equal(validate(both, "explicit-only", true, disabledPolicy), "");
+assert.equal(validate(allHosts, "explicit-only", true, disabledPolicy), "");
+assert.equal(validate(allHosts, "implicit", false), "");
+assert.equal(validate(["antigravity"], "explicit-only", false), "");
 assert.equal(validate(["claude-code"], "explicit-only", true), "");
 assert.equal(validate(["codex"], "explicit-only", false, disabledPolicy), "");
 assert.match(validate(["codex"], "explicit-only", false,

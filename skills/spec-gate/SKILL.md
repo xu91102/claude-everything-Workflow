@@ -1,6 +1,6 @@
 ---
 name: spec-gate
-description: Create and self-review a formal Spec for explicit or costly-to-reverse work; wait for approval.
+description: Create and self-review a formal Spec (/to-spec) for explicit or costly-to-reverse work; wait for approval.
 ---
 
 # Spec Gate

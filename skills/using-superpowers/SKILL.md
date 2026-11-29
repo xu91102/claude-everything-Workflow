@@ -13,6 +13,7 @@ description: Route engineering delivery and explicitly requested engineering wor
 - 选最短适用路径，只读当前阶段需要的 Skill，不预加载整条链路；简短说明选择后即执行。
 - 显式请求某一专职能力（如 `grilling`、`feature-acceptance`、`handoff`、`triage`、`prototype`、`improve-codebase-architecture`、`resolving-merge-conflicts`、`test-driven-development`、`code-review`）时，宿主按各 Skill 的 `description` 直接匹配，不再逐条在路由表重复列出。
 - 复杂度本身不触发额外门禁；`handoff`、`triage`、`improve-codebase-architecture` 仅在用户明确请求时使用。
+- 需要多份规则或引用时同一轮并发读取，避免分轮串行拉长冷启动；低风险极小改动（1–2 文件、明确验收且无高风险边界）可直接按 `rules/01-base.md` 与 `rules/common/testing.md` 实施，仍须完成独立审查与验证。
 
 ## 三条交付通道
 

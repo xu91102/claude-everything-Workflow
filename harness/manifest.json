@@ -9,7 +9,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -21,7 +22,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -33,7 +35,8 @@
       "version": "2.1.0",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -45,7 +48,8 @@
       "version": "0.1.2",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -57,7 +61,8 @@
       "version": "0.1.2",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -69,7 +74,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -81,7 +87,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -93,7 +100,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "explicit-only"
@@ -105,7 +113,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -117,7 +126,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -129,7 +139,8 @@
       "version": "0.1.0",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -141,7 +152,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -153,7 +165,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -165,7 +178,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -177,7 +191,8 @@
       "version": "0.1.0",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -189,7 +204,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -201,7 +217,8 @@
       "version": "0.1.3",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"
@@ -213,7 +230,8 @@
       "version": "0.1.1",
       "compatibility": [
         "claude-code",
-        "codex"
+        "codex",
+        "antigravity"
       ],
       "allowedTools": null,
       "invocation": "implicit"

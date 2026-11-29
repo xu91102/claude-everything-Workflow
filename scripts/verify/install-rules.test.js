@@ -664,13 +664,41 @@ function checkInstallerEntrypoint() {
   assert.equal(fs.existsSync(path.join(agRoot, "skills/README.md")), false);
   const agSkills = fs.readdirSync(path.join(agRoot, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory());
-  assert.equal(agSkills.length, 22);
+  assert.equal(agSkills.length, 19);
+  for (const relocated of ["implement", "to-spec", "continuous-learning-v2"]) {
+    assert.equal(
+      fs.existsSync(path.join(agRoot, "skills", relocated)),
+      false,
+      `Antigravity must not expose redundant top-level skills/${relocated}`,
+    );
+  }
+  for (const relRef of [
+    "references/skills/implement/SKILL.md",
+    "references/skills/implement/references/ticket-delivery.md",
+    "references/skills/implement/references/parallel-delivery.md",
+    "references/skills/continuous-learning-v2/SKILL.md",
+    "references/skills/continuous-learning-v2/hooks/observe-v2.js",
+  ]) {
+    assert.equal(fs.existsSync(path.join(agRoot, relRef)), true, `missing relocated file: ${relRef}`);
+  }
   for (const dir of agSkills) {
     const skillMd = read(path.join(agRoot, "skills", dir.name, "SKILL.md"));
     assert.match(skillMd, new RegExp(`^---\\nname: ${dir.name}\\ndescription: .+`, "m"));
   }
   assert.doesNotMatch(read(path.join(agRoot, "skills/pr/SKILL.md")), /\$ARGUMENTS/);
   assert.doesNotMatch(read(path.join(agRoot, "skills/learn/SKILL.md")), /\$ARGUMENTS/);
+  assert.match(
+    read(path.join(agRoot, "skills/using-superpowers/SKILL.md")),
+    /read-reference ~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/skills\/implement\/SKILL\.md/,
+  );
+  assert.match(
+    read(path.join(agRoot, "skills/learn/SKILL.md")),
+    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/skills\/continuous-learning-v2\/SKILL\.md/,
+  );
+  assert.match(
+    read(path.join(agRoot, "references/rules/common/agent-orchestration.md")),
+    /plugins\/claude-everything-workflow\/references\/skills\/implement\/references\/parallel-delivery\.md/,
+  );
   assert.equal(fs.existsSync(path.join(agRoot, "agents")), false,
     "Antigravity plugin must not install retired agents directory");
   assert.equal(fs.existsSync(path.join(agRoot, "references/agents")), false,
@@ -703,7 +731,11 @@ function checkInstallerEntrypoint() {
     read(path.join(agRoot, "references/rules/05-git-workflow.md")),
     /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/pr\/SKILL\.md/,
   );
-  assert.doesNotMatch(read(path.join(agRoot, "skills/continuous-learning-v2/SKILL.md")), /`commands\/`/);
+  assert.doesNotMatch(read(path.join(agRoot, "references/skills/continuous-learning-v2/SKILL.md")), /`commands\/`/);
+  assert.match(
+    read(path.join(agRoot, "references/skills/continuous-learning-v2/SKILL.md")),
+    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/learn\/SKILL\.md/,
+  );
 
   // Re-running Antigravity install with unchanged files must not create a spurious backup.
   const agBackups = path.join(agRoot, BACKUP_ROOT_NAME);
@@ -954,6 +986,53 @@ function checkAntigravityEdgeCases() {
       fs.existsSync(path.join(noRsyncProfile, ".gemini/config/plugins/claude-everything-workflow/plugin.json")),
       true,
     );
+  }
+
+  // 7. Upgrade cleanup removes legacy top-level relocated/skipped skills safely.
+  {
+    const upgradeHome = path.join(tempRoot, "ag-relocate-upgrade-home");
+    const upgradePlugin = path.join(upgradeHome, ".gemini/config/plugins/claude-everything-workflow");
+    const outsideTarget = path.join(tempRoot, "ag-outside-tospec");
+    fs.mkdirSync(outsideTarget, { recursive: true });
+    fs.writeFileSync(path.join(outsideTarget, "SKILL.md"), "Outside content must stay\n");
+
+    const legacyImplement = path.join(upgradePlugin, "skills/implement");
+    const legacyClv2 = path.join(upgradePlugin, "skills/continuous-learning-v2");
+    fs.mkdirSync(path.join(legacyImplement, "references"), { recursive: true });
+    fs.mkdirSync(path.join(legacyClv2, "hooks"), { recursive: true });
+    fs.writeFileSync(path.join(legacyImplement, "SKILL.md"), "Old implement\n");
+    fs.writeFileSync(path.join(legacyImplement, "references/ticket-delivery.md"), "Old ref\n");
+    fs.writeFileSync(path.join(legacyImplement, "personal-notes.md"), "Keep personal notes\n");
+    fs.writeFileSync(path.join(legacyClv2, "SKILL.md"), "Old clv2\n");
+    fs.writeFileSync(path.join(legacyClv2, "hooks/observe-v2.js"), "Old hook\n");
+    fs.symlinkSync(
+      outsideTarget,
+      path.join(upgradePlugin, "skills/to-spec"),
+      process.platform === "win32" ? "junction" : "dir",
+    );
+
+    installAntigravity({ sourceRoot, homeDir: upgradeHome, dryRun: true, log: () => {} });
+    assert.equal(fs.existsSync(path.join(legacyImplement, "SKILL.md")), true, "dry-run must not delete legacy files");
+    assert.equal(fs.existsSync(path.join(legacyClv2, "SKILL.md")), true, "dry-run must not delete legacy clv2");
+
+    installAntigravity({ sourceRoot, homeDir: upgradeHome, log: () => {} });
+    assert.equal(fs.existsSync(path.join(legacyImplement, "SKILL.md")), false);
+    assert.equal(fs.existsSync(path.join(legacyImplement, "references/ticket-delivery.md")), false);
+    assert.equal(read(path.join(legacyImplement, "personal-notes.md")), "Keep personal notes\n");
+    assert.equal(fs.existsSync(legacyClv2), false);
+    assert.equal(read(path.join(outsideTarget, "SKILL.md")), "Outside content must stay\n");
+    assert.equal(fs.lstatSync(path.join(upgradePlugin, "skills/to-spec")).isSymbolicLink(), true);
+
+    // Non-symlink legacy skills/to-spec/SKILL.md is also removed on upgrade.
+    const toSpecHome = path.join(tempRoot, "ag-tospec-upgrade-home");
+    const legacyToSpec = path.join(
+      toSpecHome,
+      ".gemini/config/plugins/claude-everything-workflow/skills/to-spec",
+    );
+    fs.mkdirSync(legacyToSpec, { recursive: true });
+    fs.writeFileSync(path.join(legacyToSpec, "SKILL.md"), "Old to-spec\n");
+    installAntigravity({ sourceRoot, homeDir: toSpecHome, log: () => {} });
+    assert.equal(fs.existsSync(legacyToSpec), false);
   }
 }
 
