@@ -161,7 +161,6 @@ function Install-SharedDirs {
     param([string]$Destination)
 
     $dirs = @(
-        "agents",
         "commands",
         "scripts",
         "hooks",

@@ -113,7 +113,6 @@ function checkReadmeTreePaths() {
 
   const ignored = new Set([
     "claude-everything-Workflow",
-    "agents/...",
   ]);
   const stack = [];
 
@@ -169,7 +168,6 @@ function checkPackageOnlyLists(ps, sh) {
 
 function checkInstallerSurface(ps, sh) {
   const sharedDirs = [
-    "agents",
     "commands",
     "scripts",
     "hooks",
@@ -208,6 +206,12 @@ function checkInstallerSurface(ps, sh) {
   }
   if (sh.includes('copy_dir homunculus "$dest"')) {
     fail("scripts/install.sh should not install removed homunculus directory");
+  }
+  if (/^\s*"agents",?$/m.test(ps)) {
+    fail("scripts/install.ps1 should not install retired agents directory");
+  }
+  if (sh.includes('copy_dir agents "$dest"')) {
+    fail("scripts/install.sh should not install retired agents directory");
   }
   const retiredCommands = [
     "e2e.md", "evolve.md", "grill.md", "harness-audit.md", "instinct-status.md",
@@ -739,7 +743,6 @@ function checkRouterTargets() {
       }
 
       const token = target
-        .replace(/^agents\//, "")
         .replace(/^skills\//, "skills/")
         .replace(/\.md$/, "")
         .replace(/\/SKILL$/, "");
@@ -769,12 +772,14 @@ function checkNpmPackageSurface() {
   if (!packageFiles.includes("README.zh-CN.md")) {
     fail("package.json should publish README.zh-CN.md so the language link works in the package");
   }
-  const publishesHomunculus = packageFiles.some((file) => {
-    const normalized = file.replace(/\\/g, "/").replace(/^\.\//, "");
-    return normalized === "homunculus" || normalized.startsWith("homunculus/");
-  });
-  if (publishesHomunculus) {
-    fail("package.json should not publish removed homunculus directory");
+  for (const retiredDir of ["homunculus", "agents"]) {
+    const publishesRetired = packageFiles.some((file) => {
+      const normalized = file.replace(/\\/g, "/").replace(/^\.\//, "");
+      return normalized === retiredDir || normalized.startsWith(`${retiredDir}/`);
+    });
+    if (publishesRetired) {
+      fail(`package.json should not publish retired ${retiredDir} directory`);
+    }
   }
 
   const cliHelp = spawnSync(

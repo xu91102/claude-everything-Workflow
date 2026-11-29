@@ -30,6 +30,12 @@ const RETIRED_RULE_PATHS = [
 ];
 const RETIRED_AGENT_PATHS = [
   "agents/harness-optimizer.md",
+  "agents/database-reviewer.md",
+  "agents/e2e-runner.md",
+  "agents/refactor-cleaner.md",
+  "agents/security-reviewer.md",
+  "references/agents/refactor-cleaner.md",
+  "references/agents/security-reviewer.md",
 ];
 
 function checkRouterBudget({ exists, read, fail }) {
