@@ -161,7 +161,6 @@ require_rsync() {
 install_shared_dirs() {
     local dest="$1"
 
-    copy_dir agents "$dest"
     copy_dir commands "$dest"
     copy_dir scripts "$dest"
     copy_dir hooks "$dest"

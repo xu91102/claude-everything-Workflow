@@ -19,27 +19,6 @@ const PLUGIN_NAME = "claude-everything-workflow";
 const PLUGIN_SUBPATH = path.posix.join(".gemini/config/plugins", PLUGIN_NAME);
 const PLUGIN_HOME_REF = `~/.gemini/config/plugins/${PLUGIN_NAME}`;
 
-const DEFAULT_ANTIGRAVITY_TOOLS = [
-  "read_file",
-  "edit_file",
-  "write_file",
-  "run_command",
-  "manage_task",
-  "search_web",
-];
-
-const TOOL_MAP = {
-  Read: ["read_file"],
-  Glob: ["read_file"],
-  Grep: ["read_file"],
-  Edit: ["edit_file"],
-  MultiEdit: ["edit_file"],
-  Write: ["write_file"],
-  Bash: ["run_command", "manage_task"],
-  WebSearch: ["search_web"],
-  WebFetch: ["search_web"],
-};
-
 function lstatIfExists(target) {
   try {
     return fs.lstatSync(target);
@@ -166,30 +145,6 @@ function parseFrontmatter(text) {
     i += 1;
   }
   return { data, body: match[2] };
-}
-
-function mapTools(rawTools, agentFile = "agent") {
-  if (rawTools === undefined) {
-    return [...DEFAULT_ANTIGRAVITY_TOOLS];
-  }
-  if (!Array.isArray(rawTools)) {
-    throw new Error(`agents/${agentFile} declares invalid tools field`);
-  }
-  const mapped = [];
-  const seen = new Set();
-  for (const tool of rawTools) {
-    const targets = TOOL_MAP[tool] || (DEFAULT_ANTIGRAVITY_TOOLS.includes(tool) ? [tool] : []);
-    for (const target of targets) {
-      if (!seen.has(target)) {
-        seen.add(target);
-        mapped.push(target);
-      }
-    }
-  }
-  if (mapped.length === 0) {
-    throw new Error(`agents/${agentFile} declares no supported Antigravity tools`);
-  }
-  return mapped;
 }
 
 function normalizeRepoUrl(repo) {
@@ -322,43 +277,6 @@ function buildCommandSkills(sourceRoot) {
   return generated;
 }
 
-function buildAgentFiles(sourceRoot) {
-  const agentsDir = path.join(sourceRoot, "agents");
-  if (!fs.existsSync(agentsDir)) return [];
-  const generated = [];
-  for (const entry of fs.readdirSync(agentsDir, { withFileTypes: true })) {
-    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-    const raw = fs.readFileSync(path.join(agentsDir, entry.name), "utf8");
-    const { data, body } = parseFrontmatter(raw);
-    if (
-      !data ||
-      typeof data.name !== "string" ||
-      !data.name.trim() ||
-      typeof data.description !== "string" ||
-      !data.description.trim()
-    ) {
-      throw new Error(`agents/${entry.name} missing name or description`);
-    }
-    const tools = mapTools(data.tools, entry.name);
-    const updatedBody = body
-      .replace(/`(skills\/[^`\s]+)`/g, (_, target) => `\`${PLUGIN_HOME_REF}/${target}\``)
-      .replace(/`(references\/agents\/[^`\s]+)`/g, (_, target) => `\`${PLUGIN_HOME_REF}/${target}\``)
-      .replace(/^\n+/, "");
-    const frontmatter = [
-      `name: ${data.name}`,
-      `description: ${JSON.stringify(data.description)}`,
-      "subagent: true",
-      "mainAgent: false",
-      `tools: [${tools.join(", ")}]`,
-    ].join("\n");
-    generated.push({
-      relative: path.posix.join("agents", entry.name),
-      content: `---\n${frontmatter}\n---\n\n${updatedBody}`,
-    });
-  }
-  return generated;
-}
-
 function runRetiredSkillCleanup(sourceRoot, pluginRoot, dryRun, log) {
   const script = path.join(sourceRoot, "scripts/cleanup-retired-skills.js");
   const args = [script, pluginRoot];
@@ -401,7 +319,6 @@ function installAntigravity({
     return { srcPath, relPath, mode: fs.statSync(srcPath).mode & 0o777 };
   });
   const commandSkills = buildCommandSkills(sourceRoot);
-  const agentFiles = buildAgentFiles(sourceRoot);
 
   const managedPaths = [
     BACKUP_ROOT_NAME,
@@ -414,7 +331,6 @@ function installAntigravity({
     ...learningFiles.map((item) => item.relPath),
     ...hookFiles.map((item) => item.relPath),
     ...commandSkills.map((item) => item.relative),
-    ...agentFiles.map((item) => item.relative),
   ];
 
   // Validate every target before the first write; checkedPath refuses symlinks.
@@ -474,7 +390,7 @@ function installAntigravity({
       log,
     });
   }
-  for (const item of [...commandSkills, ...agentFiles]) {
+  for (const item of commandSkills) {
     writeManagedFile({
       pluginRoot,
       relative: item.relative,
@@ -505,7 +421,7 @@ function installAntigravity({
   return pluginRoot;
 }
 
-module.exports = { PLUGIN_SUBPATH, installAntigravity, parseFrontmatter, mapTools };
+module.exports = { PLUGIN_SUBPATH, installAntigravity, parseFrontmatter };
 
 function parseCli(argv) {
   let dryRun = false;

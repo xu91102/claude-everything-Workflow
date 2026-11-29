@@ -1,6 +1,6 @@
 # 插件安装与更新
 
-CEW 提供 Claude Code 和 Codex 两种插件清单，复用仓库现有 `skills/`、`commands/`、`agents/`、规则及脚本，不维护另一套工作流副本。npm 安装方式继续保留。
+CEW 提供 Claude Code 和 Codex 两种插件清单，复用仓库现有 `skills/`、`commands/`、规则及脚本，不维护另一套工作流副本。npm 安装方式继续保留。
 
 下列 GitHub 安装命令需要本次插件文件已经合并并推送到远端；本地开发可先按本文末尾验证。
 
@@ -69,7 +69,6 @@ npx claude-everything-workflow install --antigravity-only
 - `hooks.json` & `hooks/`：注册 Antigravity 原生 `PreToolUse`（`run_command`）提交密钥与质量拦截钩子，沿用 `ECC_HOOK_PROFILE`、`ECC_DISABLED_HOOKS` 控制；不自动启用 Claude Code 专用编辑/观察 hooks。
 - `rules/AGENTS.md`：唯一的常驻入口规则，指引按需读取 `references/rules/` 下的基础规则与 `common/` 专项规则。
 - `skills/`：同步全部工作流技能，并把非重复命令（`pr`、`verify`、`to-spec`、`learn`）转换为原生技能，同时把内部 `commands/` 引用改写为插件内技能路径；自动清理已退役技能。
-- `agents/`：转换工具名称与插件内引用路径为 Antigravity 原生子代理格式。
 - `references/rules/02-implementation.md`：采用与 Codex 相同的 Git 三方合并机制，升级时保留个人修改。
 
 若本机存在旧版 `~/.gemini/AGENTS.md`，安装器不会自动删除，仅在输出中提示手动确认。

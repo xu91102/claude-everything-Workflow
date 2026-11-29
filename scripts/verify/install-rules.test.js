@@ -7,7 +7,7 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { spawnSync } = require("node:child_process");
 const { installRules, finalizeBackups, BACKUP_ROOT_NAME } = require("../install-rules");
-const { installAntigravity, parseFrontmatter, mapTools } = require("../install-antigravity");
+const { installAntigravity, parseFrontmatter } = require("../install-antigravity");
 
 const sourceRoot = path.resolve(__dirname, "../..");
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "cew-rules-"));
@@ -405,6 +405,46 @@ function checkRetiredAgentCleanup() {
     assert.match(linkRun.stdout, /Preserving symlinked retired agent:/);
     assert.equal(read(linkedFileTarget), original);
   }
+
+  // Retired reference cleanup: remove unmodified, preserve customized and symlinked, remove empty subdir.
+  const refAgents = path.join(fixture, "references/agents");
+  const refName = "security-reviewer.md";
+  const refRel = `agents/${refName}`;
+  const refTarget = path.join(refAgents, refName);
+  fs.mkdirSync(refAgents, { recursive: true });
+  const refManifest = JSON.parse(read(path.join(sourceRoot, "scripts/retired-skill-files.json")));
+  refManifest.retired_reference_hashes = {
+    [refRel]: [crypto.createHash("sha256").update(original).digest("hex")],
+  };
+  fs.writeFileSync(path.join(fixture, "retired-skill-files.json"), JSON.stringify(refManifest));
+  fs.writeFileSync(refTarget, original.replace("\n", "\r\n"));
+  run("--dry-run");
+  assert.equal(read(refTarget), original);
+  run();
+  assert.equal(fs.existsSync(refTarget), false, "remove unmodified retired reference on upgrade");
+  assert.equal(fs.existsSync(refAgents), false, "remove empty retired reference subdir");
+  assert.equal(fs.existsSync(path.join(fixture, "references")), true, "keep references/ root");
+
+  fs.mkdirSync(refAgents, { recursive: true });
+  fs.writeFileSync(refTarget, original + "Custom checklist\n");
+  run();
+  assert.equal(read(refTarget), original + "Custom checklist\n");
+
+  const refOutside = path.join(fixture, "personal-ref-agents");
+  fs.mkdirSync(refOutside, { recursive: true });
+  fs.writeFileSync(path.join(refOutside, refName), original);
+  fs.rmSync(refAgents, { recursive: true, force: true });
+  fs.symlinkSync(refOutside, refAgents, process.platform === "win32" ? "junction" : "dir");
+  run();
+  assert.equal(read(path.join(refOutside, refName)), original, "preserve symlinked retired reference dir");
+
+  // Reject invalid retired_reference_hashes / retired_agent_hashes (including explicit null).
+  for (const field of ["retired_agent_hashes", "retired_reference_hashes"]) {
+    const badManifest = { ...refManifest, [field]: null };
+    fs.writeFileSync(path.join(fixture, "retired-skill-files.json"), JSON.stringify(badManifest));
+    const invalidRes = spawnSync(process.execPath, [cleanup, "--validate"], { encoding: "utf8" });
+    assert.notEqual(invalidRes.status, 0, `${field}: null must fail manifest validation`);
+  }
 }
 
 function checkInstallerEntrypoint() {
@@ -631,23 +671,16 @@ function checkInstallerEntrypoint() {
   }
   assert.doesNotMatch(read(path.join(agRoot, "skills/pr/SKILL.md")), /\$ARGUMENTS/);
   assert.doesNotMatch(read(path.join(agRoot, "skills/learn/SKILL.md")), /\$ARGUMENTS/);
-  const agAgents = fs.readdirSync(path.join(agRoot, "agents")).sort();
-  const expectedAgents = ["database-reviewer.md", "e2e-runner.md", "refactor-cleaner.md", "security-reviewer.md"];
-  assert.deepEqual(agAgents, expectedAgents);
+  assert.equal(fs.existsSync(path.join(agRoot, "agents")), false,
+    "Antigravity plugin must not install retired agents directory");
+  assert.equal(fs.existsSync(path.join(agRoot, "references/agents")), false,
+    "Antigravity plugin must not install retired references/agents directory");
   for (const host of [".claude", ".codex"]) {
-    assert.deepEqual(fs.readdirSync(path.join(profile, host, "agents")).sort(), expectedAgents);
+    assert.equal(fs.existsSync(path.join(profile, host, "agents")), false,
+      `${host} installer must not install retired agents directory`);
+    assert.equal(fs.existsSync(path.join(profile, host, "references/agents")), false,
+      `${host} installer must not install retired references/agents directory`);
   }
-  for (const agentFile of agAgents) {
-    const body = read(path.join(agRoot, "agents", agentFile));
-    assert.match(body, /^subagent: true$/m);
-    assert.match(body, /^mainAgent: false$/m);
-    assert.match(body, /^tools: \[/m);
-    assert.doesNotMatch(body, /^model:/m);
-  }
-  assert.match(read(path.join(agRoot, "agents/e2e-runner.md")),
-    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/feature-acceptance\/references\/e2e-testing\.md/);
-  assert.match(read(path.join(agRoot, "agents/security-reviewer.md")),
-    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/agents\/security-reviewer\.md/);
   assert.equal(fs.existsSync(path.join(agRoot, "scripts/learning/projects.js")), true);
   assert.equal(fs.existsSync(path.join(agRoot, "harness/manifest.json")), true);
   assert.equal(fs.existsSync(path.join(agRoot, "scripts/install-antigravity.js")), false);
@@ -884,13 +917,9 @@ function checkAntigravityEdgeCases() {
   const linkedPlugin = installAntigravity({ sourceRoot, homeDir: linkedHome, log: () => {} });
   assert.equal(fs.existsSync(path.join(linkedPlugin, "plugin.json")), true);
 
-  // 4. Zero-indent YAML lists parse cleanly; invalid/unmapped explicit tools throw instead of fail-open.
+  // 4. Zero-indent YAML lists parse cleanly.
   const parsedList = parseFrontmatter("---\nname: demo\ntools:\n- Read\n- Grep\n---\n\nBody\n");
   assert.deepEqual(parsedList.data.tools, ["Read", "Grep"]);
-  assert.deepEqual(mapTools(["Read", "Grep"], "demo.md"), ["read_file"]);
-  assert.throws(() => mapTools(["UnknownTool"], "demo.md"), /no supported Antigravity tools/);
-  assert.throws(() => mapTools([], "demo.md"), /no supported Antigravity tools/);
-  assert.throws(() => mapTools("Read", "demo.md"), /invalid tools/);
 
   // 5. Reject "." as --backup-id in both CLI entrypoints.
   for (const script of ["scripts/install-rules.js", "scripts/install-antigravity.js"]) {

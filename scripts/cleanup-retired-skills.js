@@ -25,6 +25,20 @@ function isSafeRelative(value) {
   );
 }
 
+function validateHashMap(rawMap, label, isValidKey) {
+  const entries = rawMap === undefined ? {} : rawMap;
+  if (!entries || typeof entries !== "object" || Array.isArray(entries)) {
+    throw new Error(`Invalid retired ${label} manifest`);
+  }
+  for (const [key, hashes] of Object.entries(entries)) {
+    if (!isValidKey(key) || !Array.isArray(hashes) || hashes.length === 0 ||
+        !hashes.every((hash) => typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash))) {
+      throw new Error(`Invalid retired ${label} entry: ${key}`);
+    }
+  }
+  return Object.entries(entries);
+}
+
 function validateManifest(manifest) {
   if (
     !manifest ||
@@ -46,15 +60,17 @@ function validateManifest(manifest) {
       throw new Error(`Invalid retired skill entry: ${skill}`);
     }
   }
-  const agents = manifest.retired_agent_hashes === undefined ? {} : manifest.retired_agent_hashes;
-  if (!agents || typeof agents !== "object" || Array.isArray(agents)) throw new Error("Invalid retired agent manifest");
-  for (const [name, hashes] of Object.entries(agents)) {
-    if (!/^[a-z0-9-]+\.md$/.test(name) || !Array.isArray(hashes) || hashes.length === 0 ||
-        !hashes.every((hash) => typeof hash === "string" && /^[a-f0-9]{64}$/.test(hash))) {
-      throw new Error(`Invalid retired agent entry: ${name}`);
-    }
-  }
-  return { skills: entries, agents: Object.entries(agents) };
+  const agents = validateHashMap(
+    manifest.retired_agent_hashes,
+    "agent",
+    (name) => /^[a-z0-9-]+\.md$/.test(name),
+  );
+  const references = validateHashMap(
+    manifest.retired_reference_hashes,
+    "reference",
+    (relative) => isSafeRelative(relative) && relative.endsWith(".md"),
+  );
+  return { skills: entries, agents, references };
 }
 
 function lstatIfExists(target) {
@@ -177,26 +193,39 @@ function cleanupSkill({ installRoot, skill, knownFiles, dryRun }) {
   }
 }
 
-function cleanupRetiredAgents(installRoot, agents, dryRun) {
-  const directory = path.join(installRoot, "agents");
-  if (lstatIfExists(installRoot)?.isSymbolicLink() || !lstatIfExists(directory)?.isDirectory()) return;
-  for (const [name, hashes] of agents) {
-    const target = path.join(directory, name);
+function cleanupHashedFiles({ installRoot, subDir, entries, label, removeEmptyParents, dryRun }) {
+  const rootDir = path.join(installRoot, subDir);
+  if (lstatIfExists(installRoot)?.isSymbolicLink()) return;
+  const dirStat = lstatIfExists(rootDir);
+  if (!dirStat) return;
+  if (dirStat.isSymbolicLink() || !dirStat.isDirectory()) return;
+
+  const directories = new Set();
+  for (const [relative, hashes] of entries) {
+    const target = path.join(rootDir, relative);
+    if (removeEmptyParents) collectKnownDirectories(rootDir, relative, directories);
+    if (hasSymlinkParent(rootDir, target)) {
+      writeLine(`Preserving retired ${label} through symlink: ${target}`);
+      continue;
+    }
     const stat = lstatIfExists(target);
     if (!stat) continue;
     if (stat.isSymbolicLink()) {
-      writeLine(`Preserving symlinked retired agent: ${target}`);
+      writeLine(`Preserving symlinked retired ${label}: ${target}`);
       continue;
     }
     if (!stat.isFile()) continue;
-    // SHA-256 of LF text, including the distinct files generated for Antigravity.
+    // SHA-256 of LF text, including host-transformed copies generated for Antigravity.
     const text = fs.readFileSync(target, "utf8").replace(/\r\n/g, "\n");
     if (!hashes.includes(createHash("sha256").update(text).digest("hex"))) {
-      writeLine(`Preserving customized retired agent: ${target}`);
+      writeLine(`Preserving customized retired ${label}: ${target}`);
       continue;
     }
-    writeLine(`${dryRun ? "[dry-run] " : ""}Remove retired agent: ${target}`);
+    writeLine(`${dryRun ? "[dry-run] " : ""}Remove retired ${label}: ${target}`);
     if (!dryRun) fs.rmSync(target, { force: true });
+  }
+  if (!dryRun && removeEmptyParents) {
+    removeEmptyKnownDirectories(directories);
   }
 }
 
@@ -220,7 +249,22 @@ function main(argv = process.argv.slice(2)) {
   if (validateOnly) return 0;
 
   const installRoot = path.resolve(positional[0]);
-  cleanupRetiredAgents(installRoot, retired.agents, dryRun);
+  cleanupHashedFiles({
+    installRoot,
+    subDir: "agents",
+    entries: retired.agents,
+    label: "agent",
+    removeEmptyParents: false,
+    dryRun,
+  });
+  cleanupHashedFiles({
+    installRoot,
+    subDir: "references",
+    entries: retired.references,
+    label: "reference",
+    removeEmptyParents: true,
+    dryRun,
+  });
   const skillsRoot = path.join(installRoot, "skills");
   const skillsRootStat = lstatIfExists(skillsRoot);
   if (skillsRootStat?.isSymbolicLink()) {

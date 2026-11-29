@@ -46,7 +46,6 @@
     "docs/plugins.md",
     "evals/",
     "settings.json",
-    "agents/",
     "bin/",
     "commands/",
     "hooks/",
