@@ -9,6 +9,8 @@
   "skills": "./skills/",
   "interface": {
     "displayName": "Claude Everything Workflow",
+    "logo": "./.codex-plugin/icon.png",
+    "composerIcon": "./.codex-plugin/icon.png",
     "shortDescription": "Implement, debug, review and verify with evidence.",
     "longDescription": "Reusable engineering workflows for Claude Code and Codex, with focused rules and verification. Start with the using-superpowers skill.",
     "developerName": "xu91102",
