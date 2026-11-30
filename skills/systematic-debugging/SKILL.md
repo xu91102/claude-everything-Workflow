@@ -1,6 +1,6 @@
 ---
 name: systematic-debugging
-description: Diagnose bugs, recurring or flaky failures, slowness, and performance regressions; exclude expected TDD RED.
+description: Diagnose bugs, flaky failures, slowness, and performance regressions.
 ---
 
 # Systematic Debugging

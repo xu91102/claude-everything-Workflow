@@ -7,11 +7,11 @@ const { resolveAntigravitySkillPlan } = require("../install-antigravity");
 const ROUTER_PATH = "skills/using-superpowers/SKILL.md";
 const MAX_ROUTER_LINES = 50;
 const RESIDENT_CONTEXT_BUDGETS = {
-  maxAgentsChars: 1800,
-  maxClaudeResidentRulesChars: 5200,
-  maxImplicitSkillMetadataChars: 2200,
-  maxAntigravitySkills: 19,
-  maxAntigravitySkillMetadataChars: 2100,
+  maxAgentsChars: 1000,
+  maxClaudeResidentRulesChars: 4500,
+  maxImplicitSkillMetadataChars: 1150,
+  maxAntigravitySkills: 15,
+  maxAntigravitySkillMetadataChars: 1150,
 };
 const EXPECTED_TOP_LEVEL_RULES = [
   "01-base.md",
@@ -31,6 +31,10 @@ const RETIRED_SKILL_PATHS = [
   "skills/verification-before-completion/SKILL.md",
   "skills/subagent-driven-development/SKILL.md",
   "skills/e2e-testing/SKILL.md",
+  "skills/visual-companion/SKILL.md",
+  "skills/prototype/SKILL.md",
+  "skills/domain-modeling/SKILL.md",
+  "skills/improve-codebase-architecture/SKILL.md",
 ];
 const RETIRED_RULE_PATHS = [
   "rules/07-forbidden.md",
@@ -117,14 +121,6 @@ function checkRetiredReferences({ managedFiles, isVerifierImplementation, read, 
   }
 }
 
-function checkVisualCompanionSecurity({ requireTokens }) {
-  requireTokens("skills/visual-companion/scripts/server.cjs", [
-    "127.0.0.1",
-    "isAuthorized(req)",
-    "isAllowedWebSocketOrigin(req)",
-  ]);
-}
-
 function checkResidentContextBudget(
   { root, exists, read, fail },
   budgets = RESIDENT_CONTEXT_BUDGETS,
@@ -204,7 +200,6 @@ function runWorkflowChecks(context) {
   checkTopLevelRules(context);
   checkMergedSkillReferences(context);
   checkRetiredReferences(context);
-  checkVisualCompanionSecurity(context);
   checkResidentContextBudget(context);
 }
 

@@ -1,6 +1,6 @@
 ---
 name: handoff
-description: Create a redacted handoff for an explicitly requested fresh session or context boundary.
+description: Create redacted handoff doc for an explicit fresh session.
 ---
 
 # Handoff
@@ -11,7 +11,7 @@ Origin: `mattpocock/skills@2ab9580`, adapted to this repository's write-safety a
 
 ## Preconditions
 
-- Use only for a fresh session or an intentional prototype branch. Built-in compaction is for continuing
+- Use only for an explicitly requested fresh session. Built-in compaction is for continuing
   the same conversation at a phase boundary.
 - Create the handoff only when the user explicitly requests it or accepts a concrete handoff proposal.
   Ordinary language, `/handoff`, and `$handoff` are valid requests; do not require repeated invocation.

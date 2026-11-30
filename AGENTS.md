@@ -1,30 +1,20 @@
 # 项目配置
 
-## 用户沟通
+## 沟通
 
-- 面向用户先说结论，再说明原因、影响和下一步；不要先堆日志、内部实现或术语。
-- 默认使用日常中文。必须使用专业术语、错误码或英文缩写时，紧跟一句解释它对用户意味着什么。
-- 解释变更、故障或排查结果时，简单说明；明确区分已确认事实、推测和阻塞项。
-- 除非用户要求，不贴大段原始日志、命令或实现细节；只保留支持结论所需的最小证据。
-- 同一事实只说一次；简单任务短答，复杂任务按需展开。进展只报告新发现、阻塞和关键决定，不逐条播报工具操作。
-- 工具结果优先读取相关片段，大结果只展示摘要并保留原文入口、实际退出码和关键错误，不凭截断结果判定成功。
+- 先结论后原因与下一步；日常中文，术语/缩写紧跟通俗解释，区分事实、推测与阻塞。
+- 同一事实只说一次，简单任务短答；不逐条播报工具操作，不贴大段原始日志，大结果只报摘要、退出码与原文路径，不凭截断判通过。
 
-## 工程入口与核心红线
+## 工程入口与红线
 
-- 工程交付（实现、修复、测试、审查）先进入 `using-superpowers` 判断路径；若请求已明确命中单一专职 Skill（如排障、审查、解决冲突、验收、PR/验证），可直接读取该 Skill，不必先绕道读路由。需要多份 Skill 或规则时同一轮并发读取。
-- 禁止硬编码密钥/token/密码、SQL 拼接、未校验外部输入、明文密码、绕过验证或质量门 Hook，以及提交调试残留、依赖目录或敏感配置。
-- 需要复用用户已登录的 Chrome 做交互式验证时，按 `rules/common/testing.md` 的“浏览器验证”执行；不要新开浏览器验证登录态页面。
+- 明确且低风险的 1–2 文件小修直接按核心红线与 `rules/common/testing.md` 实施验证，不必绕道 `using-superpowers`；需决策、正式 Spec、跨模块/高风险改动、多票并行或显式流程时再读对应 Skill / `using-superpowers`，多份文档同轮并发读取。
+- 禁止硬编码密钥/token/密码、SQL 拼接、未校验外部输入、明文密码、绕过验证或 Hook，以及提交调试残留、依赖目录或敏感配置。
+- 复用已登录 Chrome 做交互验证时按 `skills/feature-acceptance/references/e2e-testing.md` 执行，不新开浏览器。
 
-## 规则加载策略
+## 规则按需加载
 
-- 规则按需读取，不要默认全量加载 `rules/` 或 `rules/common/`。
-- `rules/...` 先查项目根 `rules/`；不存在时，Antigravity（Gemini）回退 `~/.gemini/config/plugins/claude-everything-workflow/references/rules/`，Codex 回退 `~/.codex/rules/`，Claude Code 顶层规则回退 `~/.claude/rules/`，专项 `rules/common/...` 回退 `~/.claude/references/rules/common/...`。升级时保留的个人修改优先于同名分发参考。
-
-## 规则索引
-
-| 规则文件               | 内容与触发场景                                           |
-| ---------------------- | -------------------------------------------------------- |
-| `01-base.md`           | 执行原则、第一性原则与流程边界；实现或审查前读取         |
-| `02-implementation.md` | 架构与兼容、错误处理、代码规模、注释、代码与安全禁止项   |
-| `05-git-workflow.md`   | Worktree 分支开发、提交格式、提交禁止项与 PR 授权边界    |
-| `common/*`             | 专项参考区（测试/验证、PR、上下文卫生、编排、Hook、性能、Harness、学习），仅对应场景按需读取 |
+- 按需读取，不默认全量加载 `rules/` 或 `rules/common/`；先查项目根 `rules/`，否则按宿主回退（Antigravity `~/.gemini/config/plugins/claude-everything-workflow/references/rules/`、Codex `~/.codex/rules/`、Claude `~/.claude/rules/` 与 `~/.claude/references/rules/`），个人修改优先。
+- `01-base.md`：执行原则、第一性原则与流程边界
+- `02-implementation.md`：架构兼容、错误处理、代码规模与安全禁止项
+- `05-git-workflow.md`：Worktree 分支开发、提交格式与 PR 授权边界
+- `common/*`：按需参考（测试/验证、PR、上下文卫生、编排、Hook、性能、Harness、学习）

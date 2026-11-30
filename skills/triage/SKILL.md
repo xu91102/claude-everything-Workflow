@@ -1,6 +1,6 @@
 ---
 name: triage
-description: Use only for explicit issue or pull-request triage; classify evidence and produce an agent-ready brief.
+description: "Explicit issue/PR triage: verify evidence, write agent brief."
 ---
 
 # Triage
@@ -33,7 +33,7 @@ Apply configured label strings rather than assuming canonical names.
 ## Decision Work
 
 Use `skills/grilling/SKILL.md` only when a consequential maintainer decision is missing. Use
-`skills/domain-modeling/SKILL.md` when terminology or ADR-worthy decisions change.
+`skills/spec-gate/SKILL.md` when terminology or ADR-worthy decisions change.
 
 ## Mutations
 

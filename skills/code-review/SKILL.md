@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: Review a fixed diff and confirmed scope with an independent read-only subagent, escalating to dual-axis review as risk grows.
+description: Independent read-only diff review; dual-axis for high risk.
 ---
 
 # Code Review
