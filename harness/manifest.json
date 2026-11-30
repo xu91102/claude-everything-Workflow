@@ -42,19 +42,6 @@
       "invocation": "implicit"
     },
     {
-      "name": "domain-modeling",
-      "path": "skills/domain-modeling/SKILL.md",
-      "owner": "skills/domain-modeling/SKILL.md",
-      "version": "0.1.2",
-      "compatibility": [
-        "claude-code",
-        "codex",
-        "antigravity"
-      ],
-      "allowedTools": null,
-      "invocation": "implicit"
-    },
-    {
       "name": "feature-acceptance",
       "path": "skills/feature-acceptance/SKILL.md",
       "owner": "skills/feature-acceptance/SKILL.md",
@@ -105,32 +92,6 @@
       ],
       "allowedTools": null,
       "invocation": "explicit-only"
-    },
-    {
-      "name": "improve-codebase-architecture",
-      "path": "skills/improve-codebase-architecture/SKILL.md",
-      "owner": "skills/improve-codebase-architecture/SKILL.md",
-      "version": "0.1.1",
-      "compatibility": [
-        "claude-code",
-        "codex",
-        "antigravity"
-      ],
-      "allowedTools": null,
-      "invocation": "implicit"
-    },
-    {
-      "name": "prototype",
-      "path": "skills/prototype/SKILL.md",
-      "owner": "skills/prototype/SKILL.md",
-      "version": "0.1.1",
-      "compatibility": [
-        "claude-code",
-        "codex",
-        "antigravity"
-      ],
-      "allowedTools": null,
-      "invocation": "implicit"
     },
     {
       "name": "resolving-merge-conflicts",
@@ -215,19 +176,6 @@
       "path": "skills/using-superpowers/SKILL.md",
       "owner": "skills/using-superpowers/SKILL.md",
       "version": "0.1.3",
-      "compatibility": [
-        "claude-code",
-        "codex",
-        "antigravity"
-      ],
-      "allowedTools": null,
-      "invocation": "implicit"
-    },
-    {
-      "name": "visual-companion",
-      "path": "skills/visual-companion/SKILL.md",
-      "owner": "skills/visual-companion/SKILL.md",
-      "version": "0.1.1",
       "compatibility": [
         "claude-code",
         "codex",

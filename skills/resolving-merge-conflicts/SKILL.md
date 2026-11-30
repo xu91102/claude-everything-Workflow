@@ -1,6 +1,6 @@
 ---
 name: resolving-merge-conflicts
-description: Resolve an active merge or rebase conflict hunk by hunk with verification.
+description: Resolve active merge/rebase conflicts hunk by hunk.
 ---
 
 # Resolving Merge Conflicts

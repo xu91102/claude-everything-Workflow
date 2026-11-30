@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: "Use for behavior changes with a test path: RED, minimal GREEN, REFACTOR, then verify."
+description: "TDD cycle for testable behavior changes: RED, GREEN, REFACTOR."
 ---
 
 # Test-Driven Development

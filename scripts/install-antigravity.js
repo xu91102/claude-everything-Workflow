@@ -249,6 +249,13 @@ function rewriteRelocatedSkillScript(text) {
   );
 }
 
+function tailorAntigravityAgents(text) {
+  return text.replace(
+    /（Antigravity `~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/rules\/`[^）]*）/,
+    `（\`${PLUGIN_HOME_REF}/references/rules/\`）`,
+  );
+}
+
 function writeManagedFile({ pluginRoot, relative, content, mode, backupId, dryRun, log }) {
   const target = checkedPath(pluginRoot, relative);
   const next = Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8");
@@ -556,7 +563,7 @@ function installAntigravity({
   writeManagedFile({
     pluginRoot,
     relative: "rules/AGENTS.md",
-    content: fs.readFileSync(path.join(sourceRoot, "AGENTS.md")),
+    content: tailorAntigravityAgents(fs.readFileSync(path.join(sourceRoot, "AGENTS.md"), "utf8")),
     backupId,
     dryRun,
     log,

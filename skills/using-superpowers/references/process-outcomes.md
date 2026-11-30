@@ -37,7 +37,7 @@ originating Skill to recommend a successor.
 
 ## Cross-session handoff
 
-When a prototype detour needs isolation or the current context is leaving its reliable reasoning zone,
+When the current context is leaving its reliable reasoning zone,
 recommend a handoff and wait for the user's request or acceptance before creating the temporary
 document. A clear natural-language request is sufficient; do not require command syntax.
 The handoff ends the current flow; a fresh session references the returned path and enters the router.

@@ -32,12 +32,6 @@
 
 复杂、高风险或行为变化应补充对抗性验证，主动覆盖异常输入（空值、缺失字段、损坏配置、未知枚举）、重复/并发执行与部分失败重试、特殊字符与跨平台路径、权限/磁盘/网络/依赖失败、历史数据与用户已有改动以及边界数值。
 
-## 端到端测试
+## 端到端与浏览器验证
 
-Playwright 的组织、等待、POM、CI 制品和 flake 处理以 `skills/feature-acceptance/references/e2e-testing.md` 为准；探索工具不能替代可重复的 E2E。本地多 worktree 运行时隔离端口和环境变量，启动服务必须等待 Web/API ready。CI 失败时按 `skills/feature-acceptance/references/e2e-testing.md` 保留失败制品。
-
-## 浏览器验证
-
-- 需要登录态时复用已有会话；连接失败不另开浏览器绕过。
-- 操作前确认目标页面，不关闭或修改无关页面。
-- 可复跑测试使用独立测试登录态，不依赖用户日常会话。
+- Playwright E2E 与复用已登录 Chrome 的浏览器验证见 `skills/feature-acceptance/references/e2e-testing.md`。

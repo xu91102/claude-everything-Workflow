@@ -658,13 +658,16 @@ function checkInstallerEntrypoint() {
   assert.equal(manifest.name, pkg.name);
   assert.equal(manifest.version, pkg.version);
   assert.deepEqual(fs.readdirSync(path.join(agRoot, "rules")), ["AGENTS.md"]);
-  assert.match(read(path.join(agRoot, "rules/AGENTS.md")), /plugins\/claude-everything-workflow\/references\/rules\//);
+  const agAgents = read(path.join(agRoot, "rules/AGENTS.md"));
+  assert.match(agAgents, /plugins\/claude-everything-workflow\/references\/rules\//);
+  assert.doesNotMatch(agAgents, /~\/\.codex\/rules\//);
+  assert.doesNotMatch(agAgents, /~\/\.claude\/rules\//);
   assert.equal(read(path.join(agRoot, "references/rules/common/testing.md")),
     read(path.join(sourceRoot, "rules/common/testing.md")));
   assert.equal(fs.existsSync(path.join(agRoot, "skills/README.md")), false);
   const agSkills = fs.readdirSync(path.join(agRoot, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory());
-  assert.equal(agSkills.length, 19);
+  assert.equal(agSkills.length, 15);
   for (const relocated of ["implement", "to-spec", "continuous-learning-v2"]) {
     assert.equal(
       fs.existsSync(path.join(agRoot, "skills", relocated)),
@@ -880,6 +883,11 @@ function checkAntigravityOnlyInstaller() {
   fs.mkdirSync(path.join(agRoot, "skills/research"), { recursive: true });
   fs.writeFileSync(path.join(agRoot, "skills/research/SKILL.md"), "Old distributed content\n");
   fs.writeFileSync(path.join(agRoot, "skills/research/personal-notes.md"), "Keep my notes\n");
+  for (const retired of ["visual-companion", "prototype", "domain-modeling", "improve-codebase-architecture"]) {
+    fs.mkdirSync(path.join(agRoot, "skills", retired), { recursive: true });
+    fs.writeFileSync(path.join(agRoot, "skills", retired, "SKILL.md"), `Old ${retired}\n`);
+  }
+  fs.writeFileSync(path.join(agRoot, "skills/prototype/user-note.md"), "Keep prototype note\n");
   fs.writeFileSync(legacyAgents, "Keep legacy user file\n");
 
   const runCli = (extra = []) => {
@@ -907,6 +915,11 @@ function checkAntigravityOnlyInstaller() {
   assert.match(first.stdout, /\.gemini[\\/]AGENTS\.md/);
   assert.equal(fs.existsSync(path.join(agRoot, "skills/research/SKILL.md")), false);
   assert.equal(read(path.join(agRoot, "skills/research/personal-notes.md")), "Keep my notes\n");
+  for (const retired of ["visual-companion", "domain-modeling", "improve-codebase-architecture"]) {
+    assert.equal(fs.existsSync(path.join(agRoot, "skills", retired)), false, `retired ${retired} must be cleaned`);
+  }
+  assert.equal(fs.existsSync(path.join(agRoot, "skills/prototype/SKILL.md")), false);
+  assert.equal(read(path.join(agRoot, "skills/prototype/user-note.md")), "Keep prototype note\n");
 
   const agImpl = path.join(agRoot, "references/rules/02-implementation.md");
   const customized = read(agImpl) + "\nKeep Antigravity personal rule.\n";

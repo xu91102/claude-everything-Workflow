@@ -80,7 +80,7 @@ assert.equal(implement?.invocation, "explicit-only");
 const routerBody = fs.readFileSync(path.join(root, "skills/using-superpowers/SKILL.md"), "utf8");
 assert.match(routerBody, /-> read-reference skills\/implement\/SKILL\.md/);
 assert.deepEqual(validateNativeRoutes(manifest, routerBody), []);
-for (const name of ["handoff", "improve-codebase-architecture", "triage"]) {
+for (const name of ["handoff", "triage"]) {
   const entry = manifest.skills.find((skill) => skill.name === name);
   assert.equal(entry?.invocation, "implicit", name);
   const body = fs.readFileSync(path.join(root, entry.path), "utf8");
@@ -89,7 +89,19 @@ for (const name of ["handoff", "improve-codebase-architecture", "triage"]) {
   const policy = YAML.parse(fs.readFileSync(path.join(root, "skills", name, "agents/openai.yaml"), "utf8"));
   assert.equal(policy.policy.allow_implicit_invocation, true, name);
 }
-for (const name of ["research", "wayfinder", "find-skills", "project-context", "iterative-retrieval", "using-git-worktrees", "verification-before-completion"]) {
+for (const name of [
+  "research",
+  "wayfinder",
+  "find-skills",
+  "project-context",
+  "iterative-retrieval",
+  "using-git-worktrees",
+  "verification-before-completion",
+  "visual-companion",
+  "prototype",
+  "domain-modeling",
+  "improve-codebase-architecture",
+]) {
   assert.equal(manifest.skills.some((skill) => skill.name === name), false);
   assert.equal(fs.existsSync(path.join(root, "skills", name, "SKILL.md")), false, name);
 }

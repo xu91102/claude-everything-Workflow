@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Design deep modules and seams when interfaces leak complexity or tests cross internals.
+description: Design deep modules/seams or run read-only architecture audit.
 ---
 
 # Codebase Design
@@ -43,6 +43,12 @@ question is specifically about a module, interface or seam.
 
 Read `references/deepening.md` when merging shallow modules or changing dependencies. Read
 `references/design-it-twice.md` when alternative interfaces need independent exploration.
+
+## Read-Only Architecture Audit
+
+When the user explicitly requests an architecture-health audit, inspect high-churn subsystems for
+shallow modules, pass-through layers, or leaked ordering/error invariants and report evidence-backed
+deepening candidates without modifying files.
 
 ## Output
 

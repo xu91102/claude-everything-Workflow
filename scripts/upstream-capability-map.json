@@ -41,17 +41,18 @@
     },
     {
       "upstream": "domain-modeling",
-      "status": "adapted",
+      "status": "excluded",
       "evidence": [
-        "skills/domain-modeling/SKILL.md"
-      ]
+        "scripts/retired-skill-files.json",
+        "skills/spec-gate/SKILL.md"
+      ],
+      "reason": "Standalone domain-modeling Skill is retired; consequential domain changes go through grilling and spec-gate."
     },
     {
       "upstream": "grill-with-docs",
       "status": "adapted",
       "evidence": [
-        "skills/grilling/SKILL.md",
-        "skills/domain-modeling/SKILL.md"
+        "skills/grilling/SKILL.md"
       ]
     },
     {
@@ -65,17 +66,19 @@
       "upstream": "improve-codebase-architecture",
       "status": "adapted",
       "evidence": [
-        "skills/improve-codebase-architecture/SKILL.md"
-      ]
+        "skills/codebase-design/SKILL.md",
+        "skills/codebase-design/references/deepening.md"
+      ],
+      "reason": "Standalone audit Skill is retired; codebase-design covers deep-module design and read-only audit."
     },
     {
       "upstream": "prototype",
-      "status": "adapted",
+      "status": "excluded",
       "evidence": [
-        "skills/prototype/SKILL.md",
-        "skills/prototype/references/logic.md",
-        "skills/visual-companion/SKILL.md"
-      ]
+        "scripts/retired-skill-files.json",
+        "README.md"
+      ],
+      "reason": "Standalone throwaway prototype and visual-companion Skills are retired to keep the resident skill surface lean."
     },
     {
       "upstream": "research",
@@ -145,7 +148,7 @@
       "upstream": "handoff",
       "source_group": "productivity",
       "status": "adapted",
-      "reason": "The promoted Engineering router requires it for prototype detours and context-window crossings.",
+      "reason": "The promoted Engineering router requires it for context-window crossings.",
       "evidence": [
         "skills/handoff/SKILL.md",
         "skills/using-superpowers/SKILL.md"

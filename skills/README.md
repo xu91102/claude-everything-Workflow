@@ -6,7 +6,7 @@
 
 调用策略登记在 `harness/manifest.json`，由 `npm run verify` 按宿主校验。`implicit` 允许模型在命中描述与正文条件时调用，不等于授权外部写入；本项目需要明确请求的入口接受自然语言，不要求用户再输入 `/name` 或 `$name`；路由不能把任务复杂度当作用户请求。Skill 正文仍按命中后加载，不能把分类索引当作全量加载清单。
 
-实施、审查、领域设计、E2E、原型、视觉辅助和 `/learn` 依赖的能力允许工作流按条件调用，仍遵守各自的用户请求、同意和写入边界。`handoff`、`improve-codebase-architecture`、`triage` 仅在用户明确请求相应任务时使用；宿主允许模型识别自然语言请求，正文仍限制任务范围。
+实施、审查、E2E 和 `/learn` 依赖的能力允许工作流按条件调用，仍遵守各自的用户请求、同意和写入边界。`handoff`、`triage` 仅在用户明确请求相应任务时使用；宿主允许模型识别自然语言请求，正文仍限制任务范围。
 
 ## Process / 门禁
 
@@ -20,11 +20,7 @@
 
 ## 旁路设计能力
 
-- `domain-modeling`：领域术语、实体关系、不变量、生命周期和 bounded context 变化建模。
-- `codebase-design`：deep module、interface、seam、adapter、leverage 和 locality 设计词汇。
-- `improve-codebase-architecture`：扫描 deepening 机会、展示报告并收敛选中候选。
-- `prototype`：用 logic TUI 或视觉 UI 原型回答一个可运行的设计问题。
-- `visual-companion`：经用户同意后，在安全本地浏览器中展示视觉方案和图示。
+- `codebase-design`：deep module、interface、seam、adapter、leverage、locality 设计及只读架构审计。
 
 ## Engineering / 开发实践
 

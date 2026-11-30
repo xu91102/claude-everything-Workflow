@@ -1,6 +1,6 @@
 ---
 name: grilling
-description: Resolve a consequential user-owned decision one question at a time; do not ask discoverable facts.
+description: Resolve consequential user decisions one question at a time.
 ---
 
 # Grilling

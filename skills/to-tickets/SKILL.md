@@ -1,6 +1,6 @@
 ---
 name: to-tickets
-description: Split an approved scope into demonstrable vertical tickets with real blocking edges; wait for approval.
+description: Split approved scope into vertical tickets; wait for approval.
 ---
 
 # To Tickets

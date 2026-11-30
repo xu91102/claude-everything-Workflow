@@ -204,31 +204,31 @@
       "rationale": "明确要求 issue/PR triage 时进入 triage。"
     },
     {
-      "id": "prototype-design-probe",
-      "category": "design",
-      "prompt": "写一个可扔掉的最小原型验证虚拟滚动在 10 万条数据下是否流畅",
-      "expectedTarget": "skills/prototype/SKILL.md",
-      "expectedLane": "design",
-      "requiredSignals": ["prototype", "probe"],
-      "rationale": "回答单个可运行设计问题的临时探针进入 prototype。"
-    },
-    {
       "id": "architecture-health-audit",
       "category": "design",
       "prompt": "对当前代码库做一次只读的架构健康度审计，找出浅模块加深机会",
-      "expectedTarget": "skills/improve-codebase-architecture/SKILL.md",
+      "expectedTarget": "skills/codebase-design/SKILL.md",
       "expectedLane": "explicit-only",
-      "requiredSignals": ["architecture-health", "audit"],
-      "rationale": "明确要求架构健康度审计时进入 improve-codebase-architecture。"
+      "requiredSignals": ["deep modules", "audit"],
+      "rationale": "架构健康度审计已并入 codebase-design，保持深模块与只读审计统一入口。"
     },
     {
-      "id": "domain-modeling-invariants",
-      "category": "design",
-      "prompt": "梳理订阅计费的实体状态机、不变量和上下文边界",
-      "expectedTarget": "skills/domain-modeling/SKILL.md",
-      "expectedLane": "design",
-      "requiredSignals": ["entities", "invariants"],
-      "rationale": "业务概念、状态与不变量建模进入 domain-modeling。"
+      "id": "cache-friendly-session-model",
+      "category": "performance",
+      "prompt": "长会话中途模型切来切去老是掉缓存，应该怎么控制模型选择和上下文成本？",
+      "expectedTarget": "rules/common/performance.md",
+      "expectedLane": "performance",
+      "requiredSignals": ["Prompt Cache", "子代理"],
+      "rationale": "会话边界选型、前缀稳定与上下文成本约束由 rules/common/performance.md 维护。"
+    },
+    {
+      "id": "tiny-fix-pr-review-boundary",
+      "category": "review",
+      "prompt": "刚修完几个小 bug 准备提 PR，还需要启动独立子代理审查吗？",
+      "expectedTarget": "skills/code-review/SKILL.md",
+      "expectedLane": "review",
+      "requiredSignals": ["PR", "independent"],
+      "rationale": "本地低风险 1–2 文件小修可先凭测试完成，但提 PR 前与跨模块/高风险改动仍须进入 code-review 独立审查。"
     },
     {
       "id": "codebase-deep-module",

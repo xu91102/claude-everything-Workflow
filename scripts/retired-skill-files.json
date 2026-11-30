@@ -115,6 +115,31 @@
     "e2e-testing": [
       "SKILL.md",
       "references/playwright-patterns.md"
+    ],
+    "visual-companion": [
+      "SKILL.md",
+      "agents/openai.yaml",
+      "references/guide.md",
+      "scripts/frame-template.html",
+      "scripts/helper.js",
+      "scripts/pages.cjs",
+      "scripts/server-utils.cjs",
+      "scripts/server.cjs",
+      "scripts/start-server.sh",
+      "scripts/stop-server.sh",
+      "scripts/websocket.cjs"
+    ],
+    "prototype": [
+      "SKILL.md",
+      "references/logic.md",
+      "references/ui.md"
+    ],
+    "domain-modeling": [
+      "SKILL.md"
+    ],
+    "improve-codebase-architecture": [
+      "SKILL.md",
+      "agents/openai.yaml"
     ]
   }
 }
