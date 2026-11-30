@@ -702,7 +702,11 @@ function checkInstallerEntrypoint() {
     const obsPath = path.join(enabledHome, ".claude/homunculus/observations.jsonl");
     fs.mkdirSync(cfgDir, { recursive: true });
     const baseCfg = JSON.parse(read(path.join(sourceRoot, "skills/continuous-learning-v2/config.json")));
-    baseCfg.observation = { ...baseCfg.observation, enabled: true, store_path: obsPath };
+    baseCfg.observation = {
+      ...baseCfg.observation,
+      enabled: true,
+      store_path: "~/.claude/homunculus/observations.jsonl",
+    };
     fs.writeFileSync(path.join(cfgDir, "config.json"), JSON.stringify(baseCfg, null, 2));
 
     const enabledRes = spawnSync(process.execPath, [relocatedObserve, "post"], {
