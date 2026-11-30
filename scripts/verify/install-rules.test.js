@@ -657,6 +657,14 @@ function checkInstallerEntrypoint() {
   const manifest = JSON.parse(read(path.join(agRoot, "plugin.json")));
   assert.equal(manifest.name, pkg.name);
   assert.equal(manifest.version, pkg.version);
+  assert.equal(manifest.logo, "assets/logo.png");
+  assert.equal(
+    fs.readFileSync(path.join(agRoot, "assets/logo.png")).equals(
+      fs.readFileSync(path.join(sourceRoot, ".codex-plugin/icon.png")),
+    ),
+    true,
+    "Antigravity logo must match .codex-plugin/icon.png byte-for-byte",
+  );
   assert.deepEqual(fs.readdirSync(path.join(agRoot, "rules")), ["AGENTS.md"]);
   const agAgents = read(path.join(agRoot, "rules/AGENTS.md"));
   assert.match(agAgents, /plugins\/claude-everything-workflow\/references\/rules\//);

@@ -20,6 +20,8 @@ const PLUGIN_SUBPATH = path.posix.join(".gemini/config/plugins", PLUGIN_NAME);
 const PLUGIN_HOME_REF = `~/.gemini/config/plugins/${PLUGIN_NAME}`;
 const ANTIGRAVITY_SKIP_COMMAND_SKILLS = new Set(["to-spec"]);
 const ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES = new Set(["continuous-learning-v2"]);
+const PLUGIN_ICON_SOURCE = ".codex-plugin/icon.png";
+const PLUGIN_LOGO_REL = "assets/logo.png";
 
 function lstatIfExists(target) {
   try {
@@ -157,15 +159,27 @@ function normalizeRepoUrl(repo) {
   return raw.replace(/^git\+/, "").replace(/\.git$/, "");
 }
 
+function resolvePluginIcon(sourceRoot) {
+  const iconSrcPath = path.join(sourceRoot, PLUGIN_ICON_SOURCE);
+  const stat = lstatIfExists(iconSrcPath);
+  if (!stat) return null;
+  if (stat.isSymbolicLink()) {
+    throw new Error(`Refusing symlink in source icon: ${iconSrcPath}`);
+  }
+  return stat.isFile() ? { srcPath: iconSrcPath, mode: stat.mode & 0o777 } : null;
+}
+
 function buildPluginManifest(sourceRoot) {
   const pkg = JSON.parse(fs.readFileSync(path.join(sourceRoot, "package.json"), "utf8"));
   const repository = normalizeRepoUrl(pkg.repository);
+  const hasLogo = Boolean(resolvePluginIcon(sourceRoot));
   const manifest = {
     name: pkg.name || PLUGIN_NAME,
     displayName: "Claude Everything Workflow",
     version: pkg.version,
     description:
       "Evidence-based engineering workflows for Antigravity: implement, debug, review, verify, and PR gates.",
+    ...(hasLogo ? { logo: PLUGIN_LOGO_REL } : {}),
     author: { name: "xu91102" },
     homepage: pkg.homepage || repository,
     repository,
@@ -520,9 +534,12 @@ function installAntigravity({
     relocatedSkillNames,
   );
 
+  const pluginIcon = resolvePluginIcon(sourceRoot);
+
   const managedPaths = [
     BACKUP_ROOT_NAME,
     "plugin.json",
+    ...(pluginIcon ? [PLUGIN_LOGO_REL] : []),
     "hooks.json",
     "rules/AGENTS.md",
     "harness/manifest.json",
@@ -552,6 +569,17 @@ function installAntigravity({
     dryRun,
     log,
   });
+  if (pluginIcon) {
+    writeManagedFile({
+      pluginRoot,
+      relative: PLUGIN_LOGO_REL,
+      content: fs.readFileSync(pluginIcon.srcPath),
+      mode: pluginIcon.mode,
+      backupId,
+      dryRun,
+      log,
+    });
+  }
   writeManagedFile({
     pluginRoot,
     relative: "hooks.json",
