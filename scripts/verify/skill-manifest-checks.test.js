@@ -1,7 +1,10 @@
 "use strict";
 
 const assert = require("assert");
+const path = require("path");
+const { createHarnessContext } = require("./core");
 const { validateManifest } = require("./skill-manifest-checks");
+const { checkResidentContextBudget } = require("./workflow-checks");
 
 function run() {
   const valid = {
@@ -128,6 +131,56 @@ function run() {
     skillPaths: ["skills/demo-skill/SKILL.md"],
     read: () => "---\nname: demo-skill\ndescription: demo\nversion: 2.0.0\n---\n",
   }).join("\n"), /version does not match frontmatter/);
+
+  const antigravityValid = structuredClone(valid);
+  antigravityValid.skills[0].compatibility = ["claude-code", "codex", "antigravity"];
+  assert.deepStrictEqual(validateManifest(antigravityValid, {
+    exists: (file) => file === "skills/demo-skill/SKILL.md" || file === "AGENTS.md",
+    skillPaths: ["skills/demo-skill/SKILL.md"],
+    read: () => "---\nname: demo-skill\ndescription: demo\n---\n",
+  }), []);
+
+  // Resident context budget check passes on repository and rejects over-budget fixtures.
+  const repoRoot = path.resolve(__dirname, "../..");
+  const repoCtx = createHarnessContext(repoRoot);
+  checkResidentContextBudget(repoCtx);
+  assert.deepStrictEqual(repoCtx.errors, []);
+
+  const overBudgetErrors = [];
+  checkResidentContextBudget(
+    {
+      root: repoRoot,
+      exists: (file) => file === "AGENTS.md" || file === "harness/manifest.json" || file === "skills/a/SKILL.md",
+      read: (file) => {
+        if (file === "AGENTS.md") return "x".repeat(200);
+        if (file === "harness/manifest.json") {
+          return JSON.stringify({
+            skills: [{ name: "a", path: "skills/a/SKILL.md", invocation: "implicit" }],
+          });
+        }
+        return `---\nname: a\ndescription: ${"y".repeat(60)}\n---\n`;
+      },
+      fail: (msg) => overBudgetErrors.push(msg),
+    },
+    {
+      maxAgentsChars: 100,
+      maxClaudeResidentRulesChars: 150,
+      maxImplicitSkillMetadataChars: 50,
+      maxAntigravitySkills: 5,
+      maxAntigravitySkillMetadataChars: 50,
+    },
+    () => ({
+      exposedSkills: Array.from({ length: 6 }, (_, i) => ({
+        name: `skill-${i}`,
+        description: "desc".repeat(10),
+      })),
+    }),
+  );
+  assert.match(overBudgetErrors.join("\n"), /AGENTS\.md exceeds resident budget/);
+  assert.match(overBudgetErrors.join("\n"), /Claude resident rules exceed budget/);
+  assert.match(overBudgetErrors.join("\n"), /Implicit skill metadata exceeds budget/);
+  assert.match(overBudgetErrors.join("\n"), /Antigravity exposed skills exceed budget/);
+  assert.match(overBudgetErrors.join("\n"), /Antigravity skill metadata exceeds budget/);
 
   console.log("skill manifest checks tests passed");
 }

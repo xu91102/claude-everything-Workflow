@@ -10,7 +10,7 @@ const MAX_SKILL_TOKENS = 5000;
 const MAX_DESCRIPTION_CHARS = 128;
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const VERSION_PATTERN = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const COMPATIBILITIES = new Set(["claude-code", "codex"]);
+const COMPATIBILITIES = new Set(["claude-code", "codex", "antigravity"]);
 
 function isSafeRelativePath(value) {
   return typeof value === "string" && value.length > 0 &&

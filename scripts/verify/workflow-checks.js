@@ -1,9 +1,18 @@
 "use strict";
 
 const fs = require("fs");
+const { parseFrontmatter } = require("./skill-manifest-checks");
+const { resolveAntigravitySkillPlan } = require("../install-antigravity");
 
 const ROUTER_PATH = "skills/using-superpowers/SKILL.md";
 const MAX_ROUTER_LINES = 50;
+const RESIDENT_CONTEXT_BUDGETS = {
+  maxAgentsChars: 1800,
+  maxClaudeResidentRulesChars: 5200,
+  maxImplicitSkillMetadataChars: 2200,
+  maxAntigravitySkills: 19,
+  maxAntigravitySkillMetadataChars: 2100,
+};
 const EXPECTED_TOP_LEVEL_RULES = [
   "01-base.md",
   "02-implementation.md",
@@ -116,12 +125,87 @@ function checkVisualCompanionSecurity({ requireTokens }) {
   ]);
 }
 
+function checkResidentContextBudget(
+  { root, exists, read, fail },
+  budgets = RESIDENT_CONTEXT_BUDGETS,
+  planResolver = resolveAntigravitySkillPlan,
+) {
+  if (exists("AGENTS.md")) {
+    const agentsChars = read("AGENTS.md").length;
+    if (agentsChars > budgets.maxAgentsChars) {
+      fail(`AGENTS.md exceeds resident budget (${agentsChars} > ${budgets.maxAgentsChars} chars)`);
+    }
+  }
+
+  const claudeResidentFiles = [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "rules/01-base.md",
+    "rules/02-implementation.md",
+    "rules/05-git-workflow.md",
+  ];
+  const claudeResidentChars = claudeResidentFiles
+    .filter((file) => exists(file))
+    .reduce((sum, file) => sum + read(file).length, 0);
+  if (claudeResidentChars > budgets.maxClaudeResidentRulesChars) {
+    fail(
+      `Claude resident rules exceed budget (${claudeResidentChars} > ${budgets.maxClaudeResidentRulesChars} chars)`,
+    );
+  }
+
+  if (exists("harness/manifest.json")) {
+    let manifest;
+    try {
+      manifest = JSON.parse(read("harness/manifest.json"));
+    } catch {
+      manifest = null;
+    }
+    if (Array.isArray(manifest?.skills)) {
+      let implicitChars = 0;
+      for (const skill of manifest.skills) {
+        if (skill?.invocation !== "implicit" || !skill?.path || !exists(skill.path)) continue;
+        try {
+          const fm = parseFrontmatter(read(skill.path));
+          implicitChars += String(skill.name || "").length + String(fm?.description || "").trim().length;
+        } catch {
+          // Invalid YAML is reported by skill-manifest-checks.
+        }
+      }
+      if (implicitChars > budgets.maxImplicitSkillMetadataChars) {
+        fail(
+          `Implicit skill metadata exceeds budget (${implicitChars} > ${budgets.maxImplicitSkillMetadataChars} chars)`,
+        );
+      }
+    }
+  }
+
+  if (root) {
+    const plan = planResolver(root);
+    if (plan.exposedSkills.length > budgets.maxAntigravitySkills) {
+      fail(
+        `Antigravity exposed skills exceed budget (${plan.exposedSkills.length} > ${budgets.maxAntigravitySkills})`,
+      );
+    }
+    const agMetadataChars = plan.exposedSkills.reduce(
+      (sum, skill) => sum + skill.name.length + skill.description.length,
+      0,
+    );
+    if (agMetadataChars > budgets.maxAntigravitySkillMetadataChars) {
+      fail(
+        `Antigravity skill metadata exceeds budget (` +
+          `${agMetadataChars} > ${budgets.maxAntigravitySkillMetadataChars} chars)`,
+      );
+    }
+  }
+}
+
 function runWorkflowChecks(context) {
   checkRouterBudget(context);
   checkTopLevelRules(context);
   checkMergedSkillReferences(context);
   checkRetiredReferences(context);
   checkVisualCompanionSecurity(context);
+  checkResidentContextBudget(context);
 }
 
-module.exports = { runWorkflowChecks };
+module.exports = { runWorkflowChecks, checkResidentContextBudget, RESIDENT_CONTEXT_BUDGETS };
