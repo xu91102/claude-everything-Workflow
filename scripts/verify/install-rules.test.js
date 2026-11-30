@@ -681,6 +681,44 @@ function checkInstallerEntrypoint() {
   ]) {
     assert.equal(fs.existsSync(path.join(agRoot, relRef)), true, `missing relocated file: ${relRef}`);
   }
+  // Relocated observe-v2.js resolves scripts/learning/project-utils cleanly in default and enabled modes.
+  {
+    const relocatedObserve = path.join(agRoot, "references/skills/continuous-learning-v2/hooks/observe-v2.js");
+    const disabledHome = path.join(tempRoot, "ag-observe-disabled");
+    fs.mkdirSync(disabledHome, { recursive: true });
+    const disabledRes = spawnSync(process.execPath, [relocatedObserve, "post"], {
+      cwd: agRoot,
+      env: { ...process.env, HOME: disabledHome, USERPROFILE: disabledHome },
+      input: "{}",
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    assert.ifError(disabledRes.error);
+    assert.equal(disabledRes.status, 0, disabledRes.stderr);
+    assert.equal(disabledRes.stderr, "");
+
+    const enabledHome = path.join(tempRoot, "ag-observe-enabled");
+    const cfgDir = path.join(enabledHome, ".claude/skills/continuous-learning-v2");
+    const obsPath = path.join(enabledHome, ".claude/homunculus/observations.jsonl");
+    fs.mkdirSync(cfgDir, { recursive: true });
+    const baseCfg = JSON.parse(read(path.join(sourceRoot, "skills/continuous-learning-v2/config.json")));
+    baseCfg.observation = { ...baseCfg.observation, enabled: true, store_path: obsPath };
+    fs.writeFileSync(path.join(cfgDir, "config.json"), JSON.stringify(baseCfg, null, 2));
+
+    const enabledRes = spawnSync(process.execPath, [relocatedObserve, "post"], {
+      cwd: agRoot,
+      env: { ...process.env, HOME: enabledHome, USERPROFILE: enabledHome },
+      input: JSON.stringify({ tool: "Edit", cwd: sourceRoot, tool_input: { file_path: "README.md" } }),
+      encoding: "utf8",
+      timeout: 10000,
+    });
+    assert.ifError(enabledRes.error);
+    assert.equal(enabledRes.status, 0, enabledRes.stderr);
+    assert.equal(enabledRes.stderr, "");
+    const firstRecord = JSON.parse(read(obsPath).trim().split(/\r?\n/)[0]);
+    assert.equal(firstRecord.tool, "Edit");
+    assert.equal(firstRecord.event, "tool_complete");
+  }
   for (const dir of agSkills) {
     const skillMd = read(path.join(agRoot, "skills", dir.name, "SKILL.md"));
     assert.match(skillMd, new RegExp(`^---\\nname: ${dir.name}\\ndescription: .+`, "m"));

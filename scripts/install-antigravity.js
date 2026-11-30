@@ -242,6 +242,13 @@ function rewriteAntigravityReferences(
   return updated;
 }
 
+function rewriteRelocatedSkillScript(text) {
+  return text.replace(
+    /require\(\s*(['"])(\.\.\/(?:(?:\.\.\/)+)scripts\/[^'"]+)\1\s*\)/g,
+    (_, quote, target) => `require(${quote}../${target}${quote})`,
+  );
+}
+
 function writeManagedFile({ pluginRoot, relative, content, mode, backupId, dryRun, log }) {
   const target = checkedPath(pluginRoot, relative);
   const next = Buffer.isBuffer(content) ? content : Buffer.from(content, "utf8");
@@ -572,6 +579,11 @@ function installAntigravity({
       item.relPath.endsWith(".md")
     ) {
       content = transformForHost(item.relPath, content.toString("utf8"));
+    } else if (
+      item.relPath.startsWith("references/skills/") &&
+      /\.(?:c|m)?js$/.test(item.relPath)
+    ) {
+      content = rewriteRelocatedSkillScript(content.toString("utf8"));
     }
     writeManagedFile({
       pluginRoot,
