@@ -1,6 +1,6 @@
 {
   "name": "claude-everything-workflow",
-  "version": "0.2.17",
+  "version": "0.2.18",
   "description": "Claude Code, Codex, and Antigravity harness with rules, skills, agents, hooks, and verification gates.",
   "keywords": [
     "claude-code",

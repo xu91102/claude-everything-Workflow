@@ -1,6 +1,6 @@
 {
   "name": "claude-everything-workflow",
-  "version": "0.2.17",
+  "version": "0.2.18",
   "description": "Evidence-based engineering workflows: implement, debug, review and verify.",
   "author": { "name": "xu91102" },
   "homepage": "https://github.com/xu91102/claude-everything-Workflow",
