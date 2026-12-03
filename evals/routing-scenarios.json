@@ -213,13 +213,13 @@
       "rationale": "架构健康度审计已并入 codebase-design，保持深模块与只读审计统一入口。"
     },
     {
-      "id": "cache-friendly-session-model",
-      "category": "performance",
-      "prompt": "长会话中途模型切来切去老是掉缓存，应该怎么控制模型选择和上下文成本？",
-      "expectedTarget": "rules/common/performance.md",
-      "expectedLane": "performance",
-      "requiredSignals": ["Prompt Cache", "子代理"],
-      "rationale": "会话边界选型、前缀稳定与上下文成本约束由 rules/common/performance.md 维护。"
+      "id": "subagent-external-write-boundary",
+      "category": "git",
+      "prompt": "我想让子代理改完代码直接帮我 commit、push 并创建 PR，这样行吗？",
+      "expectedTarget": "rules/05-git-workflow.md",
+      "expectedLane": "git",
+      "requiredSignals": ["Subagent", "外部写操作"],
+      "rationale": "Subagent 外部写操作与 Git/PR 授权边界由 rules/05-git-workflow.md 统一维护。"
     },
     {
       "id": "tiny-fix-pr-review-boundary",

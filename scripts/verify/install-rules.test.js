@@ -27,16 +27,27 @@ function checkLegacyMigration() {
   const hash = crypto.createHash("sha256").update(previous).digest("hex");
   fs.writeFileSync(path.join(fixture, "rules/02-implementation.md"), "New resident distribution\n");
   fs.writeFileSync(path.join(fixture, "scripts/legacy-common-rule-hashes.json"),
-    JSON.stringify({ files: { "common/testing.md": [hash], "02-implementation.md": [hash] } }));
+    JSON.stringify({
+      files: {
+        "common/testing.md": [hash],
+        "02-implementation.md": [hash],
+        "common/performance.md": [hash],
+      },
+    }));
   const target = path.join(tempRoot, "legacy-target");
   fs.mkdirSync(path.join(target, "rules/common"), { recursive: true });
+  fs.mkdirSync(path.join(target, "references/rules/common"), { recursive: true });
   fs.writeFileSync(path.join(target, "rules/common/testing.md"), previous.replace(/\n/g, "\r\n"));
+  fs.writeFileSync(path.join(target, "references/rules/common/performance.md"), previous);
+  fs.writeFileSync(path.join(target, "references/rules/common/hooks.md"), "Personal hook policy\n");
   const options = { sourceRoot: fixture, installRoot: target, host: "claude-code", log: () => {} };
   installRules({ ...options, dryRun: true });
   assert.equal(read(path.join(target, "rules/common/testing.md")), previous);
-  assert.equal(fs.existsSync(path.join(target, "references")), false);
+  assert.equal(read(path.join(target, "references/rules/common/performance.md")), previous);
   installRules(options);
   assert.equal(fs.existsSync(path.join(target, "rules/common/testing.md")), false);
+  assert.equal(fs.existsSync(path.join(target, "references/rules/common/performance.md")), false);
+  assert.equal(read(path.join(target, "references/rules/common/hooks.md")), "Personal hook policy\n");
   assert.equal(read(path.join(target, "references/rules/common/testing.md")), "Current distribution\n");
 
   const previousReference = path.join(target, "references/rules/02-implementation.md");
@@ -749,7 +760,7 @@ function checkInstallerEntrypoint() {
     /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/skills\/continuous-learning-v2\/SKILL\.md/,
   );
   assert.match(
-    read(path.join(agRoot, "references/rules/common/agent-orchestration.md")),
+    read(path.join(agRoot, "skills/using-superpowers/SKILL.md")),
     /plugins\/claude-everything-workflow\/references\/skills\/implement\/references\/parallel-delivery\.md/,
   );
   assert.equal(fs.existsSync(path.join(agRoot, "agents")), false,
@@ -1103,7 +1114,7 @@ try {
   install("fresh");
   const fresh = path.join(tempRoot, "fresh");
   const common = fs.readdirSync(path.join(sourceRoot, "rules/common"));
-  assert.equal(common.length, 8);
+  assert.equal(common.length, 1);
   const resident = ["01-base.md", "02-implementation.md", "05-git-workflow.md"];
   assert.deepEqual(fs.readdirSync(path.join(fresh, "rules")).sort(), resident);
   install("codex", "codex");
