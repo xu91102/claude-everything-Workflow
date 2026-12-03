@@ -710,7 +710,7 @@ function checkNpmPackageSurface() {
   if (!packageFiles.includes("README.zh-CN.md")) {
     fail("package.json should publish README.zh-CN.md so the language link works in the package");
   }
-  for (const retiredDir of ["homunculus", "agents"]) {
+  for (const retiredDir of ["homunculus", "agents", "commands"]) {
     const publishesRetired = packageFiles.some((file) => {
       const normalized = file.replace(/\\/g, "/").replace(/^\.\//, "");
       return normalized === retiredDir || normalized.startsWith(`${retiredDir}/`);

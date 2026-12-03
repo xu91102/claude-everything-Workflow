@@ -526,7 +526,13 @@ function checkInstallerEntrypoint() {
     fs.mkdirSync(path.join(skills, "handoff/agents"), { recursive: true });
     fs.writeFileSync(path.join(skills, "handoff/agents/openai.yaml"),
       "policy:\n  allow_implicit_invocation: false\n");
+    const commandsDir = path.join(profile, host, "commands");
+    fs.mkdirSync(commandsDir, { recursive: true });
+    for (const cmd of ["code-review.md", "learn.md", "pr.md", "to-spec.md", "verify.md"]) {
+      fs.writeFileSync(path.join(commandsDir, cmd), `Old ${cmd}\n`);
+    }
   }
+  fs.writeFileSync(path.join(profile, ".claude/commands/custom-team.md"), "Keep my custom command\n");
   const settingsPath = path.join(profile, ".claude/settings.json");
   fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
   const userHookGroup = {
@@ -582,6 +588,13 @@ function checkInstallerEntrypoint() {
     },
   }));
   fs.writeFileSync(path.join(profile, ".claude/AGENTS.md"), "My original instructions\n");
+  run([windows ? "-DryRun" : "--dry-run"]);
+  for (const host of [".claude", ".codex"]) {
+    for (const cmd of ["code-review.md", "learn.md", "pr.md", "to-spec.md", "verify.md"]) {
+      assert.equal(fs.existsSync(path.join(profile, host, "commands", cmd)), true,
+        `dry-run must not delete ${host}/commands/${cmd}`);
+    }
+  }
   run();
   // Give the first snapshot a distinct, earlier timestamp even on fast machines.
   const backups = path.join(profile, ".claude", BACKUP_ROOT_NAME);
@@ -661,7 +674,16 @@ function checkInstallerEntrypoint() {
       "安装不应保留仅供包内验证的持续学习测试");
     assert.match(read(path.join(profile, host, "skills/handoff/agents/openai.yaml")),
       /allow_implicit_invocation: true/);
+    for (const cmd of ["code-review.md", "learn.md", "pr.md", "to-spec.md", "verify.md"]) {
+      assert.equal(fs.existsSync(path.join(profile, host, "commands", cmd)), false,
+        `${host}/commands/${cmd} must be removed on upgrade`);
+    }
+    assert.equal(read(path.join(profile, host, "skills/pr/SKILL.md")),
+      read(path.join(sourceRoot, "skills/pr/SKILL.md")));
   }
+  assert.equal(read(path.join(profile, ".claude/commands/custom-team.md")), "Keep my custom command\n");
+  assert.equal(fs.existsSync(path.join(profile, ".codex/commands")), false,
+    "empty .codex/commands must be removed after retiring commands");
 
   const agRoot = path.join(profile, ".gemini/config/plugins/claude-everything-workflow");
   const pkg = JSON.parse(read(path.join(sourceRoot, "package.json")));
@@ -686,8 +708,8 @@ function checkInstallerEntrypoint() {
   assert.equal(fs.existsSync(path.join(agRoot, "skills/README.md")), false);
   const agSkills = fs.readdirSync(path.join(agRoot, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory());
-  assert.equal(agSkills.length, 13);
-  for (const relocated of ["implement", "to-spec", "continuous-learning-v2", "learn", "verify"]) {
+  assert.equal(agSkills.length, 14);
+  for (const relocated of ["implement", "to-spec", "learn", "verify"]) {
     assert.equal(
       fs.existsSync(path.join(agRoot, "skills", relocated)),
       false,
@@ -698,14 +720,16 @@ function checkInstallerEntrypoint() {
     "references/skills/implement/SKILL.md",
     "references/skills/implement/references/ticket-delivery.md",
     "references/skills/implement/references/parallel-delivery.md",
-    "references/skills/continuous-learning-v2/SKILL.md",
-    "references/skills/continuous-learning-v2/hooks/observe-v2.js",
+    "skills/continuous-learning-v2/SKILL.md",
+    "skills/continuous-learning-v2/references/learn-operations.md",
+    "skills/continuous-learning-v2/hooks/observe-v2.js",
   ]) {
-    assert.equal(fs.existsSync(path.join(agRoot, relRef)), true, `missing relocated file: ${relRef}`);
+    assert.equal(fs.existsSync(path.join(agRoot, relRef)), true, `missing expected file: ${relRef}`);
   }
-  // Relocated observe-v2.js resolves scripts/learning/project-utils cleanly in default and enabled modes.
+  assert.equal(fs.existsSync(path.join(agRoot, "references/skills/continuous-learning-v2")), false);
+  // Exposed continuous-learning-v2 observe-v2.js resolves scripts/learning/project-utils cleanly in default and enabled modes.
   {
-    const relocatedObserve = path.join(agRoot, "references/skills/continuous-learning-v2/hooks/observe-v2.js");
+    const relocatedObserve = path.join(agRoot, "skills/continuous-learning-v2/hooks/observe-v2.js");
     const disabledHome = path.join(tempRoot, "ag-observe-disabled");
     fs.mkdirSync(disabledHome, { recursive: true });
     const disabledRes = spawnSync(process.execPath, [relocatedObserve, "post"], {
@@ -793,10 +817,10 @@ function checkInstallerEntrypoint() {
     /`skills\/pr\/SKILL\.md`/,
   );
   assert.equal(
-    fs.existsSync(path.join(agRoot, "references/skills/continuous-learning-v2/references/learn-operations.md")),
+    fs.existsSync(path.join(agRoot, "skills/continuous-learning-v2/references/learn-operations.md")),
     true,
   );
-  assert.doesNotMatch(read(path.join(agRoot, "references/skills/continuous-learning-v2/SKILL.md")), /commands\//);
+  assert.doesNotMatch(read(path.join(agRoot, "skills/continuous-learning-v2/SKILL.md")), /commands\//);
 
   // Re-running Antigravity install with unchanged files must not create a spurious backup.
   const agBackups = path.join(agRoot, BACKUP_ROOT_NAME);
@@ -890,6 +914,75 @@ function checkInstallerEntrypoint() {
     invokeHook('git commit -m "feat: secret"', { ECC_DISABLED_HOOKS: "pre:bash:commit-quality" }),
     { decision: "allow" },
   );
+
+  // Clean install must not create commands/ and must install skills/pr/SKILL.md.
+  {
+    const cleanProfile = path.join(tempRoot, "installer-clean-commands-profile");
+    const cleanEnv = { ...process.env, USERPROFILE: cleanProfile, HOME: cleanProfile };
+    const cleanRes = spawnSync(executable, args, {
+      cwd: sourceRoot, env: cleanEnv, encoding: "utf8", timeout: 60000, maxBuffer: 8 * 1024 * 1024,
+    });
+    assert.ifError(cleanRes.error);
+    assert.equal(cleanRes.status, 0, cleanRes.stdout + cleanRes.stderr);
+    for (const host of [".claude", ".codex"]) {
+      assert.equal(fs.existsSync(path.join(cleanProfile, host, "commands")), false);
+      assert.equal(fs.existsSync(path.join(cleanProfile, host, "skills/pr/SKILL.md")), true);
+    }
+  }
+
+  // Symlinked/junctioned commands directories and file symlinks must never be traversed or deleted.
+  {
+    const symProfile = path.join(tempRoot, "installer-symlink-commands-profile");
+    const outsideNonEmpty = path.join(tempRoot, "outside-nonempty-commands");
+    const outsideEmpty = path.join(tempRoot, "outside-empty-commands");
+    fs.mkdirSync(outsideNonEmpty, { recursive: true });
+    fs.mkdirSync(outsideEmpty, { recursive: true });
+    fs.writeFileSync(path.join(outsideNonEmpty, "pr.md"), "External pr\n");
+    fs.writeFileSync(path.join(outsideNonEmpty, "keep.md"), "External keep\n");
+    fs.mkdirSync(path.join(symProfile, ".claude"), { recursive: true });
+    fs.mkdirSync(path.join(symProfile, ".codex"), { recursive: true });
+    fs.symlinkSync(
+      outsideNonEmpty,
+      path.join(symProfile, ".claude/commands"),
+      windows ? "junction" : "dir",
+    );
+    fs.symlinkSync(
+      outsideEmpty,
+      path.join(symProfile, ".codex/commands"),
+      windows ? "junction" : "dir",
+    );
+
+    const symEnv = { ...process.env, USERPROFILE: symProfile, HOME: symProfile };
+    const runSym = (extra = []) => {
+      const res = spawnSync(executable, [...args, ...extra], {
+        cwd: sourceRoot, env: symEnv, encoding: "utf8", timeout: 60000, maxBuffer: 8 * 1024 * 1024,
+      });
+      assert.ifError(res.error);
+      assert.equal(res.status, 0, res.stdout + res.stderr);
+      return res;
+    };
+
+    runSym([windows ? "-DryRun" : "--dry-run"]);
+    runSym();
+    assert.equal(read(path.join(outsideNonEmpty, "pr.md")), "External pr\n");
+    assert.equal(read(path.join(outsideNonEmpty, "keep.md")), "External keep\n");
+    assert.equal(fs.lstatSync(path.join(symProfile, ".claude/commands")).isSymbolicLink(), true);
+    assert.equal(fs.lstatSync(path.join(symProfile, ".codex/commands")).isSymbolicLink(), true);
+    assert.equal(fs.existsSync(outsideEmpty), true);
+
+    if (!windows) {
+      fs.unlinkSync(path.join(symProfile, ".codex/commands"));
+      fs.mkdirSync(path.join(symProfile, ".codex/commands"), { recursive: true });
+      const outsideVerifyFile = path.join(tempRoot, "outside-verify-file.md");
+      fs.writeFileSync(outsideVerifyFile, "External verify\n");
+      fs.symlinkSync(outsideVerifyFile, path.join(symProfile, ".codex/commands/verify.md"));
+      fs.writeFileSync(path.join(symProfile, ".codex/commands/pr.md"), "Old regular pr\n");
+      runSym();
+      assert.equal(fs.existsSync(path.join(symProfile, ".codex/commands/pr.md")), false);
+      assert.equal(fs.lstatSync(path.join(symProfile, ".codex/commands/verify.md")).isSymbolicLink(), true);
+      assert.equal(read(outsideVerifyFile), "External verify\n");
+    }
+  }
 }
 
 function checkAntigravityOnlyInstaller() {
@@ -1068,21 +1161,27 @@ function checkAntigravityEdgeCases() {
     fs.writeFileSync(path.join(outsideTarget, "SKILL.md"), "Outside content must stay\n");
 
     const legacyImplement = path.join(upgradePlugin, "skills/implement");
-    const legacyClv2 = path.join(upgradePlugin, "skills/continuous-learning-v2");
+    const legacyRefClv2 = path.join(upgradePlugin, "references/skills/continuous-learning-v2");
+    const legacyPr = path.join(upgradePlugin, "skills/pr");
     const legacyVerify = path.join(upgradePlugin, "skills/verify");
     const legacyLearn = path.join(upgradePlugin, "skills/learn");
     fs.mkdirSync(path.join(legacyImplement, "references"), { recursive: true });
-    fs.mkdirSync(path.join(legacyClv2, "hooks"), { recursive: true });
+    fs.mkdirSync(path.join(legacyRefClv2, "hooks"), { recursive: true });
+    fs.mkdirSync(legacyPr, { recursive: true });
     fs.mkdirSync(legacyVerify, { recursive: true });
-    fs.mkdirSync(legacyLearn, { recursive: true });
+    fs.mkdirSync(path.join(legacyLearn, "debugging"), { recursive: true });
     fs.writeFileSync(path.join(legacyImplement, "SKILL.md"), "Old implement\n");
     fs.writeFileSync(path.join(legacyImplement, "references/ticket-delivery.md"), "Old ref\n");
     fs.writeFileSync(path.join(legacyImplement, "personal-notes.md"), "Keep personal notes\n");
-    fs.writeFileSync(path.join(legacyClv2, "SKILL.md"), "Old clv2\n");
-    fs.writeFileSync(path.join(legacyClv2, "hooks/observe-v2.js"), "Old hook\n");
+    fs.writeFileSync(path.join(legacyRefClv2, "SKILL.md"), "Old relocated clv2\n");
+    fs.writeFileSync(path.join(legacyRefClv2, "hooks/observe-v2.js"), "Old relocated hook\n");
+    fs.writeFileSync(path.join(legacyRefClv2, "personal-clv2.md"), "Keep personal clv2\n");
+    fs.writeFileSync(path.join(legacyPr, "SKILL.md"), "Old pr command skill\n");
     fs.writeFileSync(path.join(legacyVerify, "SKILL.md"), "Old verify\n");
+    fs.writeFileSync(path.join(legacyVerify, "my-note.md"), "Keep verify note\n");
     fs.writeFileSync(path.join(legacyLearn, "SKILL.md"), "Old learn\n");
     fs.writeFileSync(path.join(legacyLearn, "README.md"), "Old learn readme\n");
+    fs.writeFileSync(path.join(legacyLearn, "debugging/custom-pattern.md"), "Keep custom pattern\n");
     fs.symlinkSync(
       outsideTarget,
       path.join(upgradePlugin, "skills/to-spec"),
@@ -1091,29 +1190,47 @@ function checkAntigravityEdgeCases() {
 
     installAntigravity({ sourceRoot, homeDir: upgradeHome, dryRun: true, log: () => {} });
     assert.equal(fs.existsSync(path.join(legacyImplement, "SKILL.md")), true, "dry-run must not delete legacy files");
-    assert.equal(fs.existsSync(path.join(legacyClv2, "SKILL.md")), true, "dry-run must not delete legacy clv2");
+    assert.equal(fs.existsSync(path.join(legacyRefClv2, "SKILL.md")), true, "dry-run must not delete relocated clv2");
 
     installAntigravity({ sourceRoot, homeDir: upgradeHome, log: () => {} });
     assert.equal(fs.existsSync(path.join(legacyImplement, "SKILL.md")), false);
     assert.equal(fs.existsSync(path.join(legacyImplement, "references/ticket-delivery.md")), false);
     assert.equal(read(path.join(legacyImplement, "personal-notes.md")), "Keep personal notes\n");
-    assert.equal(fs.existsSync(legacyClv2), false);
-    assert.equal(fs.existsSync(legacyVerify), false);
-    assert.equal(fs.existsSync(legacyLearn), false);
+    assert.equal(fs.existsSync(path.join(legacyRefClv2, "SKILL.md")), false);
+    assert.equal(fs.existsSync(path.join(legacyRefClv2, "hooks/observe-v2.js")), false);
+    assert.equal(read(path.join(legacyRefClv2, "personal-clv2.md")), "Keep personal clv2\n");
+    assert.equal(fs.existsSync(path.join(upgradePlugin, "skills/continuous-learning-v2/SKILL.md")), true);
+    assert.equal(read(path.join(legacyPr, "SKILL.md")), read(path.join(sourceRoot, "skills/pr/SKILL.md")));
+    assert.equal(fs.existsSync(path.join(legacyVerify, "SKILL.md")), false);
+    assert.equal(read(path.join(legacyVerify, "my-note.md")), "Keep verify note\n");
+    assert.equal(fs.existsSync(path.join(legacyLearn, "SKILL.md")), false);
+    assert.equal(fs.existsSync(path.join(legacyLearn, "README.md")), false);
+    assert.equal(read(path.join(legacyLearn, "debugging/custom-pattern.md")), "Keep custom pattern\n");
     assert.equal(fs.existsSync(path.join(upgradePlugin, "references/skills/learn/README.md")), true);
     assert.equal(read(path.join(outsideTarget, "SKILL.md")), "Outside content must stay\n");
     assert.equal(fs.lstatSync(path.join(upgradePlugin, "skills/to-spec")).isSymbolicLink(), true);
 
-    // Non-symlink legacy skills/to-spec/SKILL.md is also removed on upgrade.
+    // Non-symlink legacy skills/to-spec, verify, learn, and references/skills/continuous-learning-v2 remove empty dirs on upgrade.
     const toSpecHome = path.join(tempRoot, "ag-tospec-upgrade-home");
-    const legacyToSpec = path.join(
-      toSpecHome,
-      ".gemini/config/plugins/claude-everything-workflow/skills/to-spec",
-    );
+    const toSpecPlugin = path.join(toSpecHome, ".gemini/config/plugins/claude-everything-workflow");
+    const legacyToSpec = path.join(toSpecPlugin, "skills/to-spec");
+    const cleanVerify = path.join(toSpecPlugin, "skills/verify");
+    const cleanLearn = path.join(toSpecPlugin, "skills/learn");
+    const cleanRefClv2 = path.join(toSpecPlugin, "references/skills/continuous-learning-v2");
     fs.mkdirSync(legacyToSpec, { recursive: true });
+    fs.mkdirSync(cleanVerify, { recursive: true });
+    fs.mkdirSync(cleanLearn, { recursive: true });
+    fs.mkdirSync(cleanRefClv2, { recursive: true });
     fs.writeFileSync(path.join(legacyToSpec, "SKILL.md"), "Old to-spec\n");
+    fs.writeFileSync(path.join(cleanVerify, "SKILL.md"), "Old verify\n");
+    fs.writeFileSync(path.join(cleanLearn, "SKILL.md"), "Old learn\n");
+    fs.writeFileSync(path.join(cleanLearn, "README.md"), "Old learn readme\n");
+    fs.writeFileSync(path.join(cleanRefClv2, "SKILL.md"), "Old relocated clv2\n");
     installAntigravity({ sourceRoot, homeDir: toSpecHome, log: () => {} });
     assert.equal(fs.existsSync(legacyToSpec), false);
+    assert.equal(fs.existsSync(cleanVerify), false);
+    assert.equal(fs.existsSync(cleanLearn), false);
+    assert.equal(fs.existsSync(cleanRefClv2), false);
   }
 }
 

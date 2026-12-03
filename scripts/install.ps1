@@ -220,6 +220,26 @@ function Remove-PackageOnlyPaths {
     }
 }
 
+function Test-HasReparsePointComponent {
+    param(
+        [string]$Root,
+        [string]$RelativePath
+    )
+
+    $current = $Root
+    foreach ($segment in ($RelativePath -split '[\\/]')) {
+        if ([string]::IsNullOrEmpty($segment)) {
+            continue
+        }
+        $current = Join-Path $current $segment
+        $item = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue
+        if ($null -ne $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            return $true
+        }
+    }
+    return $false
+}
+
 function Remove-ObsoleteWorkflowPaths {
     param([string]$Destination)
 
@@ -262,6 +282,12 @@ function Remove-ObsoleteWorkflowPaths {
 
     foreach ($relative in $obsoleteFiles) {
         $target = Join-Path $Destination $relative
+        if (Test-HasReparsePointComponent -Root $Destination -RelativePath $relative) {
+            if (Test-Path -LiteralPath $target) {
+                Write-Host "Skipping symlinked obsolete path: $target"
+            }
+            continue
+        }
         if (Test-Path -LiteralPath $target -PathType Leaf) {
             Invoke-InstallCommand `
                 -Description "Remove-Item '$target'" `
@@ -271,8 +297,12 @@ function Remove-ObsoleteWorkflowPaths {
 
     foreach ($relative in @("commands", "scripts\hooks", "scripts\lib", "skills\subagent-driven-development\scripts")) {
         $target = Join-Path $Destination $relative
+        if (Test-HasReparsePointComponent -Root $Destination -RelativePath $relative) {
+            Write-Host "Skipping symlinked obsolete directory: $target"
+            continue
+        }
         if (Test-Path -LiteralPath $target -PathType Container) {
-            $children = Get-ChildItem -LiteralPath $target -Force
+            $children = @(Get-ChildItem -LiteralPath $target -Force)
             if ($children.Count -eq 0) {
                 Invoke-InstallCommand `
                     -Description "Remove-Item '$target'" `

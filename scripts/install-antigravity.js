@@ -19,7 +19,8 @@ const PLUGIN_NAME = "claude-everything-workflow";
 const PLUGIN_SUBPATH = path.posix.join(".gemini/config/plugins", PLUGIN_NAME);
 const PLUGIN_HOME_REF = `~/.gemini/config/plugins/${PLUGIN_NAME}`;
 const ANTIGRAVITY_RETIRED_COMMAND_SKILLS = new Set(["to-spec", "verify", "learn"]);
-const ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES = new Set(["continuous-learning-v2", "learn"]);
+const ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES = new Set(["learn"]);
+const ANTIGRAVITY_RESTORED_FROM_REFERENCES_SKILLS = new Set(["continuous-learning-v2"]);
 const PLUGIN_ICON_SOURCE = ".codex-plugin/icon.png";
 const PLUGIN_LOGO_REL = "assets/logo.png";
 
@@ -315,7 +316,7 @@ function resolveAntigravitySkillPlan(sourceRoot) {
       .readdirSync(skillsDir, { withFileTypes: true })
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
-      if (!entry.isDirectory() || entry.name === "learn" || relocatedSkillNames.has(entry.name)) {
+      if (!entry.isDirectory() || relocatedSkillNames.has(entry.name)) {
         continue;
       }
       const skillFile = path.join(skillsDir, entry.name, "SKILL.md");
@@ -340,6 +341,62 @@ function hasSymlinkParent(root, target) {
   return false;
 }
 
+function cleanupKnownSkillDir({ containerRoot, skillName, knownFiles, dryRun, log }) {
+  const skillRoot = path.join(containerRoot, skillName);
+  const rootStat = lstatIfExists(skillRoot);
+  if (!rootStat) return;
+  if (rootStat.isSymbolicLink()) {
+    log(`保留符号链接旧技能目录: ${skillRoot}`);
+    return;
+  }
+  if (!rootStat.isDirectory()) return;
+
+  const directories = new Set([skillRoot]);
+  for (const rel of knownFiles) {
+    const target = path.join(skillRoot, rel);
+    if (hasSymlinkParent(skillRoot, target)) {
+      log(`保留经过符号链接的旧技能文件: ${target}`);
+      continue;
+    }
+    let cursor = path.dirname(target);
+    while (cursor.startsWith(`${skillRoot}${path.sep}`)) {
+      directories.add(cursor);
+      cursor = path.dirname(cursor);
+    }
+    const stat = lstatIfExists(target);
+    if (!stat) continue;
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      log(`保留符号链接或非文件旧技能路径: ${target}`);
+      continue;
+    }
+    log(`${dryRun ? "[dry-run] " : ""}清理已迁移技能文件: ${target}`);
+    if (!dryRun) {
+      if (process.platform === "win32" && !(stat.mode & 0o200)) {
+        fs.chmodSync(target, stat.mode | 0o200);
+      }
+      fs.unlinkSync(target);
+    }
+  }
+
+  if (!dryRun) {
+    for (const dir of [...directories].sort((a, b) => b.length - a.length)) {
+      if (dir !== skillRoot && hasSymlinkParent(skillRoot, dir)) continue;
+      const dirStat = lstatIfExists(dir);
+      if (
+        dirStat &&
+        !dirStat.isSymbolicLink() &&
+        dirStat.isDirectory() &&
+        fs.readdirSync(dir).length === 0
+      ) {
+        fs.rmdirSync(dir);
+      }
+    }
+    if (lstatIfExists(skillRoot)) {
+      log(`保留已迁移技能目录中的个人文件: ${skillRoot}`);
+    }
+  }
+}
+
 function cleanupRelocatedAntigravitySkills({
   pluginRoot,
   sourceRoot,
@@ -350,80 +407,48 @@ function cleanupRelocatedAntigravitySkills({
 }) {
   const skillsRoot = path.join(pluginRoot, "skills");
   const skillsRootStat = lstatIfExists(skillsRoot);
-  if (!skillsRootStat) return;
-  if (skillsRootStat.isSymbolicLink() || !skillsRootStat.isDirectory()) {
-    log(`保留异常或符号链接 skills 目录: ${skillsRoot}`);
+  if (skillsRootStat) {
+    if (skillsRootStat.isSymbolicLink() || !skillsRootStat.isDirectory()) {
+      log(`保留异常或符号链接 skills 目录: ${skillsRoot}`);
+    } else {
+      const cleanupMap = new Map();
+      const addTargets = (name, files) => {
+        if (!cleanupMap.has(name)) cleanupMap.set(name, new Set());
+        const bucket = cleanupMap.get(name);
+        for (const file of files) bucket.add(file);
+      };
+      for (const name of relocatedSkillNames) {
+        const known = collectDirectoryFiles(path.join(sourceRoot, "skills", name)).map((item) => item.relPath);
+        addTargets(name, known.length > 0 ? known : ["SKILL.md"]);
+      }
+      for (const name of retiredCommandSkills) {
+        addTargets(name, ["SKILL.md"]);
+      }
+
+      for (const [skillName, knownFiles] of cleanupMap) {
+        cleanupKnownSkillDir({ containerRoot: skillsRoot, skillName, knownFiles, dryRun, log });
+      }
+    }
+  }
+
+  const refsDir = path.join(pluginRoot, "references");
+  const refsStat = lstatIfExists(refsDir);
+  if (!refsStat || refsStat.isSymbolicLink() || !refsStat.isDirectory()) return;
+  const relocatedSkillsRoot = path.join(refsDir, "skills");
+  const relocatedRootStat = lstatIfExists(relocatedSkillsRoot);
+  if (!relocatedRootStat || relocatedRootStat.isSymbolicLink() || !relocatedRootStat.isDirectory()) {
     return;
   }
-
-  const cleanupMap = new Map();
-  const addTargets = (name, files) => {
-    if (!cleanupMap.has(name)) cleanupMap.set(name, new Set());
-    const bucket = cleanupMap.get(name);
-    for (const file of files) bucket.add(file);
-  };
-  for (const name of relocatedSkillNames) {
+  for (const name of ANTIGRAVITY_RESTORED_FROM_REFERENCES_SKILLS) {
+    if (relocatedSkillNames.has(name)) continue;
     const known = collectDirectoryFiles(path.join(sourceRoot, "skills", name)).map((item) => item.relPath);
-    addTargets(name, known.length > 0 ? known : ["SKILL.md"]);
-  }
-  for (const name of retiredCommandSkills) {
-    addTargets(name, ["SKILL.md"]);
-  }
-
-  for (const [skillName, knownFiles] of cleanupMap) {
-    const skillRoot = path.join(skillsRoot, skillName);
-    const rootStat = lstatIfExists(skillRoot);
-    if (!rootStat) continue;
-    if (rootStat.isSymbolicLink()) {
-      log(`保留符号链接旧技能目录: ${skillRoot}`);
-      continue;
-    }
-    if (!rootStat.isDirectory()) continue;
-
-    const directories = new Set([skillRoot]);
-    for (const rel of knownFiles) {
-      const target = path.join(skillRoot, rel);
-      if (hasSymlinkParent(skillRoot, target)) {
-        log(`保留经过符号链接的旧技能文件: ${target}`);
-        continue;
-      }
-      let cursor = path.dirname(target);
-      while (cursor.startsWith(`${skillRoot}${path.sep}`)) {
-        directories.add(cursor);
-        cursor = path.dirname(cursor);
-      }
-      const stat = lstatIfExists(target);
-      if (!stat) continue;
-      if (stat.isSymbolicLink() || !stat.isFile()) {
-        log(`保留符号链接或非文件旧技能路径: ${target}`);
-        continue;
-      }
-      log(`${dryRun ? "[dry-run] " : ""}清理已迁移技能文件: ${target}`);
-      if (!dryRun) {
-        if (process.platform === "win32" && !(stat.mode & 0o200)) {
-          fs.chmodSync(target, stat.mode | 0o200);
-        }
-        fs.unlinkSync(target);
-      }
-    }
-
-    if (!dryRun) {
-      for (const dir of [...directories].sort((a, b) => b.length - a.length)) {
-        if (dir !== skillRoot && hasSymlinkParent(skillRoot, dir)) continue;
-        const dirStat = lstatIfExists(dir);
-        if (
-          dirStat &&
-          !dirStat.isSymbolicLink() &&
-          dirStat.isDirectory() &&
-          fs.readdirSync(dir).length === 0
-        ) {
-          fs.rmdirSync(dir);
-        }
-      }
-      if (lstatIfExists(skillRoot)) {
-        log(`保留已迁移技能目录中的个人文件: ${skillRoot}`);
-      }
-    }
+    cleanupKnownSkillDir({
+      containerRoot: relocatedSkillsRoot,
+      skillName: name,
+      knownFiles: known.length > 0 ? known : ["SKILL.md"],
+      dryRun,
+      log,
+    });
   }
 }
 

@@ -9,7 +9,6 @@ const MANAGED_ROOTS = [
   "AGENTS.md",
   "CLAUDE.md",
   "settings.json",
-  "commands",
   "skills",
   "hooks",
   "scripts",

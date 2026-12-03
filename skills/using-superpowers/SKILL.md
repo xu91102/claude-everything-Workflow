@@ -12,7 +12,7 @@ description: Route non-trivial engineering workflows and resume outcomes.
 
 - 选最短适用路径，只读当前阶段需要的 Skill，不预加载整条链路；多份规则或引用同轮并发读取。
 - 明确、低风险的 1–2 文件小修（不涉及认证授权、持久化、公共契约或共享抽象）直接按核心红线与 `rules/common/testing.md` 实施，本地完成仅需新鲜测试证据；跨模块、>=3 文件、高风险及提 PR 前必须完成 `code-review` 独立审查。
-- 显式请求专职能力（`grilling`、`feature-acceptance`、`handoff`、`triage`、`codebase-design`、`resolving-merge-conflicts`、`test-driven-development`、`code-review`）时按 `description` 直接命中；`handoff`、`triage` 仅在明确请求时使用。
+- 显式请求专职能力（`grilling`、`feature-acceptance`、`handoff`、`triage`、`codebase-design`、`resolving-merge-conflicts`、`test-driven-development`、`code-review`、`pr`）时按 `description` 直接命中；`handoff`、`triage` 仅在明确请求时使用。
 
 ## 三条交付通道
 

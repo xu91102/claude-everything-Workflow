@@ -68,7 +68,7 @@ npx claude-everything-workflow install --antigravity-only
 - `plugin.json`：原生插件清单（版本与 `package.json` 保持一致）。
 - `hooks.json` & `hooks/`：注册 Antigravity 原生 `PreToolUse`（`run_command`）提交密钥与质量拦截钩子，沿用 `ECC_HOOK_PROFILE`、`ECC_DISABLED_HOOKS` 控制；不自动启用 Claude Code 专用编辑/观察 hooks。
 - `rules/AGENTS.md`：唯一的常驻入口规则，指引按需读取 `references/rules/` 下的基础规则与 `common/` 专项规则。
-- `skills/`：同步对外工作流技能（含 `pr`）；`explicit-only` 内部技能（如 `implement`）、`continuous-learning-v2` 与学习归档 `learn` 放在 `references/skills/` 按需读取，以减少每轮常驻前缀体积；升级时安全清理旧版重复路径及已退役命令生成的旧技能（`to-spec`、`verify`、`learn`），并保留个人文件。
+- `skills/`：同步对外工作流技能（含 `pr` 与 `continuous-learning-v2`）；`explicit-only` 内部技能（如 `implement`）与学习归档 `learn` 放在 `references/skills/` 按需读取，以减少每轮常驻前缀体积；升级时安全清理旧版重复路径及已退役命令生成的旧技能（`to-spec`、`verify`、`learn`），并保留个人文件。
 - `references/rules/02-implementation.md`：采用与 Codex 相同的 Git 三方合并机制，升级时保留个人修改。
 
 若本机存在旧版 `~/.gemini/AGENTS.md`，安装器不会自动删除，仅在输出中提示手动确认。

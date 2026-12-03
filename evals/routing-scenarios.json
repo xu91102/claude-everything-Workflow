@@ -256,6 +256,15 @@
       "expectedLane": "git",
       "requiredSignals": ["git worktree", "origin/main"],
       "rationale": "新功能必须基于最新 origin/main 创建独立 worktree 与任务分支。"
+    },
+    {
+      "id": "pr-push-and-create",
+      "category": "git",
+      "prompt": "改动和验证都做完了，帮我提交、推送分支并创建一个 Ready PR",
+      "expectedTarget": "skills/pr/SKILL.md",
+      "expectedLane": "pr",
+      "requiredSignals": ["Ready for review", "PR"],
+      "rationale": "用户明确要求推送分支并创建 PR 时，路由进入 skills/pr/SKILL.md。"
     }
   ]
 }

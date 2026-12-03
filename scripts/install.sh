@@ -204,6 +204,24 @@ remove_package_only_paths() {
     fi
 }
 
+path_has_symlink_component() {
+    local root="$1"
+    local rel="$2"
+    local cur="$root"
+    local seg
+    local -a segments=()
+
+    IFS='/' read -r -a segments <<< "$rel"
+    for seg in "${segments[@]}"; do
+        [ -n "$seg" ] || continue
+        cur="$cur/$seg"
+        if [ -L "$cur" ]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 remove_obsolete_workflow_paths() {
     local dest="$1"
     local file
@@ -245,14 +263,22 @@ remove_obsolete_workflow_paths() {
         "skills/subagent-driven-development/scripts/task-brief" \
         "skills/subagent-driven-development/scripts/review-package"
     do
-        if [ -f "$dest/$file" ]; then
-            run rm -f "$dest/$file"
+        if [ -e "$dest/$file" ] || [ -L "$dest/$file" ]; then
+            if path_has_symlink_component "$dest" "$file"; then
+                echo "Skipping symlinked obsolete path: $dest/$file"
+            elif [ -f "$dest/$file" ]; then
+                run rm -f "$dest/$file"
+            fi
         fi
     done
 
     for dir in "commands" "scripts/hooks" "scripts/lib" "skills/subagent-driven-development/scripts"; do
-        if [ -d "$dest/$dir" ] && [ -z "$(find "$dest/$dir" -mindepth 1 -print -quit)" ]; then
-            run rmdir "$dest/$dir"
+        if [ -e "$dest/$dir" ] || [ -L "$dest/$dir" ]; then
+            if path_has_symlink_component "$dest" "$dir"; then
+                echo "Skipping symlinked obsolete directory: $dest/$dir"
+            elif [ -d "$dest/$dir" ] && [ -z "$(find "$dest/$dir" -mindepth 1 -print -quit)" ]; then
+                run rmdir "$dest/$dir"
+            fi
         fi
     done
 }
