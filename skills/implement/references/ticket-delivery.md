@@ -21,7 +21,7 @@
 
 ## REVIEW 与 VERIFY
 
-ticket as the Spec source：`/code-review --worktree <pre-ticket-base> --spec <ticket>`。
+ticket as the Spec source：按 `skills/code-review/SKILL.md` 审查 active worktree 包，base 为 pre-ticket base，ticket 为 Spec source。
 审查包和 fresh verification 要求以入口为准；失败时 ticket 保持 `in-progress`，不得进入 RESOLVE。
 
 ## RESOLVE 与 REFRESH_FRONTIER
@@ -38,6 +38,6 @@ resolve 后重查依赖图并返回 router。newly unlocked tickets 仍在已授
 - frontier 为空但仍有 open tickets：返回 `BLOCKED_GRAPH`，列出依赖、循环、claim 冲突或状态异常，
   保持交付未完成，不能进入 PR 收尾。
 - 只有 open ticket count = 0：以 feature/worktree 起点为固定基点执行全分支相称 review，再运行
-  `/verify pre-pr`。通过后展示 `/pr` 或 keep 当前 branch/worktree 的选择；已获授权的动作可继续。
+  `rules/common/testing.md` 的 PR 前质量门。通过后展示 `skills/pr/SKILL.md` 或 keep 当前 branch/worktree 的选择；已获授权的动作可继续。
 - tracker publication、claim、resolve、评论和关闭需要各自适用的授权；一次阶段授权不推导出下一阶段。
   不自动 merge、删除 branch 或清理 worktree。

@@ -6,7 +6,7 @@ version: 2.1.0
 
 # Continuous Learning v2.1
 
-本 skill 只保留使用决策和关键边界；实现细节在 `scripts/learning/`、`hooks/`、`commands/` 和 `config.json` 中。
+本 skill 只保留使用决策和关键边界；实现细节在 `scripts/learning/`、`hooks/`、`references/learn-operations.md` 和 `config.json` 中。
 
 ## 何时使用
 
@@ -40,6 +40,8 @@ ${XDG_DATA_HOME:-~/.local/share}/ecc-homunculus/
 旧版 `~/.claude/homunculus/instincts` 作为 legacy 来源兼容；需要迁移时先 dry-run。
 
 ## 命令
+
+下表为操作名；参数与确认边界见 [references/learn-operations.md](references/learn-operations.md)。
 
 | 命令 | 作用 |
 | --- | --- |

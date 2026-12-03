@@ -7,7 +7,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Give your coding agent a consistent way to investigate problems, implement changes, review work, and report what was actually verified. Claude Everything Workflow (CEW) packages rules, task-specific skills, command entry points, and supporting scripts into an installable agent harness—the instructions and tools around your agent.
+Give your coding agent a consistent way to investigate problems, implement changes, review work, and report what was actually verified. Claude Everything Workflow (CEW) packages rules, task-specific skills, and supporting scripts into an installable agent harness—the instructions and tools around your agent.
 
 CEW works with your existing projects and model. It does not provide a model or replace Claude Code or Codex. The README is available in English and Chinese; most bundled workflow instructions are currently written in Chinese.
 
@@ -112,15 +112,7 @@ For example:
 
 Clear, low-risk work can take a short route. Unresolved user decisions, formal specifications, and work with costly-to-reverse consequences receive additional attention. Multi-session tickets and parallel agents are available for work that benefits from them. Exact routing and approval boundaries live in the [router](skills/using-superpowers/SKILL.md) and [project rules](AGENTS.md).
 
-| Entry point | Purpose |
-| --- | --- |
-| `/to-spec` | Prepare a formal engineering specification for approval. |
-| `/code-review` | Review a defined change against its scope and baseline. |
-| `/verify` | Run the relevant verification checks. |
-| `/pr` | Prepare commits and a pull request within the user's authorization. |
-| `/learn` | Explicitly manage reusable learning and its evaluation. |
-
-These are repository command definitions; availability as native slash commands depends on the host. Ordinary language can also express the intended workflow.
+No separate slash commands are needed: ask in ordinary language (for example, "prepare a pull request" or "review this change") and the router loads the relevant skill, such as `pr`, `code-review`, or `spec-gate`.
 
 ## Design principles
 
@@ -143,7 +135,6 @@ claude-everything-Workflow/
 ├── CLAUDE.md             # Claude Code bootstrap
 ├── skills/               # Task-specific workflows
 ├── rules/                # Project and specialist rules
-├── commands/             # Command entry points
 ├── hooks/                # Hook implementations
 ├── scripts/              # Installers and validators
 ├── references/           # Detailed guides and supporting material

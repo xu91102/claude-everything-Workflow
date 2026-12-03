@@ -1,12 +1,6 @@
----
-description: 统一管理学习模式的评估、状态、项目、推广、清理与演化
----
+# Learn 操作参考
 
-# /learn - Continuous Learning 管理入口
-
-用一个稳定入口管理 Continuous Learning。`$ARGUMENTS` 的第一个位置参数必须是子命令；
-缺少或无法识别子命令时，只显示帮助，不猜测、不执行写操作。
-整体模型与安全边界以 `skills/continuous-learning-v2/SKILL.md` 为准。
+原 `/learn` 命令已退役，本文件保留其操作说明。下文 `/learn <子命令>` 是操作名：用户可直接用自然语言提出，宿主不再注册原生斜杠命令。请求缺少或无法识别操作时，只显示帮助，不猜测、不执行写操作。整体模型与安全边界以 `skills/continuous-learning-v2/SKILL.md` 为准。
 
 ## 使用方式
 

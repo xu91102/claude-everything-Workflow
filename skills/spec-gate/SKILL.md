@@ -1,6 +1,6 @@
 ---
 name: spec-gate
-description: Draft/self-review formal Spec (/to-spec); wait for approval.
+description: Draft and self-review a formal Spec; wait for approval.
 ---
 
 # Spec Gate

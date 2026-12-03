@@ -14,6 +14,7 @@
 - `grilling`：对计划、设计或重大用户决策进行单问式压力测试。
 - `spec-gate`：显式 formal spec 或高风险任务的零访谈成稿、自审和用户批准门。
 - `to-tickets`：把已批准工作拆成 tracer-bullet tickets 和 blocking graph。
+- `pr`：推送分支与创建 PR 的提交、验证、描述与授权边界流程。
 - `implement`：执行用户授权的低风险 direct scope、已批准 Spec scope 或 frontier ticket；支持串行交付与安全并行多票（`references/parallel-delivery.md`）。
 - `triage`：对 Issue/外部 PR 分类、验证并形成 agent-ready brief。
 - `handoff`：将当前上下文脱敏压缩到临时 Markdown，供全新 session 接续。

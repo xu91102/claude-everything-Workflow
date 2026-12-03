@@ -159,7 +159,7 @@ function checkContinuousLearningV21() {
     "legacy",
   ]);
 
-  requireTokens("commands/learn.md", [
+  requireTokens("skills/continuous-learning-v2/references/learn-operations.md", [
     "/learn projects",
     "scripts/learning/projects.js",
     "--register-current",

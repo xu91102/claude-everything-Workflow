@@ -40,55 +40,12 @@ function bindContext(context) {
   ({ root, rel, exists, read, fail, requireTokens } = context);
 }
 
-function checkCommands() {
-  const commandsDir = rel("commands");
-  const commands = fs.existsSync(commandsDir)
-    ? fs
-        .readdirSync(commandsDir)
-        .filter((file) => file.endsWith(".md"))
-        .sort()
-    : [];
-  const expectedCommands = [
-    "code-review.md",
-    "learn.md",
-    "pr.md",
-    "to-spec.md",
-    "verify.md",
-  ];
-
-  if (JSON.stringify(commands) !== JSON.stringify(expectedCommands)) {
-    fail(
-      `commands must expose exactly: ${expectedCommands.join(", ")}; found: ${commands.join(", ")}`,
-    );
+function checkRetiredCommands() {
+  if (exists("commands")) {
+    fail("retired commands/ directory should be removed");
   }
 
-  if (!exists("README.md")) {
-    fail("README.md is missing");
-    return;
-  }
-
-  const listed = Array.from(read("README.md").matchAll(/`\/([^`\s]+)`/g))
-    .map((match) => `${match[1]}.md`)
-    .filter((value, index, array) => array.indexOf(value) === index)
-    .sort();
-
-  for (const file of listed) {
-    if (!commands.includes(file)) {
-      fail(
-        `README lists /${file.replace(/\.md$/, "")} but commands/${file} is missing`,
-      );
-    }
-  }
-
-  for (const file of commands) {
-    if (!listed.includes(file)) {
-      fail(
-        `commands/${file} exists but README does not list /${file.replace(/\.md$/, "")}`,
-      );
-    }
-  }
-
-  requireTokens("commands/learn.md", [
+  requireTokens("skills/continuous-learning-v2/references/learn-operations.md", [
     "/learn eval",
     "/learn status",
     "/learn projects",
@@ -98,6 +55,16 @@ function checkCommands() {
     "scripts/learning/review-confidence.js",
     "scripts/learning/projects.js",
     "scripts/learning/promote.js",
+  ]);
+
+  requireTokens("skills/continuous-learning-v2/SKILL.md", [
+    "references/learn-operations.md",
+  ]);
+
+  requireTokens("skills/pr/SKILL.md", [
+    "rules/05-git-workflow.md",
+    "rules/common/testing.md",
+    "skills/code-review/SKILL.md",
   ]);
 }
 
@@ -168,7 +135,6 @@ function checkPackageOnlyLists(ps, sh) {
 
 function checkInstallerSurface(ps, sh) {
   const sharedDirs = [
-    "commands",
     "scripts",
     "hooks",
     "skills",
@@ -182,6 +148,9 @@ function checkInstallerSurface(ps, sh) {
     if (!sh.includes(`copy_dir ${dir} "$dest"`)) {
       fail(`scripts/install.sh shared dirs should include ${dir}`);
     }
+  }
+  if (sh.includes('copy_dir commands "$dest"') || /\$dirs\s*=\s*@\([^)]*"commands"/s.test(ps)) {
+    fail("installers must not copy retired commands directory");
   }
   for (const host of ["claude-code", "codex"]) {
     if (!ps.includes(`Install-WorkflowRules -Destination $dest -HostName "${host}"`) ||
@@ -214,9 +183,9 @@ function checkInstallerSurface(ps, sh) {
     fail("scripts/install.sh should not install retired agents directory");
   }
   const retiredCommands = [
-    "e2e.md", "evolve.md", "grill.md", "harness-audit.md", "instinct-status.md",
-    "learn-eval.md", "projects.md", "promote.md", "prune.md", "setup-workflow.md",
-    "tdd.md",
+    "code-review.md", "e2e.md", "evolve.md", "grill.md", "harness-audit.md",
+    "instinct-status.md", "learn.md", "learn-eval.md", "pr.md", "projects.md",
+    "promote.md", "prune.md", "setup-workflow.md", "tdd.md", "to-spec.md", "verify.md",
   ];
   for (const command of retiredCommands) {
     if (!sh.includes(`commands/${command}`)) {
@@ -668,7 +637,7 @@ function checkLearningPathPolicy() {
     }
   }
 
-  requireTokens("commands/learn.md", [
+  requireTokens("skills/continuous-learning-v2/references/learn-operations.md", [
     "/learn eval",
     "/learn evolve",
     "skills/learn/<category>/",
@@ -723,37 +692,6 @@ function checkSkillCategoryIndex() {
   ]);
 }
 
-function checkRouterTargets() {
-  const expected = [
-    ["commands/code-review.md", ["skills/code-review/SKILL.md"]],
-    ["commands/learn.md", ["skills/continuous-learning-v2/SKILL.md"]],
-    ["commands/to-spec.md", ["skills/spec-gate/SKILL.md"]],
-  ];
-
-  for (const [command, targets] of expected) {
-    if (!exists(command)) {
-      fail(`${command} is missing`);
-      continue;
-    }
-
-    const body = read(command);
-    for (const target of targets) {
-      if (!exists(target)) {
-        fail(`${command} references missing ${target}`);
-      }
-
-      const token = target
-        .replace(/^skills\//, "skills/")
-        .replace(/\.md$/, "")
-        .replace(/\/SKILL$/, "");
-
-      if (!body.includes(token) && !body.includes(target)) {
-        fail(`${command} should mention ${target}`);
-      }
-    }
-  }
-}
-
 function checkNpmPackageSurface() {
   requireTokens("package.json", [
     '"name": "claude-everything-workflow"',
@@ -802,14 +740,13 @@ function runMetadataChecks(context) {
   bindContext(context);
   requireTokens("README.md", ["[简体中文](README.zh-CN.md)", "(LICENSE)"]);
   requireTokens("README.zh-CN.md", ["[English](README.md)", "(LICENSE)"]);
-  checkCommands();
+  checkRetiredCommands();
   checkReadmeTreePaths();
   checkInstallRuntimePolicy();
   checkHookConfigReferences();
   checkGitHubWorkflows();
   checkLearningPathPolicy();
   checkSkillCategoryIndex();
-  checkRouterTargets();
   checkNpmPackageSurface();
 }
 

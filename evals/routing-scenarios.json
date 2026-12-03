@@ -163,8 +163,8 @@
       "prompt": "用 brainstorming 帮我规划一下新通知系统的设计文档",
       "expectedTarget": "skills/spec-gate/SKILL.md",
       "expectedLane": "formal-spec",
-      "requiredSignals": ["brainstorming", "/to-spec"],
-      "rationale": "旧称 brainstorming 路由至 formal-spec 并引导使用 /to-spec。"
+      "requiredSignals": ["brainstorming", "spec-gate"],
+      "rationale": "旧称 brainstorming 路由至 formal-spec 通道并进入 spec-gate。"
     },
     {
       "id": "tickets-multi-session",

@@ -18,7 +18,7 @@ description: Route non-trivial engineering workflows and resume outcomes.
 
 1. **direct**：需求明确、低风险 → `read-reference skills/implement/SKILL.md`（有测试路径的行为变化结合 `test-driven-development`）。
 2. **needs-decision**：存在会实质改变结果且工具查不到的用户决策 → `skills/grilling/SKILL.md`（高风险或显式 Spec 场景记录 `resume_target: spec-gate`）。
-3. **formal-spec**：用户要求 formal Spec（含旧称 `brainstorming`，引导至 `/to-spec`）或命中高风险边界（难逆架构/服务边界、公共契约兼容、认证授权、持久化 schema 迁移、不可逆外部副作用）→ `skills/spec-gate/SKILL.md`。
+3. **formal-spec**：用户要求 formal Spec（含旧称 `brainstorming`）或命中高风险边界（难逆架构/服务边界、公共契约兼容、认证授权、持久化 schema 迁移、不可逆外部副作用）→ `skills/spec-gate/SKILL.md`。
 
 ## 核心路由
 

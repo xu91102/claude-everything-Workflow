@@ -686,8 +686,8 @@ function checkInstallerEntrypoint() {
   assert.equal(fs.existsSync(path.join(agRoot, "skills/README.md")), false);
   const agSkills = fs.readdirSync(path.join(agRoot, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory());
-  assert.equal(agSkills.length, 15);
-  for (const relocated of ["implement", "to-spec", "continuous-learning-v2"]) {
+  assert.equal(agSkills.length, 13);
+  for (const relocated of ["implement", "to-spec", "continuous-learning-v2", "learn", "verify"]) {
     assert.equal(
       fs.existsSync(path.join(agRoot, "skills", relocated)),
       false,
@@ -750,14 +750,11 @@ function checkInstallerEntrypoint() {
     assert.match(skillMd, new RegExp(`^---\\nname: ${dir.name}\\ndescription: .+`, "m"));
   }
   assert.doesNotMatch(read(path.join(agRoot, "skills/pr/SKILL.md")), /\$ARGUMENTS/);
-  assert.doesNotMatch(read(path.join(agRoot, "skills/learn/SKILL.md")), /\$ARGUMENTS/);
+  assert.equal(fs.existsSync(path.join(agRoot, "skills/learn")), false);
+  assert.equal(fs.existsSync(path.join(agRoot, "skills/verify")), false);
   assert.match(
     read(path.join(agRoot, "skills/using-superpowers/SKILL.md")),
     /read-reference ~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/skills\/implement\/SKILL\.md/,
-  );
-  assert.match(
-    read(path.join(agRoot, "skills/learn/SKILL.md")),
-    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/skills\/continuous-learning-v2\/SKILL\.md/,
   );
   assert.match(
     read(path.join(agRoot, "skills/using-superpowers/SKILL.md")),
@@ -790,16 +787,16 @@ function checkInstallerEntrypoint() {
   assert.equal(fs.existsSync(path.join(agRoot, "hooks/commit-quality.js")), true);
   assert.equal(fs.existsSync(path.join(agRoot, "hooks/runtime/hook-flags.js")), true);
   assert.equal(fs.existsSync(path.join(agRoot, "hooks/runtime/antigravity-pre-tool.js")), true);
-  assert.doesNotMatch(read(path.join(agRoot, "references/rules/05-git-workflow.md")), /`commands\/pr\.md`/);
+  assert.doesNotMatch(read(path.join(agRoot, "references/rules/05-git-workflow.md")), /commands\//);
   assert.match(
     read(path.join(agRoot, "references/rules/05-git-workflow.md")),
-    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/pr\/SKILL\.md/,
+    /`skills\/pr\/SKILL\.md`/,
   );
-  assert.doesNotMatch(read(path.join(agRoot, "references/skills/continuous-learning-v2/SKILL.md")), /`commands\/`/);
-  assert.match(
-    read(path.join(agRoot, "references/skills/continuous-learning-v2/SKILL.md")),
-    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/learn\/SKILL\.md/,
+  assert.equal(
+    fs.existsSync(path.join(agRoot, "references/skills/continuous-learning-v2/references/learn-operations.md")),
+    true,
   );
+  assert.doesNotMatch(read(path.join(agRoot, "references/skills/continuous-learning-v2/SKILL.md")), /commands\//);
 
   // Re-running Antigravity install with unchanged files must not create a spurious backup.
   const agBackups = path.join(agRoot, BACKUP_ROOT_NAME);
@@ -1072,13 +1069,20 @@ function checkAntigravityEdgeCases() {
 
     const legacyImplement = path.join(upgradePlugin, "skills/implement");
     const legacyClv2 = path.join(upgradePlugin, "skills/continuous-learning-v2");
+    const legacyVerify = path.join(upgradePlugin, "skills/verify");
+    const legacyLearn = path.join(upgradePlugin, "skills/learn");
     fs.mkdirSync(path.join(legacyImplement, "references"), { recursive: true });
     fs.mkdirSync(path.join(legacyClv2, "hooks"), { recursive: true });
+    fs.mkdirSync(legacyVerify, { recursive: true });
+    fs.mkdirSync(legacyLearn, { recursive: true });
     fs.writeFileSync(path.join(legacyImplement, "SKILL.md"), "Old implement\n");
     fs.writeFileSync(path.join(legacyImplement, "references/ticket-delivery.md"), "Old ref\n");
     fs.writeFileSync(path.join(legacyImplement, "personal-notes.md"), "Keep personal notes\n");
     fs.writeFileSync(path.join(legacyClv2, "SKILL.md"), "Old clv2\n");
     fs.writeFileSync(path.join(legacyClv2, "hooks/observe-v2.js"), "Old hook\n");
+    fs.writeFileSync(path.join(legacyVerify, "SKILL.md"), "Old verify\n");
+    fs.writeFileSync(path.join(legacyLearn, "SKILL.md"), "Old learn\n");
+    fs.writeFileSync(path.join(legacyLearn, "README.md"), "Old learn readme\n");
     fs.symlinkSync(
       outsideTarget,
       path.join(upgradePlugin, "skills/to-spec"),
@@ -1094,6 +1098,9 @@ function checkAntigravityEdgeCases() {
     assert.equal(fs.existsSync(path.join(legacyImplement, "references/ticket-delivery.md")), false);
     assert.equal(read(path.join(legacyImplement, "personal-notes.md")), "Keep personal notes\n");
     assert.equal(fs.existsSync(legacyClv2), false);
+    assert.equal(fs.existsSync(legacyVerify), false);
+    assert.equal(fs.existsSync(legacyLearn), false);
+    assert.equal(fs.existsSync(path.join(upgradePlugin, "references/skills/learn/README.md")), true);
     assert.equal(read(path.join(outsideTarget, "SKILL.md")), "Outside content must stay\n");
     assert.equal(fs.lstatSync(path.join(upgradePlugin, "skills/to-spec")).isSymbolicLink(), true);
 

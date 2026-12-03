@@ -50,4 +50,4 @@ disable-model-invocation: true
 - 无 ticket：选定的 review 与 fresh verification 均通过后报告范围、证据和风险；到此结束，不查询或刷新 frontier。
 - ticket：验收、review 和 verification 全部通过后，回到 ticket 引用完成 resolve 与后续处理。
 - 本地交付授权不覆盖 commit、push 或创建 PR，也不扩张产品范围。用户已明确授权的后续动作按授权继续，
-  不重复索要同一批准；PR 仍须通过 `/verify pre-pr`。外部写入、merge 和 cleanup 遵循 Git 规则与用户授权。
+  不重复索要同一批准；PR 仍须通过 `rules/common/testing.md` 的 PR 前质量门。外部写入、merge 和 cleanup 遵循 Git 规则与用户授权。

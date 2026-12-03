@@ -18,8 +18,8 @@ const {
 const PLUGIN_NAME = "claude-everything-workflow";
 const PLUGIN_SUBPATH = path.posix.join(".gemini/config/plugins", PLUGIN_NAME);
 const PLUGIN_HOME_REF = `~/.gemini/config/plugins/${PLUGIN_NAME}`;
-const ANTIGRAVITY_SKIP_COMMAND_SKILLS = new Set(["to-spec"]);
-const ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES = new Set(["continuous-learning-v2"]);
+const ANTIGRAVITY_RETIRED_COMMAND_SKILLS = new Set(["to-spec", "verify", "learn"]);
+const ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES = new Set(["continuous-learning-v2", "learn"]);
 const PLUGIN_ICON_SOURCE = ".codex-plugin/icon.png";
 const PLUGIN_LOGO_REL = "assets/logo.png";
 
@@ -222,23 +222,10 @@ function escapeRegExp(value) {
 }
 
 function rewriteAntigravityReferences(
-  relative,
   text,
   relocatedSkillNames = [...ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES, "implement"],
 ) {
-  let updated = text
-    .replace(
-      /`commands\/(pr|verify|learn)\.md`/g,
-      (_, cmd) => `\`${PLUGIN_HOME_REF}/skills/${cmd}/SKILL.md\``,
-    )
-    .replace(
-      /`commands\/to-spec\.md`/g,
-      `\`${PLUGIN_HOME_REF}/skills/spec-gate/SKILL.md\``,
-    )
-    .replace(
-      /`commands\/code-review\.md`/g,
-      `\`${PLUGIN_HOME_REF}/skills/code-review/SKILL.md\``,
-    );
+  let updated = text;
   const relocatedAlternation = [...new Set(relocatedSkillNames)].map(escapeRegExp).join("|");
   if (relocatedAlternation) {
     const relocatedPattern = new RegExp(
@@ -249,9 +236,6 @@ function rewriteAntigravityReferences(
       relocatedPattern,
       (_, skill, rest) => `${PLUGIN_HOME_REF}/references/skills/${skill}/${rest}`,
     );
-  }
-  if (relative === "references/skills/continuous-learning-v2/SKILL.md") {
-    updated = updated.replace(/`commands\/`/g, `\`${PLUGIN_HOME_REF}/skills/learn/SKILL.md\``);
   }
   return updated;
 }
@@ -312,42 +296,6 @@ function collectDirectoryFiles(sourceDir, relativePrefix = "") {
   return entries;
 }
 
-function buildCommandSkills(
-  sourceRoot,
-  skippedCommandSkills = ANTIGRAVITY_SKIP_COMMAND_SKILLS,
-  relocatedSkillNames = [...ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES, "implement"],
-) {
-  const commandsDir = path.join(sourceRoot, "commands");
-  if (!fs.existsSync(commandsDir)) return [];
-  const generated = [];
-  const entries = fs
-    .readdirSync(commandsDir, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name));
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-    const cmdName = entry.name.slice(0, -3);
-    if (skippedCommandSkills.has(cmdName)) continue;
-    if (fs.existsSync(path.join(sourceRoot, "skills", cmdName, "SKILL.md"))) {
-      continue;
-    }
-    const raw = fs.readFileSync(path.join(commandsDir, entry.name), "utf8");
-    const { data, body } = parseFrontmatter(raw);
-    if (!data || typeof data.description !== "string" || !data.description.trim()) {
-      throw new Error(`commands/${entry.name} missing frontmatter description`);
-    }
-    const relative = path.posix.join("skills", cmdName, "SKILL.md");
-    const updatedBody = rewriteAntigravityReferences(
-      relative,
-      body.replace(/\$ARGUMENTS/g, "用户本次请求的内容和参数").replace(/^\n+/, ""),
-      relocatedSkillNames,
-    );
-    const description = data.description.trim();
-    const content = `---\nname: ${cmdName}\ndescription: ${JSON.stringify(description)}\n---\n\n${updatedBody}`;
-    generated.push({ name: cmdName, description, relative, content });
-  }
-  return generated;
-}
-
 function resolveAntigravitySkillPlan(sourceRoot) {
   const relocatedSkillNames = new Set(ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES);
   const manifestPath = path.join(sourceRoot, "harness/manifest.json");
@@ -359,7 +307,7 @@ function resolveAntigravitySkillPlan(sourceRoot) {
       }
     }
   }
-  const skippedCommandSkills = new Set(ANTIGRAVITY_SKIP_COMMAND_SKILLS);
+  const retiredCommandSkills = new Set(ANTIGRAVITY_RETIRED_COMMAND_SKILLS);
   const exposedSkills = [];
   const skillsDir = path.join(sourceRoot, "skills");
   if (fs.existsSync(skillsDir)) {
@@ -380,14 +328,7 @@ function resolveAntigravitySkillPlan(sourceRoot) {
       });
     }
   }
-  for (const cmdSkill of buildCommandSkills(sourceRoot, skippedCommandSkills, relocatedSkillNames)) {
-    exposedSkills.push({
-      name: cmdSkill.name,
-      description: cmdSkill.description,
-      source: "command",
-    });
-  }
-  return { relocatedSkillNames, skippedCommandSkills, exposedSkills };
+  return { relocatedSkillNames, retiredCommandSkills, exposedSkills };
 }
 
 function hasSymlinkParent(root, target) {
@@ -403,7 +344,7 @@ function cleanupRelocatedAntigravitySkills({
   pluginRoot,
   sourceRoot,
   relocatedSkillNames,
-  skippedCommandSkills,
+  retiredCommandSkills,
   dryRun,
   log,
 }) {
@@ -415,16 +356,21 @@ function cleanupRelocatedAntigravitySkills({
     return;
   }
 
-  const cleanupTargets = [];
+  const cleanupMap = new Map();
+  const addTargets = (name, files) => {
+    if (!cleanupMap.has(name)) cleanupMap.set(name, new Set());
+    const bucket = cleanupMap.get(name);
+    for (const file of files) bucket.add(file);
+  };
   for (const name of relocatedSkillNames) {
     const known = collectDirectoryFiles(path.join(sourceRoot, "skills", name)).map((item) => item.relPath);
-    cleanupTargets.push([name, known.length > 0 ? known : ["SKILL.md"]]);
+    addTargets(name, known.length > 0 ? known : ["SKILL.md"]);
   }
-  for (const name of skippedCommandSkills) {
-    cleanupTargets.push([name, ["SKILL.md"]]);
+  for (const name of retiredCommandSkills) {
+    addTargets(name, ["SKILL.md"]);
   }
 
-  for (const [skillName, knownFiles] of cleanupTargets) {
+  for (const [skillName, knownFiles] of cleanupMap) {
     const skillRoot = path.join(skillsRoot, skillName);
     const rootStat = lstatIfExists(skillRoot);
     if (!rootStat) continue;
@@ -507,7 +453,7 @@ function installAntigravity({
   const pluginRoot = assertNoSymlinkAncestors(homeDir);
   log(`${dryRun ? "[dry-run] " : ""}Installing Antigravity plugin to ${pluginRoot}`);
 
-  const { relocatedSkillNames, skippedCommandSkills } = resolveAntigravitySkillPlan(sourceRoot);
+  const { relocatedSkillNames, retiredCommandSkills } = resolveAntigravitySkillPlan(sourceRoot);
   const refFiles = collectDirectoryFiles(path.join(sourceRoot, "references"), "references");
   const skillFiles = collectDirectoryFiles(path.join(sourceRoot, "skills"), "skills")
     .filter((item) => item.relPath !== "skills/README.md")
@@ -528,11 +474,6 @@ function installAntigravity({
     const srcPath = path.join(sourceRoot, relPath);
     return { srcPath, relPath, mode: fs.statSync(srcPath).mode & 0o777 };
   });
-  const commandSkills = buildCommandSkills(
-    sourceRoot,
-    skippedCommandSkills,
-    relocatedSkillNames,
-  );
 
   const pluginIcon = resolvePluginIcon(sourceRoot);
 
@@ -547,7 +488,6 @@ function installAntigravity({
     ...skillFiles.map((item) => item.relPath),
     ...learningFiles.map((item) => item.relPath),
     ...hookFiles.map((item) => item.relPath),
-    ...commandSkills.map((item) => item.relative),
   ];
 
   // Validate every target before the first write; checkedPath refuses symlinks.
@@ -604,8 +544,8 @@ function installAntigravity({
     log,
   });
 
-  const transformForHost = (relative, text) =>
-    rewriteAntigravityReferences(relative, text, relocatedSkillNames);
+  const transformForHost = (_relative, text) =>
+    rewriteAntigravityReferences(text, relocatedSkillNames);
 
   for (const item of [...refFiles, ...skillFiles, ...learningFiles, ...hookFiles]) {
     let content = fs.readFileSync(item.srcPath);
@@ -629,15 +569,6 @@ function installAntigravity({
       log,
     });
   }
-  for (const item of commandSkills) {
-    writeManagedFile({
-      pluginRoot,
-      relative: item.relative,
-      content: item.content,
-      dryRun,
-      log,
-    });
-  }
 
   installRules({
     sourceRoot,
@@ -653,7 +584,7 @@ function installAntigravity({
     pluginRoot,
     sourceRoot,
     relocatedSkillNames,
-    skippedCommandSkills,
+    retiredCommandSkills,
     dryRun,
     log,
   });

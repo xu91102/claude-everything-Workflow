@@ -161,7 +161,6 @@ require_rsync() {
 install_shared_dirs() {
     local dest="$1"
 
-    copy_dir commands "$dest"
     copy_dir scripts "$dest"
     copy_dir hooks "$dest"
     copy_dir skills "$dest"
@@ -211,17 +210,22 @@ remove_obsolete_workflow_paths() {
     local dir
 
     for file in \
+        "commands/code-review.md" \
         "commands/e2e.md" \
         "commands/evolve.md" \
         "commands/grill.md" \
         "commands/harness-audit.md" \
         "commands/instinct-status.md" \
+        "commands/learn.md" \
         "commands/learn-eval.md" \
+        "commands/pr.md" \
         "commands/projects.md" \
         "commands/promote.md" \
         "commands/prune.md" \
         "commands/setup-workflow.md" \
         "commands/tdd.md" \
+        "commands/to-spec.md" \
+        "commands/verify.md" \
         "scripts/hooks/run-with-flags.js" \
         "scripts/hooks/commit-quality.js" \
         "scripts/hooks/session-start.js" \
@@ -246,7 +250,7 @@ remove_obsolete_workflow_paths() {
         fi
     done
 
-    for dir in "scripts/hooks" "scripts/lib" "skills/subagent-driven-development/scripts"; do
+    for dir in "commands" "scripts/hooks" "scripts/lib" "skills/subagent-driven-development/scripts"; do
         if [ -d "$dest/$dir" ] && [ -z "$(find "$dest/$dir" -mindepth 1 -print -quit)" ]; then
             run rmdir "$dest/$dir"
         fi

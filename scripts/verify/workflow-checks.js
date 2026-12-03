@@ -57,6 +57,13 @@ const RETIRED_AGENT_PATHS = [
   "references/agents/refactor-cleaner.md",
   "references/agents/security-reviewer.md",
 ];
+const RETIRED_COMMAND_PATHS = [
+  "commands/code-review.md",
+  "commands/learn.md",
+  "commands/pr.md",
+  "commands/to-spec.md",
+  "commands/verify.md",
+];
 
 function checkRouterBudget({ exists, read, fail }) {
   if (!exists(ROUTER_PATH)) {
@@ -120,7 +127,12 @@ function checkRetiredReferences({ managedFiles, isVerifierImplementation, read, 
     if (isVerifierImplementation(file) || skipFiles.has(file)) continue;
     if (!/\.(md|json|js|sh|ps1)$/.test(file)) continue;
     const body = read(file);
-    for (const retired of [...RETIRED_SKILL_PATHS, ...RETIRED_RULE_PATHS, ...RETIRED_AGENT_PATHS]) {
+    for (const retired of [
+      ...RETIRED_SKILL_PATHS,
+      ...RETIRED_RULE_PATHS,
+      ...RETIRED_AGENT_PATHS,
+      ...RETIRED_COMMAND_PATHS,
+    ]) {
       if (body.includes(retired)) {
         fail(`${file} references retired path: ${retired}`);
       }

@@ -7,7 +7,7 @@
 
 [English](README.md) · **简体中文**
 
-让编程 Agent 用一致的方法排查问题、实现改动、审查结果，并清楚报告实际验证了什么。Claude Everything Workflow（CEW）将规则、任务技能、命令入口和辅助脚本打包为可安装的 Agent Harness，也就是围绕 Agent 的指令与工具体系。
+让编程 Agent 用一致的方法排查问题、实现改动、审查结果，并清楚报告实际验证了什么。Claude Everything Workflow（CEW）将规则、任务技能和辅助脚本打包为可安装的 Agent Harness，也就是围绕 Agent 的指令与工具体系。
 
 CEW 使用你已有的项目和模型，不提供模型，也不替代 Claude Code 或 Codex。首页提供中英文版本，分发的工作流指令目前以中文为主。
 
@@ -112,15 +112,7 @@ codex mcp add chrome-devtools -- \
 
 明确、低风险的工作走较短路径；未决用户选择、正式设计和回退成本高的工作需要更多确认与验证。需要时可使用跨会话任务与并行代理。具体路由及授权边界由[工作流入口](skills/using-superpowers/SKILL.md)和[项目规则](AGENTS.md)维护。
 
-| 入口 | 用途 |
-| --- | --- |
-| `/to-spec` | 编写正式工程设计，交由用户批准。 |
-| `/code-review` | 按明确范围和固定基线审查改动。 |
-| `/verify` | 运行相关验证。 |
-| `/pr` | 在用户授权内整理提交与 PR。 |
-| `/learn` | 显式管理可复用学习及其评估。 |
-
-这些是仓库提供的命令定义，是否显示为原生斜杠命令取决于宿主；也可以用自然语言提出相同需求。
+无需记忆斜杠命令：直接用自然语言提出需求（如“帮我提 PR”“审查这次改动”），路由会加载对应 Skill（如 `pr`、`code-review`、`spec-gate`）。
 
 ## 设计原则
 
@@ -143,7 +135,6 @@ claude-everything-Workflow/
 ├── CLAUDE.md             # Claude Code 入口
 ├── skills/               # 任务工作流
 ├── rules/                # 项目及专项规则
-├── commands/             # 命令入口
 ├── hooks/                # Hook 实现
 ├── scripts/              # 安装与校验脚本
 ├── references/           # 详细指南及参考材料

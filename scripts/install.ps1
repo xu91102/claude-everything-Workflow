@@ -161,7 +161,6 @@ function Install-SharedDirs {
     param([string]$Destination)
 
     $dirs = @(
-        "commands",
         "scripts",
         "hooks",
         "skills",
@@ -225,17 +224,22 @@ function Remove-ObsoleteWorkflowPaths {
     param([string]$Destination)
 
     $obsoleteFiles = @(
+        "commands\code-review.md",
         "commands\e2e.md",
         "commands\evolve.md",
         "commands\grill.md",
         "commands\harness-audit.md",
         "commands\instinct-status.md",
+        "commands\learn.md",
         "commands\learn-eval.md",
+        "commands\pr.md",
         "commands\projects.md",
         "commands\promote.md",
         "commands\prune.md",
         "commands\setup-workflow.md",
         "commands\tdd.md",
+        "commands\to-spec.md",
+        "commands\verify.md",
         "scripts\hooks\run-with-flags.js",
         "scripts\hooks\commit-quality.js",
         "scripts\hooks\session-start.js",
@@ -265,7 +269,7 @@ function Remove-ObsoleteWorkflowPaths {
         }
     }
 
-    foreach ($relative in @("scripts\hooks", "scripts\lib", "skills\subagent-driven-development\scripts")) {
+    foreach ($relative in @("commands", "scripts\hooks", "scripts\lib", "skills\subagent-driven-development\scripts")) {
         $target = Join-Path $Destination $relative
         if (Test-Path -LiteralPath $target -PathType Container) {
             $children = Get-ChildItem -LiteralPath $target -Force
