@@ -40,6 +40,13 @@ const RETIRED_RULE_PATHS = [
   "rules/07-forbidden.md",
   "rules/08-specialty-rules-index.md",
   "rules/09-first-principles-adversarial-testing.md",
+  "rules/common/agent-orchestration.md",
+  "rules/common/context-hygiene.md",
+  "rules/common/harness-engineering.md",
+  "rules/common/hooks.md",
+  "rules/common/performance.md",
+  "rules/common/pr-automation.md",
+  "rules/common/skills-learning.md",
 ];
 const RETIRED_AGENT_PATHS = [
   "agents/harness-optimizer.md",

@@ -32,7 +32,7 @@ description: 提交、推送和创建 Pull Request 的标准工作流
 ## 默认流程
 
 1. 汇总本次改动范围。
-2. 按 `rules/common/pr-automation.md` 选择验证命令。
+2. 按 `rules/common/testing.md` 与 `rules/05-git-workflow.md` 选择验证命令与 PR 契约。
 3. 优先运行与改动范围匹配的最小验证。
 4. PR 前补齐 `rules/common/testing.md` 定义的完整相关质量门（仓库卫生 → lint/format → 相关单测 → 类型与构建 → 关键路径 E2E）。
 5. 修复可安全修复的失败项，并重跑相关验证。

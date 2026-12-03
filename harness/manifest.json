@@ -190,8 +190,7 @@
       "id": "routing",
       "owner": "skills/using-superpowers/SKILL.md",
       "surfaces": [
-        "AGENTS.md",
-        "rules/common/skills-learning.md"
+        "AGENTS.md"
       ],
       "enforcement": "advisory"
     },
@@ -209,7 +208,7 @@
       "owner": "skills/code-review/SKILL.md",
       "surfaces": [
         "commands/code-review.md",
-        "rules/common/pr-automation.md"
+        "commands/pr.md"
       ],
       "enforcement": "blocking"
     },
@@ -233,8 +232,7 @@
       "id": "learning",
       "owner": "skills/continuous-learning-v2/SKILL.md",
       "surfaces": [
-        "commands/learn.md",
-        "rules/common/skills-learning.md"
+        "commands/learn.md"
       ],
       "enforcement": "advisory"
     },

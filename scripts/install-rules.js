@@ -25,10 +25,17 @@ function defaultBackupId() {
 
 // Top-level rules stay in Claude's auto-loaded rules/; common/* loads on demand from references/rules/.
 const claudeResidentRules = new Set(["01-base.md", "02-implementation.md", "05-git-workflow.md"]);
-const retiredTopLevelRules = [
+const retiredRules = [
   "07-forbidden.md",
   "08-specialty-rules-index.md",
   "09-first-principles-adversarial-testing.md",
+  "common/agent-orchestration.md",
+  "common/context-hygiene.md",
+  "common/harness-engineering.md",
+  "common/hooks.md",
+  "common/performance.md",
+  "common/pr-automation.md",
+  "common/skills-learning.md",
 ];
 
 // Check the root and every descendant before touching a managed file; do not follow links.
@@ -334,7 +341,7 @@ function validateRuleTargets({ sourceRoot, installRoot, host }) {
       checkedPath(root, `references/rules/${relative}`);
     }
   }
-  for (const retired of retiredTopLevelRules) {
+  for (const retired of retiredRules) {
     for (const dir of policy.retiredDirs) {
       checkedPath(root, `${dir}/${retired}`);
     }
@@ -377,7 +384,7 @@ function installRules({
       });
     }
   }
-  for (const retired of retiredTopLevelRules) {
+  for (const retired of retiredRules) {
     const knownHashes = legacy.files[retired] || [];
     for (const dir of policy.retiredDirs) {
       retireRule({ source: null, root, relative: `${dir}/${retired}`, knownHashes, dryRun, log });

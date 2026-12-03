@@ -675,7 +675,7 @@ function checkLearningPathPolicy() {
     "候选证据来源",
     "权威学习产物",
   ]);
-  requireTokens("rules/common/skills-learning.md", [
+  requireTokens("docs/skills-learning.md", [
     "skills/learn/<category>/",
     "最终可复用学习产物",
   ]);
@@ -717,7 +717,7 @@ function checkSkillCategoryIndex() {
     }
   }
 
-  requireTokens("rules/common/skills-learning.md", [
+  requireTokens("docs/skills-learning.md", [
     "正式 skill 目录保持 `skills/<skill-name>/SKILL.md` 平铺结构",
     "分类维护在 `skills/README.md`",
   ]);

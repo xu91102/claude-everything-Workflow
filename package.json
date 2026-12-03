@@ -43,7 +43,7 @@
     "LICENSE",
     "README.md",
     "README.zh-CN.md",
-    "docs/plugins.md",
+    "docs/",
     "evals/",
     "settings.json",
     "bin/",

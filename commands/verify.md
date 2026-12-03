@@ -81,7 +81,7 @@ E2E:     [OK/失败/未配置]
 
 ## PR 前补充
 
-`pre-pr` 模式需要读取 `rules/common/pr-automation.md`，并输出：
+`pre-pr` 模式需要按 `rules/05-git-workflow.md` 核对 PR 契约，并输出：
 
 - 已运行命令和结果
 - 未运行检查及原因
