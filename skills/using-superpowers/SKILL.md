@@ -6,7 +6,7 @@ description: Route non-trivial engineering workflows and resume outcomes.
 # Using Superpowers
 
 仅用于非琐碎工程交付（跨模块、高风险、排障、审查、Spec/多票）及显式工程工作流；普通问答、翻译、总结和资料检索直接处理。
-优先级：用户指令 / `AGENTS.md` / `CLAUDE.md` / 项目 Rules > Skills / Commands / Agents / Hooks > 默认行为。
+优先级：用户指令 > 项目 AGENTS/规则与项目同名 Skill > CEW 全局规则与 Skill > 默认行为。
 
 ## 选路原则
 

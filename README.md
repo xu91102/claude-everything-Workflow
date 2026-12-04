@@ -79,6 +79,20 @@ For Antigravity, only `rules/AGENTS.md` stays in the auto-loaded plugin `rules/`
 
 A fresh Claude Code installation puts CEW’s base, Git and security rules in `~/.claude/rules/`. Other CEW rules are available on demand under `~/.claude/references/rules/`. On upgrade, personally edited copies of the three newly migrated rules stay active. Obsolete rules left by older releases can also still load.
 
+### Upgrading from retired slash commands
+
+The `commands/` directory is retired. When upgrading, the installers automatically remove the packaged slash-command files while preserving your personal files and symlinked directories. In Claude Code, invoking the removed slash commands returns command-not-found; describe your request in natural language or select the corresponding skill instead:
+
+| Retired command | Current entry |
+| --- | --- |
+| `/pr` | `pr` skill (`skills/pr/SKILL.md`) |
+| `/verify` | Pre-PR quality gate in `rules/common/testing.md` |
+| `/code-review` | `code-review` skill (`skills/code-review/SKILL.md`) |
+| `/to-spec` | `spec-gate` skill (`skills/spec-gate/SKILL.md`) |
+| `/learn` | `continuous-learning-v2` skill (`skills/continuous-learning-v2/SKILL.md`) |
+
+On Antigravity, reusable learning outputs are stored under `references/skills/learn/<category>/` instead of top-level `skills/learn/`; upgrading preserves any existing personal learning files under the old `skills/learn/` path.
+
 ### Browser verification (optional)
 
 Interactive checks that need your existing login can reuse the running Chrome instead of opening a new browser. Claude Code plugin installs register the `chrome-devtools` MCP from the repository's `.mcp.json`; npm installs add it manually:

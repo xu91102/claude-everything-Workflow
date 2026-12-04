@@ -18,11 +18,30 @@ const {
 const PLUGIN_NAME = "claude-everything-workflow";
 const PLUGIN_SUBPATH = path.posix.join(".gemini/config/plugins", PLUGIN_NAME);
 const PLUGIN_HOME_REF = `~/.gemini/config/plugins/${PLUGIN_NAME}`;
-const ANTIGRAVITY_RETIRED_COMMAND_SKILLS = new Set(["to-spec", "verify", "learn"]);
 const ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES = new Set(["learn"]);
 const ANTIGRAVITY_RESTORED_FROM_REFERENCES_SKILLS = new Set(["continuous-learning-v2"]);
 const PLUGIN_ICON_SOURCE = ".codex-plugin/icon.png";
 const PLUGIN_LOGO_REL = "assets/logo.png";
+
+function loadRetiredCommandSkills(sourceRoot) {
+  const manifestPath = path.join(sourceRoot, "scripts/retired-commands.json");
+  const data = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  if (
+    !data ||
+    data.version !== 1 ||
+    !Array.isArray(data.antigravity_retired_command_skills)
+  ) {
+    throw new Error(`Invalid retired-commands.json: ${manifestPath}`);
+  }
+  const names = new Set();
+  for (const name of data.antigravity_retired_command_skills) {
+    if (typeof name !== "string" || !/^[a-z0-9-]+$/.test(name)) {
+      throw new Error(`Invalid Antigravity retired command skill entry: ${name}`);
+    }
+    names.add(name);
+  }
+  return names;
+}
 
 function lstatIfExists(target) {
   try {
@@ -230,7 +249,7 @@ function rewriteAntigravityReferences(
   const relocatedAlternation = [...new Set(relocatedSkillNames)].map(escapeRegExp).join("|");
   if (relocatedAlternation) {
     const relocatedPattern = new RegExp(
-      `(?<![A-Za-z0-9_./-])skills\\/(${relocatedAlternation})\\/([A-Za-z0-9_/-]+(?:\\.[A-Za-z0-9_-]+)*)`,
+      `(?<![A-Za-z0-9_./-])skills\\/(${relocatedAlternation})\\/((?:[A-Za-z0-9_<>/-]+(?:\\.[A-Za-z0-9_<>-]+)*\\/?)?)`,
       "g",
     );
     updated = updated.replace(
@@ -308,7 +327,7 @@ function resolveAntigravitySkillPlan(sourceRoot) {
       }
     }
   }
-  const retiredCommandSkills = new Set(ANTIGRAVITY_RETIRED_COMMAND_SKILLS);
+  const retiredCommandSkills = loadRetiredCommandSkills(sourceRoot);
   const exposedSkills = [];
   const skillsDir = path.join(sourceRoot, "skills");
   if (fs.existsSync(skillsDir)) {

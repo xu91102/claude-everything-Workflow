@@ -503,6 +503,9 @@ function checkInstallerEntrypoint() {
   assert.equal(fs.existsSync(path.join(profile, ".codex")), false);
   assert.equal(fs.existsSync(path.join(profile, ".gemini")), false);
   // Seed an older installation to exercise retirement and policy replacement through the real CLI.
+  const retiredCommands = JSON.parse(
+    read(path.join(sourceRoot, "scripts/retired-commands.json")),
+  ).retired_commands;
   for (const host of [".claude", ".codex"]) {
     const skills = path.join(profile, host, "skills");
     for (const retired of ["research", "wayfinder", "find-skills", "project-context", "iterative-retrieval", "using-git-worktrees", "verification-before-completion"]) {
@@ -528,7 +531,7 @@ function checkInstallerEntrypoint() {
       "policy:\n  allow_implicit_invocation: false\n");
     const commandsDir = path.join(profile, host, "commands");
     fs.mkdirSync(commandsDir, { recursive: true });
-    for (const cmd of ["code-review.md", "learn.md", "pr.md", "to-spec.md", "verify.md"]) {
+    for (const cmd of retiredCommands) {
       fs.writeFileSync(path.join(commandsDir, cmd), `Old ${cmd}\n`);
     }
   }
@@ -590,7 +593,7 @@ function checkInstallerEntrypoint() {
   fs.writeFileSync(path.join(profile, ".claude/AGENTS.md"), "My original instructions\n");
   run([windows ? "-DryRun" : "--dry-run"]);
   for (const host of [".claude", ".codex"]) {
-    for (const cmd of ["code-review.md", "learn.md", "pr.md", "to-spec.md", "verify.md"]) {
+    for (const cmd of retiredCommands) {
       assert.equal(fs.existsSync(path.join(profile, host, "commands", cmd)), true,
         `dry-run must not delete ${host}/commands/${cmd}`);
     }
@@ -664,6 +667,7 @@ function checkInstallerEntrypoint() {
     assert.equal(fs.existsSync(path.join(profile, host, "skills/wayfinder/agents")), false);
     assert.equal(fs.existsSync(path.join(profile, host, "scripts/install-rules.js")), false);
     assert.equal(fs.existsSync(path.join(profile, host, "scripts/install-antigravity.js")), false);
+    assert.equal(fs.existsSync(path.join(profile, host, "scripts/retired-commands.json")), false);
     assert.equal(fs.existsSync(path.join(profile, host, "scripts/eval-scenarios.js")), false,
       "安装不应保留仅供包内评测的场景脚本");
     assert.equal(fs.existsSync(path.join(profile, host, "scripts/verify/scenario-checks.test.js")), false,
@@ -674,7 +678,7 @@ function checkInstallerEntrypoint() {
       "安装不应保留仅供包内验证的持续学习测试");
     assert.match(read(path.join(profile, host, "skills/handoff/agents/openai.yaml")),
       /allow_implicit_invocation: true/);
-    for (const cmd of ["code-review.md", "learn.md", "pr.md", "to-spec.md", "verify.md"]) {
+    for (const cmd of retiredCommands) {
       assert.equal(fs.existsSync(path.join(profile, host, "commands", cmd)), false,
         `${host}/commands/${cmd} must be removed on upgrade`);
     }
@@ -816,9 +820,21 @@ function checkInstallerEntrypoint() {
     read(path.join(agRoot, "references/rules/05-git-workflow.md")),
     /`skills\/pr\/SKILL\.md`/,
   );
-  assert.equal(
-    fs.existsSync(path.join(agRoot, "skills/continuous-learning-v2/references/learn-operations.md")),
-    true,
+  const agLearnOps = read(
+    path.join(agRoot, "skills/continuous-learning-v2/references/learn-operations.md"),
+  );
+  assert.doesNotMatch(agLearnOps, /`skills\/learn\//);
+  assert.match(
+    agLearnOps,
+    /`~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/skills\/learn\/`/,
+  );
+  assert.match(
+    agLearnOps,
+    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/skills\/learn\/<category>\//,
+  );
+  assert.match(
+    agLearnOps,
+    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/skills\/learn\/<category>\/<pattern-name>\.md/,
   );
   assert.doesNotMatch(read(path.join(agRoot, "skills/continuous-learning-v2/SKILL.md")), /commands\//);
 

@@ -182,6 +182,7 @@ function Remove-PackageOnlyPaths {
         "scripts\install-rules.js",
         "scripts\install-antigravity.js",
         "scripts\legacy-common-rule-hashes.json",
+        "scripts\retired-commands.json",
         "scripts\eval-scenarios.js",
         "scripts\verify-harness.js",
         "scripts\verify\core.js",
@@ -243,23 +244,23 @@ function Test-HasReparsePointComponent {
 function Remove-ObsoleteWorkflowPaths {
     param([string]$Destination)
 
-    $obsoleteFiles = @(
-        "commands\code-review.md",
-        "commands\e2e.md",
-        "commands\evolve.md",
-        "commands\grill.md",
-        "commands\harness-audit.md",
-        "commands\instinct-status.md",
-        "commands\learn.md",
-        "commands\learn-eval.md",
-        "commands\pr.md",
-        "commands\projects.md",
-        "commands\promote.md",
-        "commands\prune.md",
-        "commands\setup-workflow.md",
-        "commands\tdd.md",
-        "commands\to-spec.md",
-        "commands\verify.md",
+    $retiredManifestPath = Join-Path $RootDir "scripts\retired-commands.json"
+    if (-not (Test-Path -LiteralPath $retiredManifestPath -PathType Leaf)) {
+        throw "Retired commands manifest is missing: $retiredManifestPath"
+    }
+    $retiredManifest = Get-Content -LiteralPath $retiredManifestPath -Raw | ConvertFrom-Json
+    if ($null -eq $retiredManifest -or $retiredManifest.version -ne 1 -or $null -eq $retiredManifest.retired_commands) {
+        throw "Invalid retired commands manifest: $retiredManifestPath"
+    }
+    $retiredCommandFiles = @()
+    foreach ($cmd in $retiredManifest.retired_commands) {
+        if ($cmd -isnot [string] -or $cmd -notmatch '^[a-z0-9-]+\.md$') {
+            throw "Invalid retired command entry: $cmd"
+        }
+        $retiredCommandFiles += ("commands\" + $cmd)
+    }
+
+    $obsoleteFiles = $retiredCommandFiles + @(
         "scripts\hooks\run-with-flags.js",
         "scripts\hooks\commit-quality.js",
         "scripts\hooks\session-start.js",

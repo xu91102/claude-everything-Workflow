@@ -79,6 +79,20 @@ Antigravity 插件只把入口 `rules/AGENTS.md` 放入自动加载目录 `rules
 
 全新安装时，CEW 将执行原则、Git 和安全规则放入 Claude Code 自动读取的 `~/.claude/rules/`，其余规则从 `~/.claude/references/rules/` 按需读取。升级时，本次迁移的三份规则如有个人修改，仍在原处生效。更早版本遗留的退役规则也可能继续加载。
 
+### 从旧版斜杠命令升级
+
+仓库已退役 `commands/` 目录。升级时安装器会自动清理旧版分发的斜杠命令文件（个人自建文件与符号链接目录会保留）。升级后在 Claude Code 中输入旧命令会提示命令不存在，改用自然语言描述需求或使用对应 Skill 即可：
+
+| 旧斜杠命令 | 当前入口 |
+| --- | --- |
+| `/pr` | `pr` 技能（`skills/pr/SKILL.md`） |
+| `/verify` | `rules/common/testing.md` 中的 PR 前质量门 |
+| `/code-review` | `code-review` 技能（`skills/code-review/SKILL.md`） |
+| `/to-spec` | `spec-gate` 技能（`skills/spec-gate/SKILL.md`） |
+| `/learn` | `continuous-learning-v2` 技能（`skills/continuous-learning-v2/SKILL.md`） |
+
+在 Antigravity 下，沉淀后的学习产物存放在 `references/skills/learn/<category>/`；升级不会删除旧 `skills/learn/` 下已有的个人学习文件。
+
 ### 浏览器验证（可选）
 
 需要在你已登录的页面上做交互式核对时，让 agent 连接你当前的 Chrome，而不是新开浏览器。Claude Code 插件安装会通过仓库根目录的 `.mcp.json` 注册 `chrome-devtools` MCP；npm 安装需手动添加：

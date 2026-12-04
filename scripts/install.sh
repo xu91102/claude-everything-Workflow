@@ -177,6 +177,7 @@ remove_package_only_paths() {
         "scripts/install-rules.js" \
         "scripts/install-antigravity.js" \
         "scripts/legacy-common-rule-hashes.json" \
+        "scripts/retired-commands.json" \
         "scripts/eval-scenarios.js" \
         "scripts/verify-harness.js" \
         "scripts/verify/core.js" \
@@ -222,47 +223,55 @@ path_has_symlink_component() {
     return 1
 }
 
+load_retired_commands() {
+    node -e '
+        const fs = require("fs");
+        const data = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
+        if (!data || data.version !== 1 || !Array.isArray(data.retired_commands)) {
+            throw new Error("Invalid retired-commands.json");
+        }
+        for (const name of data.retired_commands) {
+            if (typeof name !== "string" || !/^[a-z0-9-]+\.md$/.test(name)) {
+                throw new Error(`Invalid retired command entry: ${name}`);
+            }
+            process.stdout.write(`commands/${name}\n`);
+        }
+    ' "$ROOT_DIR/scripts/retired-commands.json"
+}
+
 remove_obsolete_workflow_paths() {
     local dest="$1"
     local file
     local dir
+    local retired_cmd_list
+    local -a obsolete_files=()
 
-    for file in \
-        "commands/code-review.md" \
-        "commands/e2e.md" \
-        "commands/evolve.md" \
-        "commands/grill.md" \
-        "commands/harness-audit.md" \
-        "commands/instinct-status.md" \
-        "commands/learn.md" \
-        "commands/learn-eval.md" \
-        "commands/pr.md" \
-        "commands/projects.md" \
-        "commands/promote.md" \
-        "commands/prune.md" \
-        "commands/setup-workflow.md" \
-        "commands/tdd.md" \
-        "commands/to-spec.md" \
-        "commands/verify.md" \
-        "scripts/hooks/run-with-flags.js" \
-        "scripts/hooks/commit-quality.js" \
-        "scripts/hooks/session-start.js" \
-        "scripts/hooks/session-end.js" \
-        "scripts/lib/hook-flags.js" \
-        "scripts/lib/utils.js" \
-        "hooks/review-confidence.js" \
-        "hooks/session-start.js" \
-        "hooks/session-end.js" \
-        "hooks/evaluate-session.js" \
-        "hooks/pre-compact.js" \
-        "hooks/runtime/session-utils.js" \
-        "rules/08-ecc-integration.md" \
-        "skills/subagent-driven-development/implementer-prompt.md" \
-        "skills/subagent-driven-development/task-reviewer-prompt.md" \
-        "skills/subagent-driven-development/scripts/sdd-workspace" \
-        "skills/subagent-driven-development/scripts/task-brief" \
+    retired_cmd_list="$(load_retired_commands)"
+    while IFS= read -r file; do
+        [ -n "$file" ] && obsolete_files+=("$file")
+    done <<< "$retired_cmd_list"
+    obsolete_files+=(
+        "scripts/hooks/run-with-flags.js"
+        "scripts/hooks/commit-quality.js"
+        "scripts/hooks/session-start.js"
+        "scripts/hooks/session-end.js"
+        "scripts/lib/hook-flags.js"
+        "scripts/lib/utils.js"
+        "hooks/review-confidence.js"
+        "hooks/session-start.js"
+        "hooks/session-end.js"
+        "hooks/evaluate-session.js"
+        "hooks/pre-compact.js"
+        "hooks/runtime/session-utils.js"
+        "rules/08-ecc-integration.md"
+        "skills/subagent-driven-development/implementer-prompt.md"
+        "skills/subagent-driven-development/task-reviewer-prompt.md"
+        "skills/subagent-driven-development/scripts/sdd-workspace"
+        "skills/subagent-driven-development/scripts/task-brief"
         "skills/subagent-driven-development/scripts/review-package"
-    do
+    )
+
+    for file in "${obsolete_files[@]}"; do
         if [ -e "$dest/$file" ] || [ -L "$dest/$file" ]; then
             if path_has_symlink_component "$dest" "$file"; then
                 echo "Skipping symlinked obsolete path: $dest/$file"

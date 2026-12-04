@@ -18,6 +18,7 @@ const PACKAGE_ONLY_PATHS = [
   "scripts/install-rules.js",
   "scripts/install-antigravity.js",
   "scripts/legacy-common-rule-hashes.json",
+  "scripts/retired-commands.json",
   "scripts/eval-scenarios.js",
   "scripts/verify-harness.js",
   "scripts/verify/core.js",
@@ -45,13 +46,56 @@ function checkRetiredCommands() {
     fail("retired commands/ directory should be removed");
   }
 
+  if (!exists("scripts/retired-commands.json")) {
+    fail("scripts/retired-commands.json is missing");
+  } else {
+    let manifest;
+    try {
+      manifest = JSON.parse(read("scripts/retired-commands.json"));
+    } catch (error) {
+      fail(`scripts/retired-commands.json is invalid JSON: ${error.message}`);
+      manifest = null;
+    }
+    if (
+      manifest &&
+      (manifest.version !== 1 ||
+        !Array.isArray(manifest.retired_commands) ||
+        !Array.isArray(manifest.antigravity_retired_command_skills))
+    ) {
+      fail("scripts/retired-commands.json has invalid schema");
+    } else if (manifest) {
+      for (const cmd of manifest.retired_commands) {
+        if (typeof cmd !== "string" || !/^[a-z0-9-]+\.md$/.test(cmd)) {
+          fail(`invalid retired_commands entry in scripts/retired-commands.json: ${cmd}`);
+        }
+      }
+      for (const expected of ["code-review.md", "learn.md", "pr.md", "to-spec.md", "verify.md"]) {
+        if (!manifest.retired_commands.includes(expected)) {
+          fail(`scripts/retired-commands.json missing retired command: ${expected}`);
+        }
+      }
+      for (const name of manifest.antigravity_retired_command_skills) {
+        if (typeof name !== "string" || !/^[a-z0-9-]+$/.test(name)) {
+          fail(`invalid antigravity_retired_command_skills entry: ${name}`);
+          continue;
+        }
+        if (name === "pr") {
+          fail("scripts/retired-commands.json must not retire active Antigravity skill pr");
+        }
+        if (!manifest.retired_commands.includes(`${name}.md`)) {
+          fail(`antigravity_retired_command_skills entry ${name} is missing ${name}.md in retired_commands`);
+        }
+      }
+    }
+  }
+
   requireTokens("skills/continuous-learning-v2/references/learn-operations.md", [
-    "/learn eval",
-    "/learn status",
-    "/learn projects",
-    "/learn promote",
-    "/learn prune",
-    "/learn evolve",
+    "## `eval`",
+    "## `status`",
+    "## `projects`",
+    "## `promote`",
+    "## `prune`",
+    "## `evolve`",
     "scripts/learning/review-confidence.js",
     "scripts/learning/projects.js",
     "scripts/learning/promote.js",
@@ -182,18 +226,14 @@ function checkInstallerSurface(ps, sh) {
   if (sh.includes('copy_dir agents "$dest"')) {
     fail("scripts/install.sh should not install retired agents directory");
   }
-  const retiredCommands = [
-    "code-review.md", "e2e.md", "evolve.md", "grill.md", "harness-audit.md",
-    "instinct-status.md", "learn.md", "learn-eval.md", "pr.md", "projects.md",
-    "promote.md", "prune.md", "setup-workflow.md", "tdd.md", "to-spec.md", "verify.md",
-  ];
-  for (const command of retiredCommands) {
-    if (!sh.includes(`commands/${command}`)) {
-      fail(`scripts/install.sh should remove retired commands/${command}`);
-    }
-    if (!ps.includes(`commands\\${command}`)) {
-      fail(`scripts/install.ps1 should remove retired commands/${command}`);
-    }
+  if (!sh.includes("retired-commands.json") || !sh.includes("load_retired_commands")) {
+    fail("scripts/install.sh should load retired commands from scripts/retired-commands.json");
+  }
+  if (!ps.includes("retired-commands.json") || !ps.includes("ConvertFrom-Json")) {
+    fail("scripts/install.ps1 should load retired commands from scripts/retired-commands.json");
+  }
+  if (!antigravityInstaller.includes("retired-commands.json")) {
+    fail("scripts/install-antigravity.js should load retired command skills from scripts/retired-commands.json");
   }
   const psCodexBody = ps.match(/function Install-CodexWorkflow \{[\s\S]*?\n\}/);
   if (psCodexBody && psCodexBody[0].includes("settings.json")) {
@@ -638,8 +678,8 @@ function checkLearningPathPolicy() {
   }
 
   requireTokens("skills/continuous-learning-v2/references/learn-operations.md", [
-    "/learn eval",
-    "/learn evolve",
+    "## `eval`",
+    "## `evolve`",
     "skills/learn/<category>/",
     "候选证据来源",
     "权威学习产物",
