@@ -6,7 +6,7 @@
 
 调用策略登记在 `harness/manifest.json`，由 `npm run verify` 按宿主校验。`implicit` 允许模型在命中描述与正文条件时调用，不等于授权外部写入；本项目需要明确请求的入口接受自然语言，不要求用户再输入 `/name` 或 `$name`；路由不能把任务复杂度当作用户请求。Skill 正文仍按命中后加载，不能把分类索引当作全量加载清单。
 
-实施、审查、E2E 和 `/learn` 依赖的能力允许工作流按条件调用，仍遵守各自的用户请求、同意和写入边界。`handoff`、`triage` 仅在用户明确请求相应任务时使用；宿主允许模型识别自然语言请求，正文仍限制任务范围。
+实施、审查、E2E 和持续学习依赖的能力允许工作流按条件调用，仍遵守各自的用户请求、同意和写入边界。`handoff`、`triage` 仅在用户明确请求相应任务时使用；宿主允许模型识别自然语言请求，正文仍限制任务范围。
 
 ## Process / 门禁
 
@@ -14,6 +14,7 @@
 - `grilling`：对计划、设计或重大用户决策进行单问式压力测试。
 - `spec-gate`：显式 formal spec 或高风险任务的零访谈成稿、自审和用户批准门。
 - `to-tickets`：把已批准工作拆成 tracer-bullet tickets 和 blocking graph。
+- `pr`：推送分支与创建 PR 的提交、验证、描述与授权边界流程。
 - `implement`：执行用户授权的低风险 direct scope、已批准 Spec scope 或 frontier ticket；支持串行交付与安全并行多票（`references/parallel-delivery.md`）。
 - `triage`：对 Issue/外部 PR 分类、验证并形成 agent-ready brief。
 - `handoff`：将当前上下文脱敏压缩到临时 Markdown，供全新 session 接续。
@@ -36,4 +37,4 @@
 
 ## Learn / 学习沉淀
 
-学习目录 `learn/` 经 `/learn eval` 质量门确认学习模式，必须继续按 `skills/learn/<category>/` 分类保存。
+学习目录 `learn/` 经 `continuous-learning-v2` 的 `eval` 质量门确认学习模式，必须继续按 `skills/learn/<category>/` 分类保存。

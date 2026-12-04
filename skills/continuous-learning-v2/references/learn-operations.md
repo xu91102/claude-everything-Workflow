@@ -1,22 +1,16 @@
----
-description: 统一管理学习模式的评估、状态、项目、推广、清理与演化
----
+# Learn 操作参考
 
-# /learn - Continuous Learning 管理入口
-
-用一个稳定入口管理 Continuous Learning。`$ARGUMENTS` 的第一个位置参数必须是子命令；
-缺少或无法识别子命令时，只显示帮助，不猜测、不执行写操作。
-整体模型与安全边界以 `skills/continuous-learning-v2/SKILL.md` 为准。
+原斜杠命令入口已退役，本文件保留 Continuous Learning 的操作说明。用户可直接用自然语言提出需求（如“评估当前会话可复用模式”“查看学习项目注册表”“预览直觉推广”），宿主不再注册原生斜杠命令。请求缺少或无法识别操作时，只显示帮助，不猜测、不执行写操作。整体模型与安全边界以 `skills/continuous-learning-v2/SKILL.md` 为准。
 
 ## 使用方式
 
 ```text
-/learn eval [--preview]
-/learn status [--domain <name>] [--high] [--review] [--scope project|global|legacy]
-/learn projects [--json] [--register-current]
-/learn promote [--project-id <id>] [--min-confidence <value>] [--dry-run|--apply]
-/learn prune [--reviewed-only] [--dry-run]
-/learn evolve [--domain <name>] [--apply]
+eval [--preview]
+status [--domain <name>] [--high] [--review] [--scope project|global|legacy]
+projects [--json] [--register-current]
+promote [--project-id <id>] [--min-confidence <value>] [--dry-run|--apply]
+prune [--reviewed-only] [--dry-run]
+evolve [--domain <name>] [--apply]
 ```
 
 ## 子命令路由
@@ -28,9 +22,9 @@ description: 统一管理学习模式的评估、状态、项目、推广、清�
 | `projects` | 查看 Continuous Learning 项目注册表 | 否 |
 | `promote` | 预览 project instinct 到 global instinct 的推广 | 否 |
 | `prune` | 清理人工明确标记删除、拒绝或归档的 instinct | 否 |
-| `evolve` | 评估模式是否应演化为 skill、agent 或 command | 否 |
+| `evolve` | 评估模式是否应演化为 skill、rule 或 hook | 否 |
 
-## `/learn eval`
+## `eval`
 
 从当前会话提取错误解决模式、调试技巧、变通方案和项目特定模式。默认完成质量门后展示
 建议；`--preview` 只评估，不保存。
@@ -45,7 +39,7 @@ description: 统一管理学习模式的评估、状态、项目、推广、清�
 
 不保存琐碎修复、一次性故障、重复内容或无法形成触发条件的抽象建议。
 
-## `/learn status`
+## `status`
 
 显示 project/global/legacy instincts 的数量、置信度、证据数量、最后观察时间和待审查状态。
 
@@ -54,7 +48,7 @@ description: 统一管理学习模式的评估、状态、项目、推广、清�
 - `--review` 调用 `scripts/learning/review-confidence.js`；报告只标记待审查，不修改置信度。
 - 此子命令不删除文件。
 
-## `/learn projects`
+## `projects`
 
 调用 `scripts/learning/projects.js`。
 
@@ -62,7 +56,7 @@ description: 统一管理学习模式的评估、状态、项目、推广、清�
 - `--json` 输出机器可读格式。
 - `--register-current` 注册当前项目，但不创建 instinct。
 
-## `/learn promote`
+## `promote`
 
 调用 `scripts/learning/promote.js`。
 
@@ -70,7 +64,7 @@ description: 统一管理学习模式的评估、状态、项目、推广、清�
 - 已存在的 global instinct 不覆盖。
 - `--apply` 写入前必须展示候选结果并获得用户确认。
 
-## `/learn prune`
+## `prune`
 
 扫描 project/global/legacy instincts，只选择满足以下任一人工标记的文件：
 
@@ -83,15 +77,13 @@ description: 统一管理学习模式的评估、状态、项目、推广、清�
 默认先展示待删除列表和保留原因；`--dry-run` 只预览，真正删除前必须取得用户确认。
 置信度和时间不能单独作为删除依据，也不得执行自动衰减。
 
-## `/learn evolve`
+## `evolve`
 
 优先读取 `skills/learn/<category>/` 中已确认的模式，instinct 和 observations 只作为候选证据来源。
 
 1. 聚类相似触发条件、动作和证据。
-2. 优先评估为自动触发的 `skill`，其次是需要隔离上下文的 `agent`。
-3. 只有用户会明确主动触发且 Skill/Agent 无法表达时，才建议新增 `command`。
-4. 输出候选类型、理由、证据、风险、回滚方式和预计 token 影响。
-5. 默认只生成建议；`--apply` 必须先展示将修改的文件并获得用户确认。
+2. 优先评估为自动触发的 `skill`，其次是 `rule` 或 `hook`。
+3. 输出候选类型、理由、证据、风险、回滚方式和预计 token 影响。
+4. 默认只生成建议；`--apply` 必须先展示将修改的文件并获得用户确认。
 
-跨项目复用价值明确时，先使用 `/learn promote --dry-run`；legacy 内容演化前先通过
-`/learn eval` 或人工确认沉淀到 `skills/learn/<category>/`。
+跨项目复用价值明确时，先执行 `promote --dry-run`；legacy 内容演化前先通过 `eval` 或人工确认沉淀到 `skills/learn/<category>/`。

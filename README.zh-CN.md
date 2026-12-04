@@ -7,7 +7,7 @@
 
 [English](README.md) · **简体中文**
 
-让编程 Agent 用一致的方法排查问题、实现改动、审查结果，并清楚报告实际验证了什么。Claude Everything Workflow（CEW）将规则、任务技能、命令入口和辅助脚本打包为可安装的 Agent Harness，也就是围绕 Agent 的指令与工具体系。
+让编程 Agent 用一致的方法排查问题、实现改动、审查结果，并清楚报告实际验证了什么。Claude Everything Workflow（CEW）将规则、任务技能和辅助脚本打包为可安装的 Agent Harness，也就是围绕 Agent 的指令与工具体系。
 
 CEW 使用你已有的项目和模型，不提供模型，也不替代 Claude Code 或 Codex。首页提供中英文版本，分发的工作流指令目前以中文为主。
 
@@ -69,7 +69,7 @@ node bin/claude-everything-workflow.js install
 | --- | --- | --- |
 | Claude Code | `~/.claude/` | 共享工作流文件、`CLAUDE.md` 入口、规则，以及合并后的 hooks 配置。 |
 | Codex | `~/.codex/` | 共享工作流文件和 `AGENTS.md`；不会自动启用 Claude Code hooks。 |
-| Antigravity (Gemini) | `~/.gemini/config/plugins/claude-everything-workflow/` | 原生插件（`plugin.json`、`hooks.json` 与 `hooks/`、`rules/AGENTS.md`、按需加载的 `references/rules/`、转换后的 `skills/`、`scripts/learning/`）。 |
+| Antigravity (Gemini) | `~/.gemini/config/plugins/claude-everything-workflow/` | 原生插件（`plugin.json`、`hooks.json` 与 `hooks/`、`rules/AGENTS.md`、按需加载的 `references/rules/`、`skills/`、`scripts/learning/`）。 |
 
 安装修改的是用户级目录，可能影响多个项目。顶层配置内容不同时会先备份；共享目录中的同名文件按仓库版本同步。未知文件通常保留，已登记的退役文件按明确清单清理。升级前请备份对共享文件的个人修改。不要直接复制整个 `rules/` 目录，安装器会处理不同宿主各自的规则加载位置。
 
@@ -78,6 +78,20 @@ Codex 安装器会保留 `~/.codex/rules/02-implementation.md` 中的个人修�
 Antigravity 插件只把入口 `rules/AGENTS.md` 放入自动加载目录 `rules/`，其余详细规则放在 `references/rules/` 按需读取。默认 `install` 仅在存在非符号链接的 `~/.gemini` 目录时自动同步 Antigravity，不存在则跳过；需要首次显式安装时使用 `--antigravity-only`。若存在旧版 `~/.gemini/AGENTS.md`，安装器不会擅自删除，只打印提示供你手动备份或移除。
 
 全新安装时，CEW 将执行原则、Git 和安全规则放入 Claude Code 自动读取的 `~/.claude/rules/`，其余规则从 `~/.claude/references/rules/` 按需读取。升级时，本次迁移的三份规则如有个人修改，仍在原处生效。更早版本遗留的退役规则也可能继续加载。
+
+### 从旧版斜杠命令升级
+
+仓库已退役 `commands/` 目录。升级时安装器会自动清理旧版分发的斜杠命令文件（个人自建文件与符号链接目录会保留）。升级后在 Claude Code 中输入旧命令会提示命令不存在，改用自然语言描述需求或使用对应 Skill 即可：
+
+| 旧斜杠命令 | 当前入口 |
+| --- | --- |
+| `/pr` | `pr` 技能（`skills/pr/SKILL.md`） |
+| `/verify` | `rules/common/testing.md` 中的 PR 前质量门 |
+| `/code-review` | `code-review` 技能（`skills/code-review/SKILL.md`） |
+| `/to-spec` | `spec-gate` 技能（`skills/spec-gate/SKILL.md`） |
+| `/learn` | `continuous-learning-v2` 技能（`skills/continuous-learning-v2/SKILL.md`） |
+
+在 Antigravity 下，沉淀后的学习产物存放在 `references/skills/learn/<category>/`；升级不会删除旧 `skills/learn/` 下已有的个人学习文件。
 
 ### 浏览器验证（可选）
 
@@ -112,15 +126,7 @@ codex mcp add chrome-devtools -- \
 
 明确、低风险的工作走较短路径；未决用户选择、正式设计和回退成本高的工作需要更多确认与验证。需要时可使用跨会话任务与并行代理。具体路由及授权边界由[工作流入口](skills/using-superpowers/SKILL.md)和[项目规则](AGENTS.md)维护。
 
-| 入口 | 用途 |
-| --- | --- |
-| `/to-spec` | 编写正式工程设计，交由用户批准。 |
-| `/code-review` | 按明确范围和固定基线审查改动。 |
-| `/verify` | 运行相关验证。 |
-| `/pr` | 在用户授权内整理提交与 PR。 |
-| `/learn` | 显式管理可复用学习及其评估。 |
-
-这些是仓库提供的命令定义，是否显示为原生斜杠命令取决于宿主；也可以用自然语言提出相同需求。
+无需记忆斜杠命令：直接用自然语言提出需求（如“帮我提 PR”“审查这次改动”），路由会加载对应 Skill（如 `pr`、`code-review`、`spec-gate`）。
 
 ## 设计原则
 
@@ -143,7 +149,6 @@ claude-everything-Workflow/
 ├── CLAUDE.md             # Claude Code 入口
 ├── skills/               # 任务工作流
 ├── rules/                # 项目及专项规则
-├── commands/             # 命令入口
 ├── hooks/                # Hook 实现
 ├── scripts/              # 安装与校验脚本
 ├── references/           # 详细指南及参考材料

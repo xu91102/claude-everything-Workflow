@@ -18,6 +18,7 @@ const PACKAGE_ONLY_PATHS = [
   "scripts/install-rules.js",
   "scripts/install-antigravity.js",
   "scripts/legacy-common-rule-hashes.json",
+  "scripts/retired-commands.json",
   "scripts/eval-scenarios.js",
   "scripts/verify-harness.js",
   "scripts/verify/core.js",
@@ -40,64 +41,74 @@ function bindContext(context) {
   ({ root, rel, exists, read, fail, requireTokens } = context);
 }
 
-function checkCommands() {
-  const commandsDir = rel("commands");
-  const commands = fs.existsSync(commandsDir)
-    ? fs
-        .readdirSync(commandsDir)
-        .filter((file) => file.endsWith(".md"))
-        .sort()
-    : [];
-  const expectedCommands = [
-    "code-review.md",
-    "learn.md",
-    "pr.md",
-    "to-spec.md",
-    "verify.md",
-  ];
-
-  if (JSON.stringify(commands) !== JSON.stringify(expectedCommands)) {
-    fail(
-      `commands must expose exactly: ${expectedCommands.join(", ")}; found: ${commands.join(", ")}`,
-    );
+function checkRetiredCommands() {
+  if (exists("commands")) {
+    fail("retired commands/ directory should be removed");
   }
 
-  if (!exists("README.md")) {
-    fail("README.md is missing");
-    return;
-  }
-
-  const listed = Array.from(read("README.md").matchAll(/`\/([^`\s]+)`/g))
-    .map((match) => `${match[1]}.md`)
-    .filter((value, index, array) => array.indexOf(value) === index)
-    .sort();
-
-  for (const file of listed) {
-    if (!commands.includes(file)) {
-      fail(
-        `README lists /${file.replace(/\.md$/, "")} but commands/${file} is missing`,
-      );
+  if (!exists("scripts/retired-commands.json")) {
+    fail("scripts/retired-commands.json is missing");
+  } else {
+    let manifest;
+    try {
+      manifest = JSON.parse(read("scripts/retired-commands.json"));
+    } catch (error) {
+      fail(`scripts/retired-commands.json is invalid JSON: ${error.message}`);
+      manifest = null;
+    }
+    if (
+      manifest &&
+      (manifest.version !== 1 ||
+        !Array.isArray(manifest.retired_commands) ||
+        !Array.isArray(manifest.antigravity_retired_command_skills))
+    ) {
+      fail("scripts/retired-commands.json has invalid schema");
+    } else if (manifest) {
+      for (const cmd of manifest.retired_commands) {
+        if (typeof cmd !== "string" || !/^[a-z0-9-]+\.md$/.test(cmd)) {
+          fail(`invalid retired_commands entry in scripts/retired-commands.json: ${cmd}`);
+        }
+      }
+      for (const expected of ["code-review.md", "learn.md", "pr.md", "to-spec.md", "verify.md"]) {
+        if (!manifest.retired_commands.includes(expected)) {
+          fail(`scripts/retired-commands.json missing retired command: ${expected}`);
+        }
+      }
+      for (const name of manifest.antigravity_retired_command_skills) {
+        if (typeof name !== "string" || !/^[a-z0-9-]+$/.test(name)) {
+          fail(`invalid antigravity_retired_command_skills entry: ${name}`);
+          continue;
+        }
+        if (name === "pr") {
+          fail("scripts/retired-commands.json must not retire active Antigravity skill pr");
+        }
+        if (!manifest.retired_commands.includes(`${name}.md`)) {
+          fail(`antigravity_retired_command_skills entry ${name} is missing ${name}.md in retired_commands`);
+        }
+      }
     }
   }
 
-  for (const file of commands) {
-    if (!listed.includes(file)) {
-      fail(
-        `commands/${file} exists but README does not list /${file.replace(/\.md$/, "")}`,
-      );
-    }
-  }
-
-  requireTokens("commands/learn.md", [
-    "/learn eval",
-    "/learn status",
-    "/learn projects",
-    "/learn promote",
-    "/learn prune",
-    "/learn evolve",
+  requireTokens("skills/continuous-learning-v2/references/learn-operations.md", [
+    "## `eval`",
+    "## `status`",
+    "## `projects`",
+    "## `promote`",
+    "## `prune`",
+    "## `evolve`",
     "scripts/learning/review-confidence.js",
     "scripts/learning/projects.js",
     "scripts/learning/promote.js",
+  ]);
+
+  requireTokens("skills/continuous-learning-v2/SKILL.md", [
+    "references/learn-operations.md",
+  ]);
+
+  requireTokens("skills/pr/SKILL.md", [
+    "rules/05-git-workflow.md",
+    "rules/common/testing.md",
+    "skills/code-review/SKILL.md",
   ]);
 }
 
@@ -168,7 +179,6 @@ function checkPackageOnlyLists(ps, sh) {
 
 function checkInstallerSurface(ps, sh) {
   const sharedDirs = [
-    "commands",
     "scripts",
     "hooks",
     "skills",
@@ -182,6 +192,9 @@ function checkInstallerSurface(ps, sh) {
     if (!sh.includes(`copy_dir ${dir} "$dest"`)) {
       fail(`scripts/install.sh shared dirs should include ${dir}`);
     }
+  }
+  if (sh.includes('copy_dir commands "$dest"') || /\$dirs\s*=\s*@\([^)]*"commands"/s.test(ps)) {
+    fail("installers must not copy retired commands directory");
   }
   for (const host of ["claude-code", "codex"]) {
     if (!ps.includes(`Install-WorkflowRules -Destination $dest -HostName "${host}"`) ||
@@ -213,18 +226,14 @@ function checkInstallerSurface(ps, sh) {
   if (sh.includes('copy_dir agents "$dest"')) {
     fail("scripts/install.sh should not install retired agents directory");
   }
-  const retiredCommands = [
-    "e2e.md", "evolve.md", "grill.md", "harness-audit.md", "instinct-status.md",
-    "learn-eval.md", "projects.md", "promote.md", "prune.md", "setup-workflow.md",
-    "tdd.md",
-  ];
-  for (const command of retiredCommands) {
-    if (!sh.includes(`commands/${command}`)) {
-      fail(`scripts/install.sh should remove retired commands/${command}`);
-    }
-    if (!ps.includes(`commands\\${command}`)) {
-      fail(`scripts/install.ps1 should remove retired commands/${command}`);
-    }
+  if (!sh.includes("retired-commands.json") || !sh.includes("load_retired_commands")) {
+    fail("scripts/install.sh should load retired commands from scripts/retired-commands.json");
+  }
+  if (!ps.includes("retired-commands.json") || !ps.includes("ConvertFrom-Json")) {
+    fail("scripts/install.ps1 should load retired commands from scripts/retired-commands.json");
+  }
+  if (!antigravityInstaller.includes("retired-commands.json")) {
+    fail("scripts/install-antigravity.js should load retired command skills from scripts/retired-commands.json");
   }
   const psCodexBody = ps.match(/function Install-CodexWorkflow \{[\s\S]*?\n\}/);
   if (psCodexBody && psCodexBody[0].includes("settings.json")) {
@@ -668,9 +677,9 @@ function checkLearningPathPolicy() {
     }
   }
 
-  requireTokens("commands/learn.md", [
-    "/learn eval",
-    "/learn evolve",
+  requireTokens("skills/continuous-learning-v2/references/learn-operations.md", [
+    "## `eval`",
+    "## `evolve`",
     "skills/learn/<category>/",
     "候选证据来源",
     "权威学习产物",
@@ -723,37 +732,6 @@ function checkSkillCategoryIndex() {
   ]);
 }
 
-function checkRouterTargets() {
-  const expected = [
-    ["commands/code-review.md", ["skills/code-review/SKILL.md"]],
-    ["commands/learn.md", ["skills/continuous-learning-v2/SKILL.md"]],
-    ["commands/to-spec.md", ["skills/spec-gate/SKILL.md"]],
-  ];
-
-  for (const [command, targets] of expected) {
-    if (!exists(command)) {
-      fail(`${command} is missing`);
-      continue;
-    }
-
-    const body = read(command);
-    for (const target of targets) {
-      if (!exists(target)) {
-        fail(`${command} references missing ${target}`);
-      }
-
-      const token = target
-        .replace(/^skills\//, "skills/")
-        .replace(/\.md$/, "")
-        .replace(/\/SKILL$/, "");
-
-      if (!body.includes(token) && !body.includes(target)) {
-        fail(`${command} should mention ${target}`);
-      }
-    }
-  }
-}
-
 function checkNpmPackageSurface() {
   requireTokens("package.json", [
     '"name": "claude-everything-workflow"',
@@ -772,7 +750,7 @@ function checkNpmPackageSurface() {
   if (!packageFiles.includes("README.zh-CN.md")) {
     fail("package.json should publish README.zh-CN.md so the language link works in the package");
   }
-  for (const retiredDir of ["homunculus", "agents"]) {
+  for (const retiredDir of ["homunculus", "agents", "commands"]) {
     const publishesRetired = packageFiles.some((file) => {
       const normalized = file.replace(/\\/g, "/").replace(/^\.\//, "");
       return normalized === retiredDir || normalized.startsWith(`${retiredDir}/`);
@@ -802,14 +780,13 @@ function runMetadataChecks(context) {
   bindContext(context);
   requireTokens("README.md", ["[简体中文](README.zh-CN.md)", "(LICENSE)"]);
   requireTokens("README.zh-CN.md", ["[English](README.md)", "(LICENSE)"]);
-  checkCommands();
+  checkRetiredCommands();
   checkReadmeTreePaths();
   checkInstallRuntimePolicy();
   checkHookConfigReferences();
   checkGitHubWorkflows();
   checkLearningPathPolicy();
   checkSkillCategoryIndex();
-  checkRouterTargets();
   checkNpmPackageSurface();
 }
 

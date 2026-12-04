@@ -140,8 +140,8 @@ function checkContinuousLearningV21() {
     "Continuous Learning v2.1",
     "projects/<project-id>/",
     "observations.jsonl",
-    "/learn projects",
-    "/learn promote --dry-run",
+    "`projects`",
+    "`promote --dry-run`",
     "migrate-homunculus.js --dry-run",
     "observer.enabled",
   ]);
@@ -159,11 +159,11 @@ function checkContinuousLearningV21() {
     "legacy",
   ]);
 
-  requireTokens("commands/learn.md", [
-    "/learn projects",
+  requireTokens("skills/continuous-learning-v2/references/learn-operations.md", [
+    "## `projects`",
     "scripts/learning/projects.js",
     "--register-current",
-    "/learn promote",
+    "## `promote`",
     "scripts/learning/promote.js",
     "--dry-run",
     "--apply",

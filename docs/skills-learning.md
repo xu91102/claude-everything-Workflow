@@ -17,8 +17,8 @@
 
 ## 按需学习
 
-默认不后台学习。先用 `/learn eval --preview` 评估；确认可复用后保存到 `skills/learn/<category>/`。观察、instinct 和 `observations.jsonl` 只是候选证据，最终可复用学习产物以该分类目录为准。
+默认不后台学习。先通过 `continuous-learning-v2` 执行评估预览（`eval --preview`）；确认可复用后保存到 `skills/learn/<category>/`。观察、instinct 和 `observations.jsonl` 只是候选证据，最终可复用学习产物以该分类目录为准。
 
 ## 外部 Skill
 
-先识别真实失败模式，再映射到现有 Rule、Skill、Agent、Command 或 Hook；优先吸收重复能力，不整段复制外部仓库。只有触发、退出、验证和复用价值稳定后才演化正式能力；涉及索引、发布或安装时同步验证脚本。
+先识别真实失败模式，再映射到现有 Rule、Skill 或 Hook；优先吸收重复能力，不整段复制外部仓库。只有触发、退出、验证和复用价值稳定后才演化正式能力；涉及索引、发布或安装时同步验证脚本。

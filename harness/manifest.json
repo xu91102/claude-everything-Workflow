@@ -94,6 +94,19 @@
       "invocation": "explicit-only"
     },
     {
+      "name": "pr",
+      "path": "skills/pr/SKILL.md",
+      "owner": "skills/pr/SKILL.md",
+      "version": "0.1.0",
+      "compatibility": [
+        "claude-code",
+        "codex",
+        "antigravity"
+      ],
+      "allowedTools": null,
+      "invocation": "implicit"
+    },
+    {
       "name": "resolving-merge-conflicts",
       "path": "skills/resolving-merge-conflicts/SKILL.md",
       "owner": "skills/resolving-merge-conflicts/SKILL.md",
@@ -198,8 +211,8 @@
       "id": "verification",
       "owner": "rules/common/testing.md",
       "surfaces": [
-        "commands/verify.md",
-        "rules/common/testing.md"
+        "rules/common/testing.md",
+        "skills/pr/SKILL.md"
       ],
       "enforcement": "blocking"
     },
@@ -207,8 +220,7 @@
       "id": "review",
       "owner": "skills/code-review/SKILL.md",
       "surfaces": [
-        "commands/code-review.md",
-        "commands/pr.md"
+        "skills/pr/SKILL.md"
       ],
       "enforcement": "blocking"
     },
@@ -232,7 +244,7 @@
       "id": "learning",
       "owner": "skills/continuous-learning-v2/SKILL.md",
       "surfaces": [
-        "commands/learn.md"
+        "skills/continuous-learning-v2/references/learn-operations.md"
       ],
       "enforcement": "advisory"
     },

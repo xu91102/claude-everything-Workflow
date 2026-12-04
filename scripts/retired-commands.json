@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "retired_commands": [
+    "code-review.md",
+    "e2e.md",
+    "evolve.md",
+    "grill.md",
+    "harness-audit.md",
+    "instinct-status.md",
+    "learn.md",
+    "learn-eval.md",
+    "pr.md",
+    "projects.md",
+    "promote.md",
+    "prune.md",
+    "setup-workflow.md",
+    "tdd.md",
+    "to-spec.md",
+    "verify.md"
+  ],
+  "antigravity_retired_command_skills": [
+    "to-spec",
+    "verify",
+    "learn"
+  ]
+}

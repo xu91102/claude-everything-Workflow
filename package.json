@@ -47,7 +47,6 @@
     "evals/",
     "settings.json",
     "bin/",
-    "commands/",
     "hooks/",
     "references/",
     "rules/",

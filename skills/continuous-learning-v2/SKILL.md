@@ -6,14 +6,14 @@ version: 2.1.0
 
 # Continuous Learning v2.1
 
-本 skill 只保留使用决策和关键边界；实现细节在 `scripts/learning/`、`hooks/`、`commands/` 和 `config.json` 中。
+本 skill 只保留使用决策和关键边界；实现细节在 `scripts/learning/`、`hooks/`、`references/learn-operations.md` 和 `config.json` 中。
 
 ## 何时使用
 
 - 配置或排查学习系统的自动观察 Hook。
 - 查看、审查、迁移 project/global instincts。
 - 判断 project instinct 是否应推广到 global。
-- 评估 instinct 是否应演化为 skill、command 或 agent。
+- 评估 instinct 是否应演化为 skill、rule 或 hook。
 
 其他 Hook 配置和一般知识学习问题不触发本 skill。
 
@@ -23,7 +23,7 @@ version: 2.1.0
 - **Project instinct**：默认作用域，只服务当前项目，避免跨项目污染。
 - **Global instinct**：经用户确认后才跨项目应用。
 - **Confidence**：`0.3/0.5/0.7/0.9`，不会因时间自动衰减；长期未观察只进入待审查。
-- **Promotion**：先 `/learn promote --dry-run` 预览，再由用户确认是否 `--apply`。
+- **Promotion**：先执行 `promote --dry-run`（调用 `scripts/learning/promote.js`）预览，再由用户确认是否 `--apply`。
 
 ## 数据布局
 
@@ -39,16 +39,18 @@ ${XDG_DATA_HOME:-~/.local/share}/ecc-homunculus/
 
 旧版 `~/.claude/homunculus/instincts` 作为 legacy 来源兼容；需要迁移时先 dry-run。
 
-## 命令
+## 操作
 
-| 命令 | 作用 |
+直接用自然语言提出以下学习管理需求（原斜杠命令已退役）；参数与确认边界见 [references/learn-operations.md](references/learn-operations.md)。
+
+| 操作 | 作用 |
 | --- | --- |
-| `/learn eval` | 从当前会话提取可复用模式，保存前走质量门 |
-| `/learn status --review` | 调用 `scripts/learning/review-confidence.js` 审查 project/global/legacy instincts |
-| `/learn projects` | 调用 `scripts/learning/projects.js` 查看项目注册表 |
-| `/learn promote --dry-run` | 调用 `scripts/learning/promote.js` 预览 project -> global |
-| `/learn evolve` | 聚类 instinct，评估是否演化为 skill/command/agent |
-| `/learn prune` | 只清理人工标记删除、拒绝或归档的 instinct |
+| `eval` | 从当前会话提取可复用模式，保存前走质量门 |
+| `status --review` | 调用 `scripts/learning/review-confidence.js` 审查 project/global/legacy instincts |
+| `projects` | 调用 `scripts/learning/projects.js` 查看项目注册表 |
+| `promote --dry-run` | 调用 `scripts/learning/promote.js` 预览 project -> global |
+| `evolve` | 聚类 instinct，评估是否演化为 skill/rule/hook |
+| `prune` | 只清理人工标记删除、拒绝或归档的 instinct |
 
 ## 脚本入口
 

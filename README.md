@@ -7,7 +7,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-Give your coding agent a consistent way to investigate problems, implement changes, review work, and report what was actually verified. Claude Everything Workflow (CEW) packages rules, task-specific skills, command entry points, and supporting scripts into an installable agent harness—the instructions and tools around your agent.
+Give your coding agent a consistent way to investigate problems, implement changes, review work, and report what was actually verified. Claude Everything Workflow (CEW) packages rules, task-specific skills, and supporting scripts into an installable agent harness—the instructions and tools around your agent.
 
 CEW works with your existing projects and model. It does not provide a model or replace Claude Code or Codex. The README is available in English and Chinese; most bundled workflow instructions are currently written in Chinese.
 
@@ -69,7 +69,7 @@ The CLI selects the shell or PowerShell installer for your platform. The same `-
 | --- | --- | --- |
 | Claude Code | `~/.claude/` | Shared workflow files, `CLAUDE.md` bootstrap, rules, and merged hook settings. |
 | Codex | `~/.codex/` | Shared workflow files and `AGENTS.md`; Claude Code hooks are not automatically enabled. |
-| Antigravity (Gemini) | `~/.gemini/config/plugins/claude-everything-workflow/` | Native plugin (`plugin.json`, `hooks.json` & `hooks/`, `rules/AGENTS.md`, on-demand `references/rules/`, converted `skills/`, `scripts/learning/`). |
+| Antigravity (Gemini) | `~/.gemini/config/plugins/claude-everything-workflow/` | Native plugin (`plugin.json`, `hooks.json` & `hooks/`, `rules/AGENTS.md`, on-demand `references/rules/`, `skills/`, `scripts/learning/`). |
 
 Installation updates user-level files and can affect multiple projects. Changed top-level configuration files are backed up; matching files inside shared directories are synchronized from the repository. Unknown files are generally retained, while known retired files are removed by an explicit cleanup list. Back up any personal edits to shared files before upgrading. Use the installer instead of copying the entire `rules/` directory: it handles the different rule locations used by each host.
 
@@ -78,6 +78,20 @@ The Codex installer preserves edits to `~/.codex/rules/02-implementation.md`, an
 For Antigravity, only `rules/AGENTS.md` stays in the auto-loaded plugin `rules/` folder while all detailed rules live under `references/rules/` for on-demand loading. Default `install` syncs Antigravity only when a non-symlink `~/.gemini` directory already exists; pass `--antigravity-only` to install it explicitly. If a legacy `~/.gemini/AGENTS.md` exists, the installer leaves it untouched and prints a notice so you can review or remove it manually.
 
 A fresh Claude Code installation puts CEW’s base, Git and security rules in `~/.claude/rules/`. Other CEW rules are available on demand under `~/.claude/references/rules/`. On upgrade, personally edited copies of the three newly migrated rules stay active. Obsolete rules left by older releases can also still load.
+
+### Upgrading from retired slash commands
+
+The `commands/` directory is retired. When upgrading, the installers automatically remove the packaged slash-command files while preserving your personal files and symlinked directories. In Claude Code, invoking the removed slash commands returns command-not-found; describe your request in natural language or select the corresponding skill instead:
+
+| Retired command | Current entry |
+| --- | --- |
+| `/pr` | `pr` skill (`skills/pr/SKILL.md`) |
+| `/verify` | Pre-PR quality gate in `rules/common/testing.md` |
+| `/code-review` | `code-review` skill (`skills/code-review/SKILL.md`) |
+| `/to-spec` | `spec-gate` skill (`skills/spec-gate/SKILL.md`) |
+| `/learn` | `continuous-learning-v2` skill (`skills/continuous-learning-v2/SKILL.md`) |
+
+On Antigravity, reusable learning outputs are stored under `references/skills/learn/<category>/` instead of top-level `skills/learn/`; upgrading preserves any existing personal learning files under the old `skills/learn/` path.
 
 ### Browser verification (optional)
 
@@ -112,15 +126,7 @@ For example:
 
 Clear, low-risk work can take a short route. Unresolved user decisions, formal specifications, and work with costly-to-reverse consequences receive additional attention. Multi-session tickets and parallel agents are available for work that benefits from them. Exact routing and approval boundaries live in the [router](skills/using-superpowers/SKILL.md) and [project rules](AGENTS.md).
 
-| Entry point | Purpose |
-| --- | --- |
-| `/to-spec` | Prepare a formal engineering specification for approval. |
-| `/code-review` | Review a defined change against its scope and baseline. |
-| `/verify` | Run the relevant verification checks. |
-| `/pr` | Prepare commits and a pull request within the user's authorization. |
-| `/learn` | Explicitly manage reusable learning and its evaluation. |
-
-These are repository command definitions; availability as native slash commands depends on the host. Ordinary language can also express the intended workflow.
+No separate slash commands are needed: ask in ordinary language (for example, "prepare a pull request" or "review this change") and the router loads the relevant skill, such as `pr`, `code-review`, or `spec-gate`.
 
 ## Design principles
 
@@ -143,7 +149,6 @@ claude-everything-Workflow/
 ├── CLAUDE.md             # Claude Code bootstrap
 ├── skills/               # Task-specific workflows
 ├── rules/                # Project and specialist rules
-├── commands/             # Command entry points
 ├── hooks/                # Hook implementations
 ├── scripts/              # Installers and validators
 ├── references/           # Detailed guides and supporting material

@@ -18,10 +18,30 @@ const {
 const PLUGIN_NAME = "claude-everything-workflow";
 const PLUGIN_SUBPATH = path.posix.join(".gemini/config/plugins", PLUGIN_NAME);
 const PLUGIN_HOME_REF = `~/.gemini/config/plugins/${PLUGIN_NAME}`;
-const ANTIGRAVITY_SKIP_COMMAND_SKILLS = new Set(["to-spec"]);
-const ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES = new Set(["continuous-learning-v2"]);
+const ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES = new Set(["learn"]);
+const ANTIGRAVITY_RESTORED_FROM_REFERENCES_SKILLS = new Set(["continuous-learning-v2"]);
 const PLUGIN_ICON_SOURCE = ".codex-plugin/icon.png";
 const PLUGIN_LOGO_REL = "assets/logo.png";
+
+function loadRetiredCommandSkills(sourceRoot) {
+  const manifestPath = path.join(sourceRoot, "scripts/retired-commands.json");
+  const data = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+  if (
+    !data ||
+    data.version !== 1 ||
+    !Array.isArray(data.antigravity_retired_command_skills)
+  ) {
+    throw new Error(`Invalid retired-commands.json: ${manifestPath}`);
+  }
+  const names = new Set();
+  for (const name of data.antigravity_retired_command_skills) {
+    if (typeof name !== "string" || !/^[a-z0-9-]+$/.test(name)) {
+      throw new Error(`Invalid Antigravity retired command skill entry: ${name}`);
+    }
+    names.add(name);
+  }
+  return names;
+}
 
 function lstatIfExists(target) {
   try {
@@ -222,36 +242,20 @@ function escapeRegExp(value) {
 }
 
 function rewriteAntigravityReferences(
-  relative,
   text,
   relocatedSkillNames = [...ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES, "implement"],
 ) {
-  let updated = text
-    .replace(
-      /`commands\/(pr|verify|learn)\.md`/g,
-      (_, cmd) => `\`${PLUGIN_HOME_REF}/skills/${cmd}/SKILL.md\``,
-    )
-    .replace(
-      /`commands\/to-spec\.md`/g,
-      `\`${PLUGIN_HOME_REF}/skills/spec-gate/SKILL.md\``,
-    )
-    .replace(
-      /`commands\/code-review\.md`/g,
-      `\`${PLUGIN_HOME_REF}/skills/code-review/SKILL.md\``,
-    );
+  let updated = text;
   const relocatedAlternation = [...new Set(relocatedSkillNames)].map(escapeRegExp).join("|");
   if (relocatedAlternation) {
     const relocatedPattern = new RegExp(
-      `(?<![A-Za-z0-9_./-])skills\\/(${relocatedAlternation})\\/([A-Za-z0-9_/-]+(?:\\.[A-Za-z0-9_-]+)*)`,
+      `(?<![A-Za-z0-9_./-])skills\\/(${relocatedAlternation})\\/((?:[A-Za-z0-9_<>/-]+(?:\\.[A-Za-z0-9_<>-]+)*\\/?)?)`,
       "g",
     );
     updated = updated.replace(
       relocatedPattern,
       (_, skill, rest) => `${PLUGIN_HOME_REF}/references/skills/${skill}/${rest}`,
     );
-  }
-  if (relative === "references/skills/continuous-learning-v2/SKILL.md") {
-    updated = updated.replace(/`commands\/`/g, `\`${PLUGIN_HOME_REF}/skills/learn/SKILL.md\``);
   }
   return updated;
 }
@@ -312,42 +316,6 @@ function collectDirectoryFiles(sourceDir, relativePrefix = "") {
   return entries;
 }
 
-function buildCommandSkills(
-  sourceRoot,
-  skippedCommandSkills = ANTIGRAVITY_SKIP_COMMAND_SKILLS,
-  relocatedSkillNames = [...ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES, "implement"],
-) {
-  const commandsDir = path.join(sourceRoot, "commands");
-  if (!fs.existsSync(commandsDir)) return [];
-  const generated = [];
-  const entries = fs
-    .readdirSync(commandsDir, { withFileTypes: true })
-    .sort((a, b) => a.name.localeCompare(b.name));
-  for (const entry of entries) {
-    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
-    const cmdName = entry.name.slice(0, -3);
-    if (skippedCommandSkills.has(cmdName)) continue;
-    if (fs.existsSync(path.join(sourceRoot, "skills", cmdName, "SKILL.md"))) {
-      continue;
-    }
-    const raw = fs.readFileSync(path.join(commandsDir, entry.name), "utf8");
-    const { data, body } = parseFrontmatter(raw);
-    if (!data || typeof data.description !== "string" || !data.description.trim()) {
-      throw new Error(`commands/${entry.name} missing frontmatter description`);
-    }
-    const relative = path.posix.join("skills", cmdName, "SKILL.md");
-    const updatedBody = rewriteAntigravityReferences(
-      relative,
-      body.replace(/\$ARGUMENTS/g, "用户本次请求的内容和参数").replace(/^\n+/, ""),
-      relocatedSkillNames,
-    );
-    const description = data.description.trim();
-    const content = `---\nname: ${cmdName}\ndescription: ${JSON.stringify(description)}\n---\n\n${updatedBody}`;
-    generated.push({ name: cmdName, description, relative, content });
-  }
-  return generated;
-}
-
 function resolveAntigravitySkillPlan(sourceRoot) {
   const relocatedSkillNames = new Set(ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES);
   const manifestPath = path.join(sourceRoot, "harness/manifest.json");
@@ -359,7 +327,7 @@ function resolveAntigravitySkillPlan(sourceRoot) {
       }
     }
   }
-  const skippedCommandSkills = new Set(ANTIGRAVITY_SKIP_COMMAND_SKILLS);
+  const retiredCommandSkills = loadRetiredCommandSkills(sourceRoot);
   const exposedSkills = [];
   const skillsDir = path.join(sourceRoot, "skills");
   if (fs.existsSync(skillsDir)) {
@@ -367,7 +335,7 @@ function resolveAntigravitySkillPlan(sourceRoot) {
       .readdirSync(skillsDir, { withFileTypes: true })
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
-      if (!entry.isDirectory() || entry.name === "learn" || relocatedSkillNames.has(entry.name)) {
+      if (!entry.isDirectory() || relocatedSkillNames.has(entry.name)) {
         continue;
       }
       const skillFile = path.join(skillsDir, entry.name, "SKILL.md");
@@ -380,14 +348,7 @@ function resolveAntigravitySkillPlan(sourceRoot) {
       });
     }
   }
-  for (const cmdSkill of buildCommandSkills(sourceRoot, skippedCommandSkills, relocatedSkillNames)) {
-    exposedSkills.push({
-      name: cmdSkill.name,
-      description: cmdSkill.description,
-      source: "command",
-    });
-  }
-  return { relocatedSkillNames, skippedCommandSkills, exposedSkills };
+  return { relocatedSkillNames, retiredCommandSkills, exposedSkills };
 }
 
 function hasSymlinkParent(root, target) {
@@ -399,85 +360,114 @@ function hasSymlinkParent(root, target) {
   return false;
 }
 
+function cleanupKnownSkillDir({ containerRoot, skillName, knownFiles, dryRun, log }) {
+  const skillRoot = path.join(containerRoot, skillName);
+  const rootStat = lstatIfExists(skillRoot);
+  if (!rootStat) return;
+  if (rootStat.isSymbolicLink()) {
+    log(`保留符号链接旧技能目录: ${skillRoot}`);
+    return;
+  }
+  if (!rootStat.isDirectory()) return;
+
+  const directories = new Set([skillRoot]);
+  for (const rel of knownFiles) {
+    const target = path.join(skillRoot, rel);
+    if (hasSymlinkParent(skillRoot, target)) {
+      log(`保留经过符号链接的旧技能文件: ${target}`);
+      continue;
+    }
+    let cursor = path.dirname(target);
+    while (cursor.startsWith(`${skillRoot}${path.sep}`)) {
+      directories.add(cursor);
+      cursor = path.dirname(cursor);
+    }
+    const stat = lstatIfExists(target);
+    if (!stat) continue;
+    if (stat.isSymbolicLink() || !stat.isFile()) {
+      log(`保留符号链接或非文件旧技能路径: ${target}`);
+      continue;
+    }
+    log(`${dryRun ? "[dry-run] " : ""}清理已迁移技能文件: ${target}`);
+    if (!dryRun) {
+      if (process.platform === "win32" && !(stat.mode & 0o200)) {
+        fs.chmodSync(target, stat.mode | 0o200);
+      }
+      fs.unlinkSync(target);
+    }
+  }
+
+  if (!dryRun) {
+    for (const dir of [...directories].sort((a, b) => b.length - a.length)) {
+      if (dir !== skillRoot && hasSymlinkParent(skillRoot, dir)) continue;
+      const dirStat = lstatIfExists(dir);
+      if (
+        dirStat &&
+        !dirStat.isSymbolicLink() &&
+        dirStat.isDirectory() &&
+        fs.readdirSync(dir).length === 0
+      ) {
+        fs.rmdirSync(dir);
+      }
+    }
+    if (lstatIfExists(skillRoot)) {
+      log(`保留已迁移技能目录中的个人文件: ${skillRoot}`);
+    }
+  }
+}
+
 function cleanupRelocatedAntigravitySkills({
   pluginRoot,
   sourceRoot,
   relocatedSkillNames,
-  skippedCommandSkills,
+  retiredCommandSkills,
   dryRun,
   log,
 }) {
   const skillsRoot = path.join(pluginRoot, "skills");
   const skillsRootStat = lstatIfExists(skillsRoot);
-  if (!skillsRootStat) return;
-  if (skillsRootStat.isSymbolicLink() || !skillsRootStat.isDirectory()) {
-    log(`保留异常或符号链接 skills 目录: ${skillsRoot}`);
+  if (skillsRootStat) {
+    if (skillsRootStat.isSymbolicLink() || !skillsRootStat.isDirectory()) {
+      log(`保留异常或符号链接 skills 目录: ${skillsRoot}`);
+    } else {
+      const cleanupMap = new Map();
+      const addTargets = (name, files) => {
+        if (!cleanupMap.has(name)) cleanupMap.set(name, new Set());
+        const bucket = cleanupMap.get(name);
+        for (const file of files) bucket.add(file);
+      };
+      for (const name of relocatedSkillNames) {
+        const known = collectDirectoryFiles(path.join(sourceRoot, "skills", name)).map((item) => item.relPath);
+        addTargets(name, known.length > 0 ? known : ["SKILL.md"]);
+      }
+      for (const name of retiredCommandSkills) {
+        addTargets(name, ["SKILL.md"]);
+      }
+
+      for (const [skillName, knownFiles] of cleanupMap) {
+        cleanupKnownSkillDir({ containerRoot: skillsRoot, skillName, knownFiles, dryRun, log });
+      }
+    }
+  }
+
+  const refsDir = path.join(pluginRoot, "references");
+  const refsStat = lstatIfExists(refsDir);
+  if (!refsStat || refsStat.isSymbolicLink() || !refsStat.isDirectory()) return;
+  const relocatedSkillsRoot = path.join(refsDir, "skills");
+  const relocatedRootStat = lstatIfExists(relocatedSkillsRoot);
+  if (!relocatedRootStat || relocatedRootStat.isSymbolicLink() || !relocatedRootStat.isDirectory()) {
     return;
   }
-
-  const cleanupTargets = [];
-  for (const name of relocatedSkillNames) {
+  for (const name of ANTIGRAVITY_RESTORED_FROM_REFERENCES_SKILLS) {
+    if (relocatedSkillNames.has(name)) continue;
     const known = collectDirectoryFiles(path.join(sourceRoot, "skills", name)).map((item) => item.relPath);
-    cleanupTargets.push([name, known.length > 0 ? known : ["SKILL.md"]]);
-  }
-  for (const name of skippedCommandSkills) {
-    cleanupTargets.push([name, ["SKILL.md"]]);
-  }
-
-  for (const [skillName, knownFiles] of cleanupTargets) {
-    const skillRoot = path.join(skillsRoot, skillName);
-    const rootStat = lstatIfExists(skillRoot);
-    if (!rootStat) continue;
-    if (rootStat.isSymbolicLink()) {
-      log(`保留符号链接旧技能目录: ${skillRoot}`);
-      continue;
-    }
-    if (!rootStat.isDirectory()) continue;
-
-    const directories = new Set([skillRoot]);
-    for (const rel of knownFiles) {
-      const target = path.join(skillRoot, rel);
-      if (hasSymlinkParent(skillRoot, target)) {
-        log(`保留经过符号链接的旧技能文件: ${target}`);
-        continue;
-      }
-      let cursor = path.dirname(target);
-      while (cursor.startsWith(`${skillRoot}${path.sep}`)) {
-        directories.add(cursor);
-        cursor = path.dirname(cursor);
-      }
-      const stat = lstatIfExists(target);
-      if (!stat) continue;
-      if (stat.isSymbolicLink() || !stat.isFile()) {
-        log(`保留符号链接或非文件旧技能路径: ${target}`);
-        continue;
-      }
-      log(`${dryRun ? "[dry-run] " : ""}清理已迁移技能文件: ${target}`);
-      if (!dryRun) {
-        if (process.platform === "win32" && !(stat.mode & 0o200)) {
-          fs.chmodSync(target, stat.mode | 0o200);
-        }
-        fs.unlinkSync(target);
-      }
-    }
-
-    if (!dryRun) {
-      for (const dir of [...directories].sort((a, b) => b.length - a.length)) {
-        if (dir !== skillRoot && hasSymlinkParent(skillRoot, dir)) continue;
-        const dirStat = lstatIfExists(dir);
-        if (
-          dirStat &&
-          !dirStat.isSymbolicLink() &&
-          dirStat.isDirectory() &&
-          fs.readdirSync(dir).length === 0
-        ) {
-          fs.rmdirSync(dir);
-        }
-      }
-      if (lstatIfExists(skillRoot)) {
-        log(`保留已迁移技能目录中的个人文件: ${skillRoot}`);
-      }
-    }
+    cleanupKnownSkillDir({
+      containerRoot: relocatedSkillsRoot,
+      skillName: name,
+      knownFiles: known.length > 0 ? known : ["SKILL.md"],
+      dryRun,
+      log,
+    });
   }
 }
 
@@ -507,7 +497,7 @@ function installAntigravity({
   const pluginRoot = assertNoSymlinkAncestors(homeDir);
   log(`${dryRun ? "[dry-run] " : ""}Installing Antigravity plugin to ${pluginRoot}`);
 
-  const { relocatedSkillNames, skippedCommandSkills } = resolveAntigravitySkillPlan(sourceRoot);
+  const { relocatedSkillNames, retiredCommandSkills } = resolveAntigravitySkillPlan(sourceRoot);
   const refFiles = collectDirectoryFiles(path.join(sourceRoot, "references"), "references");
   const skillFiles = collectDirectoryFiles(path.join(sourceRoot, "skills"), "skills")
     .filter((item) => item.relPath !== "skills/README.md")
@@ -528,11 +518,6 @@ function installAntigravity({
     const srcPath = path.join(sourceRoot, relPath);
     return { srcPath, relPath, mode: fs.statSync(srcPath).mode & 0o777 };
   });
-  const commandSkills = buildCommandSkills(
-    sourceRoot,
-    skippedCommandSkills,
-    relocatedSkillNames,
-  );
 
   const pluginIcon = resolvePluginIcon(sourceRoot);
 
@@ -547,7 +532,6 @@ function installAntigravity({
     ...skillFiles.map((item) => item.relPath),
     ...learningFiles.map((item) => item.relPath),
     ...hookFiles.map((item) => item.relPath),
-    ...commandSkills.map((item) => item.relative),
   ];
 
   // Validate every target before the first write; checkedPath refuses symlinks.
@@ -604,8 +588,8 @@ function installAntigravity({
     log,
   });
 
-  const transformForHost = (relative, text) =>
-    rewriteAntigravityReferences(relative, text, relocatedSkillNames);
+  const transformForHost = (_relative, text) =>
+    rewriteAntigravityReferences(text, relocatedSkillNames);
 
   for (const item of [...refFiles, ...skillFiles, ...learningFiles, ...hookFiles]) {
     let content = fs.readFileSync(item.srcPath);
@@ -629,15 +613,6 @@ function installAntigravity({
       log,
     });
   }
-  for (const item of commandSkills) {
-    writeManagedFile({
-      pluginRoot,
-      relative: item.relative,
-      content: item.content,
-      dryRun,
-      log,
-    });
-  }
 
   installRules({
     sourceRoot,
@@ -653,7 +628,7 @@ function installAntigravity({
     pluginRoot,
     sourceRoot,
     relocatedSkillNames,
-    skippedCommandSkills,
+    retiredCommandSkills,
     dryRun,
     log,
   });

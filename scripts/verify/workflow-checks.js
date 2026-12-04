@@ -1,6 +1,7 @@
 "use strict";
 
 const fs = require("fs");
+const path = require("path");
 const { parseFrontmatter } = require("./skill-manifest-checks");
 const { resolveAntigravitySkillPlan } = require("../install-antigravity");
 
@@ -57,6 +58,9 @@ const RETIRED_AGENT_PATHS = [
   "references/agents/refactor-cleaner.md",
   "references/agents/security-reviewer.md",
 ];
+const RETIRED_COMMAND_PATHS = JSON.parse(
+  fs.readFileSync(path.join(__dirname, "../retired-commands.json"), "utf8"),
+).retired_commands.map((name) => `commands/${name}`);
 
 function checkRouterBudget({ exists, read, fail }) {
   if (!exists(ROUTER_PATH)) {
@@ -112,6 +116,7 @@ function checkRetiredReferences({ managedFiles, isVerifierImplementation, read, 
     "scripts/install.ps1",
     "scripts/install-rules.js",
     "scripts/retired-skill-files.json",
+    "scripts/retired-commands.json",
     "scripts/cleanup-retired-skills.js",
     "scripts/legacy-common-rule-hashes.json",
     "scripts/upstream-capability-map.json",
@@ -120,7 +125,12 @@ function checkRetiredReferences({ managedFiles, isVerifierImplementation, read, 
     if (isVerifierImplementation(file) || skipFiles.has(file)) continue;
     if (!/\.(md|json|js|sh|ps1)$/.test(file)) continue;
     const body = read(file);
-    for (const retired of [...RETIRED_SKILL_PATHS, ...RETIRED_RULE_PATHS, ...RETIRED_AGENT_PATHS]) {
+    for (const retired of [
+      ...RETIRED_SKILL_PATHS,
+      ...RETIRED_RULE_PATHS,
+      ...RETIRED_AGENT_PATHS,
+      ...RETIRED_COMMAND_PATHS,
+    ]) {
       if (body.includes(retired)) {
         fail(`${file} references retired path: ${retired}`);
       }

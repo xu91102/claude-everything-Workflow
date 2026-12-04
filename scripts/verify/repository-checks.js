@@ -12,7 +12,7 @@ function checkPathReferences({ managedFiles, isVerifierImplementation, exists, r
     if (isVerifierImplementation(file)) continue;
     if (
       !rootsToCheck.includes(file) &&
-      !/^(?:rules|skills|agents|commands)\//.test(file)
+      !/^(?:rules|skills|agents)\//.test(file)
     ) {
       continue;
     }

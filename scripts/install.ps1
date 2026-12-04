@@ -161,7 +161,6 @@ function Install-SharedDirs {
     param([string]$Destination)
 
     $dirs = @(
-        "commands",
         "scripts",
         "hooks",
         "skills",
@@ -183,6 +182,7 @@ function Remove-PackageOnlyPaths {
         "scripts\install-rules.js",
         "scripts\install-antigravity.js",
         "scripts\legacy-common-rule-hashes.json",
+        "scripts\retired-commands.json",
         "scripts\eval-scenarios.js",
         "scripts\verify-harness.js",
         "scripts\verify\core.js",
@@ -221,21 +221,46 @@ function Remove-PackageOnlyPaths {
     }
 }
 
+function Test-HasReparsePointComponent {
+    param(
+        [string]$Root,
+        [string]$RelativePath
+    )
+
+    $current = $Root
+    foreach ($segment in ($RelativePath -split '[\\/]')) {
+        if ([string]::IsNullOrEmpty($segment)) {
+            continue
+        }
+        $current = Join-Path $current $segment
+        $item = Get-Item -LiteralPath $current -Force -ErrorAction SilentlyContinue
+        if ($null -ne $item -and ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            return $true
+        }
+    }
+    return $false
+}
+
 function Remove-ObsoleteWorkflowPaths {
     param([string]$Destination)
 
-    $obsoleteFiles = @(
-        "commands\e2e.md",
-        "commands\evolve.md",
-        "commands\grill.md",
-        "commands\harness-audit.md",
-        "commands\instinct-status.md",
-        "commands\learn-eval.md",
-        "commands\projects.md",
-        "commands\promote.md",
-        "commands\prune.md",
-        "commands\setup-workflow.md",
-        "commands\tdd.md",
+    $retiredManifestPath = Join-Path $RootDir "scripts\retired-commands.json"
+    if (-not (Test-Path -LiteralPath $retiredManifestPath -PathType Leaf)) {
+        throw "Retired commands manifest is missing: $retiredManifestPath"
+    }
+    $retiredManifest = Get-Content -LiteralPath $retiredManifestPath -Raw | ConvertFrom-Json
+    if ($null -eq $retiredManifest -or $retiredManifest.version -ne 1 -or $null -eq $retiredManifest.retired_commands) {
+        throw "Invalid retired commands manifest: $retiredManifestPath"
+    }
+    $retiredCommandFiles = @()
+    foreach ($cmd in $retiredManifest.retired_commands) {
+        if ($cmd -isnot [string] -or $cmd -notmatch '^[a-z0-9-]+\.md$') {
+            throw "Invalid retired command entry: $cmd"
+        }
+        $retiredCommandFiles += ("commands\" + $cmd)
+    }
+
+    $obsoleteFiles = $retiredCommandFiles + @(
         "scripts\hooks\run-with-flags.js",
         "scripts\hooks\commit-quality.js",
         "scripts\hooks\session-start.js",
@@ -258,6 +283,12 @@ function Remove-ObsoleteWorkflowPaths {
 
     foreach ($relative in $obsoleteFiles) {
         $target = Join-Path $Destination $relative
+        if (Test-HasReparsePointComponent -Root $Destination -RelativePath $relative) {
+            if (Test-Path -LiteralPath $target) {
+                Write-Host "Skipping symlinked obsolete path: $target"
+            }
+            continue
+        }
         if (Test-Path -LiteralPath $target -PathType Leaf) {
             Invoke-InstallCommand `
                 -Description "Remove-Item '$target'" `
@@ -265,10 +296,14 @@ function Remove-ObsoleteWorkflowPaths {
         }
     }
 
-    foreach ($relative in @("scripts\hooks", "scripts\lib", "skills\subagent-driven-development\scripts")) {
+    foreach ($relative in @("commands", "scripts\hooks", "scripts\lib", "skills\subagent-driven-development\scripts")) {
         $target = Join-Path $Destination $relative
+        if (Test-HasReparsePointComponent -Root $Destination -RelativePath $relative) {
+            Write-Host "Skipping symlinked obsolete directory: $target"
+            continue
+        }
         if (Test-Path -LiteralPath $target -PathType Container) {
-            $children = Get-ChildItem -LiteralPath $target -Force
+            $children = @(Get-ChildItem -LiteralPath $target -Force)
             if ($children.Count -eq 0) {
                 Invoke-InstallCommand `
                     -Description "Remove-Item '$target'" `
