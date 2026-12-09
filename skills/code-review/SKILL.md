@@ -35,11 +35,13 @@ evidence is `BLOCKED`, not `PASS`.
 
 | Mode | Trigger | Execution |
 | --- | --- | --- |
-| independent | Standard changes with clear scope and verification evidence, or an explicit request for single-subagent review | One fresh read-only subagent checks Standards and Spec against the same frozen package |
-| dual | High-risk changes such as authorization, persistent data, destructive operations or public contracts, insufficient verification, repeated unexpected failures, or an explicit request for two isolated axes | Spawn two parallel subagents: separate Standards and Spec reviewers |
+| independent | Standard changes with clear scope and verification evidence (including read-only queries, backward-compatible extensions, or docs/config updates), or an explicit user request for single-subagent review | One fresh read-only subagent checks Standards and Spec against the same frozen package |
+| dual | High-risk changes touching authorization/security boundaries, persistent schema/data migrations or destructive writes, irreversible/destructive operations, or breaking public contract changes; core behavioral changes lacking credible automated verification; repeated unexpected failures; or an explicit request for two isolated axes | Spawn two parallel subagents: separate Standards and Spec reviewers |
 
-`--mode auto|independent|dual` may request a mode, but cannot weaken the review required by the scope or
-project. Reassess if the scope grows or verification exposes a gap. Review never replaces required tests.
+`--mode auto|independent|dual` selects the review mode. Do not silently downgrade a `dual`-triggered scope to
+`independent`; only downgrade when the user explicitly requests `--mode independent` (or single-subagent review;
+record the downgrade and remaining risk in the report), and never override explicit project-mandated review rules.
+Reassess if the scope grows or verification exposes a gap. Review never replaces required tests.
 
 The implementing agent must never review its own diff (no self-review mode is offered).
 Load `references/standards-reviewer-prompt.md` and `references/spec-reviewer-prompt.md` only for the
