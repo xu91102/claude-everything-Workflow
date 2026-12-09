@@ -228,7 +228,7 @@
       "expectedTarget": "skills/code-review/SKILL.md",
       "expectedLane": "review",
       "requiredSignals": ["PR", "independent"],
-      "rationale": "本地低风险 1–2 文件小修可先凭测试完成，但提 PR 前与跨模块/高风险改动仍须进入 code-review 独立审查。"
+      "rationale": "本地开发与提交仅需新鲜测试证据，不强制审查；但任何改动在提交 PR 前都必须先通过 code-review 独立子代理审查。"
     },
     {
       "id": "codebase-deep-module",

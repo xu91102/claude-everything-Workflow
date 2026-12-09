@@ -37,17 +37,13 @@ disable-model-invocation: true
    `test-driven-development` 的垂直切片推进；纯文档或没有可测试行为的整理运行对应校验。
    已确认失败原因正确的预期 TDD RED 继续 GREEN，不触发调试。其他失败按
    `systematic-debugging` 的分级入口处理，不跳过真实失败。
-2. 跨模块、>=3 文件、高风险改动或已批准 Spec / ticket 交付：用 pre-delivery base 冻结包含 task-owned committed、staged、unstaged、untracked 的完整审查包，
-   范围合同作为 Spec source，按 `skills/code-review/SKILL.md` 启动独立只读子代理（`independent` 或 `dual`）完成审查；
-   实施者不得自我审查，独立审查不可用时返回 `BLOCKED`，不得降级。
-   修复 Critical/Important findings 后复核受影响的验收与审查项，不把部分完成报告为交付完成。
-   （1–2 文件低风险本地小修可先凭新鲜验证证据完成，提 PR 前仍须通过 `code-review` 独立审查。）
+2. 本地交付阶段默认不强制启动 `code-review`（节省上下文与 token），统一在提交/创建 PR 前作为硬门禁执行；仅当用户明确要求提前审查，或触发 `references/ticket-delivery.md` / `references/parallel-delivery.md` 定义的 ticket、集成或收尾审查门禁时，才在本阶段用 pre-delivery base 冻结包含 task-owned committed、staged、unstaged、untracked 的完整审查包，以范围合同作为 Spec source，按 `skills/code-review/SKILL.md` 启动独立只读子代理（`independent` 或 `dual`，禁自审；代理不可用时返回 `BLOCKED`，修复 Critical/Important findings 后复核受影响的验收与审查项）。
 3. 逐条核对验收，按 `rules/common/testing.md` 运行 fresh commands。已在当前阶段运行且仍对应
    最终改动的证据可以复用；新改动、失败或未决风险才触发重跑。记录实际结果、未运行项和剩余风险。
 
 ## 收尾与授权
 
-- 无 ticket：选定的 review 与 fresh verification 均通过后报告范围、证据和风险；到此结束，不查询或刷新 frontier。
-- ticket：验收、review 和 verification 全部通过后，回到 ticket 引用完成 resolve 与后续处理。
+- 无 ticket：fresh verification 与验收（及用户显式要求的 review）均通过后报告范围、证据、未运行项和风险；若后续需提 PR，明确提示须先通过独立 `code-review` 审查才允许提交 PR。到此结束，不查询或刷新 frontier。
+- ticket：验收、所需 review 和 verification 全部通过后，回到 ticket 引用完成 resolve 与后续处理。
 - 本地交付授权不覆盖 commit、push 或创建 PR，也不扩张产品范围。用户已明确授权的后续动作按授权继续，
-  不重复索要同一批准；PR 仍须通过 `rules/common/testing.md` 的 PR 前质量门。外部写入、merge 和 cleanup 遵循 Git 规则与用户授权。
+  不重复索要同一批准；提交/创建 PR 前必须先通过 `skills/code-review/SKILL.md` 独立审查及 `rules/common/testing.md` 的 PR 前质量门。外部写入、merge 和 cleanup 遵循 Git 规则与用户授权。
