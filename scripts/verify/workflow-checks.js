@@ -8,8 +8,8 @@ const { resolveAntigravitySkillPlan } = require("../install-antigravity");
 const ROUTER_PATH = "skills/using-superpowers/SKILL.md";
 const MAX_ROUTER_LINES = 50;
 const RESIDENT_CONTEXT_BUDGETS = {
-  maxAgentsChars: 1000,
-  maxClaudeResidentRulesChars: 4500,
+  maxAgentsChars: 1500,
+  maxClaudeResidentRulesChars: 5000,
   maxImplicitSkillMetadataChars: 1150,
   maxAntigravitySkills: 15,
   maxAntigravitySkillMetadataChars: 1150,
