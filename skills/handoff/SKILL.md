@@ -5,49 +5,23 @@ description: Create redacted handoff doc for an explicit fresh session.
 
 # Handoff
 
-Bridge one context window to a fresh session without copying the repository or mutating project files.
+用户明确要求交给新会话，或接受了具体交接建议后执行。自然语言、`/handoff` 和 `$handoff` 都有效。同一对话继续工作时使用内置上下文压缩。
 
-## Preconditions
+## 让接手者能做出下一步判断
 
-- Use only for an explicitly requested fresh session. Built-in compaction is for continuing
-  the same conversation at a phase boundary.
-- Create the handoff only when the user explicitly requests it or accepts a concrete handoff proposal.
-  Ordinary language, `/handoff`, and `$handoff` are valid requests; do not require repeated invocation.
-- Resolve the operating system's temporary directory with the available runtime. Create a unique
-  private subdirectory with mode `0700`; fail closed if permissions cannot be enforced. Do not write
-  the handoff into the repository, tracker, home directory, or a guessed path.
+按下面的顺序准备一份精简的 Markdown。
 
-## Build the document
+1. 目标、当前进度和下一步能执行的最小动作。例如“导入失败已复现，先在相同输入下核对成功行有没有被重复写入”。
+2. 已确认的决定、限制、授权范围、未决事项、阻塞和风险。区分已证实的结果和推测。
+3. 相关仓库、工作区、分支、提交、未提交改动，以及已运行的验证和准确结果。已有文档、任务或证据只写定位它们的准确路径、编号、提交或地址，并解释用途。
+4. `Suggested skills` 只列接手时需要读取的本地能力。
 
-Create one uniquely named Markdown file inside that private directory using exclusive creation, then
-enforce mode `0600` before content is written. Never overwrite or follow an existing path. Include:
+落盘前删去凭证、令牌、密钥、个人信息和不相关的敏感输出。缺失事实标为未知，不粘贴整段日志或差异。
 
-1. current objective and intended next-session focus;
-2. completed work and current status;
-3. confirmed decisions, constraints, and user authorizations;
-4. unresolved decisions, blockers, and remaining risks;
-5. repository/worktree/branch state when relevant;
-6. verification already run and its exact outcome;
-7. the smallest concrete next actions;
-8. a `Suggested skills` section naming only skills the next session should load.
+## 写入与接续
 
-Do not duplicate content already preserved in Specs, plans, ADRs, tickets, commits, diffs, or research
-artifacts. Reference each durable artifact by exact path, URL, commit, or ticket identifier and summarize
-only why it matters.
+从运行时取得系统临时目录，新建唯一的私有子目录（`0700`）。在其中独占创建一个新的 Markdown 文件，写内容前落实 `0600`。不跟随链接，不覆盖已有路径。无法保证私有权限就停止写入，不能改存到仓库、用户主目录或任务系统。
 
-Redact secrets, credentials, tokens, private keys, personal data, and unrelated sensitive output. Do not
-invent missing facts. Mark uncertainty explicitly.
+写完验证文件存在且可读。返回准确路径、已脱敏或略去的内容、下次重点和接续说明，然后结束当前流程。
 
-## Return contract
-
-After writing, verify that the file exists and is readable. Return:
-
-- the exact path;
-- the intended next-session focus;
-- instructions to open a fresh session and reference that path;
-- instructions for the fresh session to delete the handoff after consumption, remove its now-empty
-  private directory, and verify both removals;
-- any information intentionally omitted or redacted.
-
-Do not continue the old workflow after returning the handoff. The fresh session re-enters
-`skills/using-superpowers/SKILL.md` and loads the suggested skills from disk before acting.
+请用户在新会话引用该路径。接手者读完即删除交接文件，移除已空的私有目录并验证两者均已移除。随后从 `skills/using-superpowers/SKILL.md` 进入，按需从磁盘读取所列能力再行动。
