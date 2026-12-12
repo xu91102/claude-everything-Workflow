@@ -5,8 +5,6 @@ description: "Explicit issue/PR triage: verify evidence, write agent brief."
 
 # Triage
 
-Origin: `mattpocock/skills@2ab9580`, adapted to this repository's confirmation boundary.
-
 Read tracker operations and role mapping from `docs/agent-workflow/project-context.md` when present,
 or use confirmed repository/session settings. A missing file does not block read-only assessment;
 confirm missing target, label mappings and permissions before external changes. Do not require a setup Skill.

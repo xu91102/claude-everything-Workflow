@@ -7,8 +7,6 @@ description: Create redacted handoff doc for an explicit fresh session.
 
 Bridge one context window to a fresh session without copying the repository or mutating project files.
 
-Origin: `mattpocock/skills@2ab9580`, adapted to this repository's write-safety and verification contracts.
-
 ## Preconditions
 
 - Use only for an explicitly requested fresh session. Built-in compaction is for continuing

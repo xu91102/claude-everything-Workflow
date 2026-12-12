@@ -5,8 +5,6 @@ description: Resolve active merge/rebase conflicts hunk by hunk.
 
 # Resolving Merge Conflicts
 
-Origin: `mattpocock/skills@2ab9580`, adapted to this repository's Git authorization rules.
-
 1. Inspect the exact Git state, merge base, conflicting paths and pending commits. Do not abort,
    reset or discard either side.
 2. For each side, trace intent to primary sources: commit messages, diffs, tests, issue/PR references,

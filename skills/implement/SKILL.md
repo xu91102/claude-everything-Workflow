@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Implement
 
-执行 router 选定的一个连贯交付范围。Origin: `mattpocock/skills@2ab9580`，适配本项目授权与审查边界。
+执行路由选定的交付范围，沿用当前任务的授权与审查边界。
 如果用户直接进入此 Skill，先由 `using-superpowers` 判断是否适用，再按选定路径执行。
 
 ## 入口
