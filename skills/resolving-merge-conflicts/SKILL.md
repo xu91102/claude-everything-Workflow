@@ -5,16 +5,23 @@ description: Resolve active merge/rebase conflicts hunk by hunk.
 
 # Resolving Merge Conflicts
 
-用于进行中的 merge 或 rebase。先查看 `git status`、共同基点、待合入或重放的提交和 `git ls-files -u`。没有活动冲突时说明当前状态，不为排查而启动新合并。
+Origin: `mattpocock/skills@2ab9580`, adapted to this repository's Git authorization rules.
 
-## 逐处还原意图
+1. Inspect the exact Git state, merge base, conflicting paths and pending commits. Do not abort,
+   reset or discard either side.
+2. For each side, trace intent to primary sources: commit messages, diffs, tests, issue/PR references,
+   specifications and surrounding code.
+3. Resolve one hunk at a time:
+   - preserve both intents when compatible;
+   - when incompatible, follow the stated merge/rebase goal and documented contract;
+   - report the trade-off;
+   - do not invent unrelated behavior.
+4. Search for semantic conflicts outside marker lines: renamed symbols, duplicated migrations,
+   mismatched schemas, tests or configuration.
+5. Run the repository's formatting, type, test and build checks in risk order. Fix only breakage caused
+   by the integration.
+6. Show the resolved files, intent decisions, checks and remaining risks.
+7. Stage, commit or continue the merge/rebase only when the user's request already authorizes those Git
+   mutations; otherwise stop with the exact commands/actions awaiting approval.
 
-1. 对照基点和双方版本。索引中可用的 `:1:<路径>`、`:2:<路径>`、`:3:<路径>` 分别提供基点与两侧内容。遇到删除、重命名或新增时，部分版本可能不存在。rebase 时按正在重放的提交辨认两侧，不凭分支昵称整文件取舍。
-2. 结合提交说明、差异、调用方、用例、关联任务和契约，写清每个冲突块需要保留的行为。兼容时合并两者。互斥时按本次整合目标和已确认契约裁决并说明代价，仍需用户决定就保留现场。
-3. 例如一边重命名导入参数，另一边为旧参数增加空值校验。合入后同时检查新参数、未更新的调用点和空值用例。继续检查标记以外的迁移顺序、重复变更、数据结构、配置和断言。
-
-## 验证与停止位置
-
-先做针对性检查和 `git diff --check`，再按风险运行项目格式、类型、测试与构建检查。只修复整合引起的问题。报告处理的文件、每项取舍、验证结果和余留风险。
-
-按 `rules/05-git-workflow.md` 区分编辑、暂存、提交与继续操作。只执行已授权的动作，列明待授权的准确文件及下一条命令。禁止用 `git reset --hard`、破坏性检出、批量清理或 `--abort` 丢弃现场。
+Never use `git reset --hard`, destructive checkout, broad clean or `--abort` as a shortcut.

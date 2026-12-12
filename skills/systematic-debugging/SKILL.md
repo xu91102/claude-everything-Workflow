@@ -49,8 +49,8 @@ description: Diagnose bugs, flaky failures, slowness, and performance regression
 修改本流程后，用 [诊断场景](references/diagnostic-scenarios.md) 检查实际决策；仓库静态验证只证明文件与结构有效，
 不能证明模型已能找到根因。
 
-## 需要人配合才能复现时
+## 项目运行适配
 
-把 [交互记录模板](scripts/hitl-loop.template.js) 复制到临时目录，用 `step` 写清操作，用 `capture` 记录能区分假设的脱敏结果。运行 `node <副本路径>`，让操作者按同一顺序复现。
-
-例如导出后看不到文件，分别记录是否发起请求、请求是否成功、浏览器是否开始下载。一次只改变一个条件。取消或输入中断时记为未完成，不能据此判定问题消失。
+`references/diagnosing-bugs.upstream.md` 作为上游六阶段原文留档，`scripts/hitl-loop.template.sh` 作为上游原始 Bash 模板留档，均保持原样；
+只有核对上游来源或差异时才读取，不作为排障执行参考。
+需要人工操作才能复现时，使用 `scripts/hitl-loop.template.js`。它是 HITL 的唯一运行入口；不要执行留档的 Bash 模板。

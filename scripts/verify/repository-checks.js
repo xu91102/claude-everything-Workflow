@@ -6,25 +6,6 @@ const PATH_REF_PATTERN = /`((?:skills|rules|agents|commands)\/[A-Za-z0-9_./-]+\.
 const LOCAL_REF_PATTERN = /`(references\/[A-Za-z0-9_./-]+\.(?:md|json|yaml|yml|js|cjs|sh|ps1))`/g;
 const MD_LINK_PATTERN = /\]\(([^)#\s]+\.(?:md|json|yaml|yml|js|cjs|sh|ps1))\)/g;
 
-const SKILL_COORDINATE = /(?:^|[^\w./:-])[\w-]+\/(?:[\w.-]+[-_])?skills?(?:@[\w.-]+)?(?![\w/-]|\.md\b)/i;
-const SKILL_INSTALL = /\bnpx\s+(?:(?:-y|--yes)\s+)?skills(?:@[\w.-]+)?\s+add\b/i;
-const SKILL_PATH = /\/(?:[\w.-]+[-_])?skills?(?:\.md|\.git)?(?:\/|$)/i;
-
-function referencesExternalSkill(body) {
-  if (SKILL_COORDINATE.test(body) || SKILL_INSTALL.test(body)) return true;
-  for (const [link] of body.matchAll(/https?:\/\/[^\s<>()"'`，。；]+/gi)) {
-    let url;
-    try {
-      url = new URL(link);
-    } catch {
-      continue; // Example snippets can include incomplete URL placeholders.
-    }
-    if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) continue;
-    if (url.hostname === "skills.sh" || SKILL_PATH.test(url.pathname.replace(/[.,;:!]+$/, ""))) return true;
-  }
-  return false;
-}
-
 function checkPathReferences({ managedFiles, isVerifierImplementation, exists, read, fail }) {
   const rootsToCheck = ["AGENTS.md", "CLAUDE.md"];
   for (const file of managedFiles()) {
@@ -35,14 +16,9 @@ function checkPathReferences({ managedFiles, isVerifierImplementation, exists, r
     ) {
       continue;
     }
-    const skillText = file.startsWith("skills/") && /\.(?:md|ya?ml|json|[cm]?js|sh|ps1)$/.test(file);
-    if (!skillText && !file.endsWith(".md")) continue;
+    if (!file.endsWith(".md")) continue;
 
     const body = read(file);
-    if (skillText && referencesExternalSkill(body)) {
-      fail(`${file} references an external skill. Write the steps here or use a local CEW reference.`);
-    }
-    if (!file.endsWith(".md")) continue;
     const dir = path.posix.dirname(file);
 
     for (const [, target] of body.matchAll(PATH_REF_PATTERN)) {

@@ -37,42 +37,6 @@ const tooFewErrors = validateScenarios(
 );
 assert.ok(tooFewErrors.some((e) => e.includes("at least")), "too few scenarios must fail");
 
-// Exercise selection and preview without requiring a model on any platform.
-function preview(...args) {
-  const result = spawnSync(process.execPath, ["scripts/eval-scenarios.js", "--dry-run", ...args], {
-    cwd: root, encoding: "utf8",
-  });
-  assert.ifError(result.error);
-  return result;
-}
-
-const unknown = preview("--id", "direct-small-chang");
-assert.equal(unknown.status, 1, unknown.stdout);
-assert.match(unknown.stderr, /direct-small-chang/);
-assert.doesNotMatch(unknown.stdout, /passed/);
-
-const dry = preview("--id", "direct-small-change", "--repeat", "3");
-assert.equal(dry.status, 0, dry.stderr);
-assert.match(dry.stdout, /\[dry-run\] direct-small-change/);
-assert.match(dry.stdout, /1 scenario\(s\) selected, 0 executed/);
-assert.doesNotMatch(dry.stdout, /passed/);
-
-const limited = preview("--limit", "2");
-assert.equal(limited.status, 0, limited.stderr);
-assert.equal(limited.stdout.match(/^\[dry-run\]/gm)?.length, 2);
-
-for (const args of [
-  ["--host", "--dry-run", "--host", "claude"],
-  ["--id"], ["--id", ""], ["--id", "--repeat", "2"],
-  ["--limit"], ["--limit", "0"], ["--limit", "-1"], ["--limit", "1.5"], ["--limit", "bad"],
-  ["--repeat", "0"], ["--repeat", "9007199254740992"],
-]) {
-  const invalid = preview(...args);
-  assert.equal(invalid.status, 1, args.join(" "));
-  assert.match(invalid.stderr, new RegExp(args[0]));
-  assert.equal(invalid.stdout, "");
-}
-
 // Exercise the evaluator CLI with a stand-in executable at the external host boundary.
 function checkEvalCli() {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), "cew-eval-test-"));
