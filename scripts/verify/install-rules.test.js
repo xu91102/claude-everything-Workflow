@@ -37,14 +37,18 @@ function checkLegacyMigration() {
   const target = path.join(tempRoot, "legacy-target");
   fs.mkdirSync(path.join(target, "rules/common"), { recursive: true });
   fs.mkdirSync(path.join(target, "references/rules/common"), { recursive: true });
+  const resident = path.join(target, "rules/02-implementation.md");
+  fs.writeFileSync(resident, previous.replace(/\n/g, "\r\n"));
   fs.writeFileSync(path.join(target, "rules/common/testing.md"), previous.replace(/\n/g, "\r\n"));
   fs.writeFileSync(path.join(target, "references/rules/common/performance.md"), previous);
   fs.writeFileSync(path.join(target, "references/rules/common/hooks.md"), "Personal hook policy\n");
   const options = { sourceRoot: fixture, installRoot: target, host: "claude-code", log: () => {} };
   installRules({ ...options, dryRun: true });
+  assert.equal(read(resident), previous);
   assert.equal(read(path.join(target, "rules/common/testing.md")), previous);
   assert.equal(read(path.join(target, "references/rules/common/performance.md")), previous);
   installRules(options);
+  assert.equal(read(resident), "New resident distribution\n", "upgrade an unmodified resident rule");
   assert.equal(fs.existsSync(path.join(target, "rules/common/testing.md")), false);
   assert.equal(fs.existsSync(path.join(target, "references/rules/common/performance.md")), false);
   assert.equal(read(path.join(target, "references/rules/common/hooks.md")), "Personal hook policy\n");
@@ -114,6 +118,15 @@ function checkPromotedImplementationRule() {
   install("promoted");
   assert.equal(read(resident), "Separate personal reference\n", "repair a previously shadowed policy");
   assert.equal(fs.existsSync(cold), false);
+
+  // Claude Code needs the last distributed hash to distinguish stock rules from personal edits.
+  const legacyManifest = JSON.parse(
+    fs.readFileSync(path.join(sourceRoot, "scripts/legacy-common-rule-hashes.json"), "utf8"),
+  );
+  assert.ok(
+    legacyManifest.files[filename].includes("83ea558be04af50d6f7f844d7e78aadc089da443b9eba58738e286b8b5345466"),
+    "v0.2.24 02-implementation.md hash must be recorded for Claude Code upgrades",
+  );
 }
 
 function checkCodexImplementationRuleUpgrades() {
@@ -449,13 +462,48 @@ function checkRetiredAgentCleanup() {
   run();
   assert.equal(read(path.join(refOutside, refName)), original, "preserve symlinked retired reference dir");
 
-  // Reject invalid retired_reference_hashes / retired_agent_hashes (including explicit null).
-  for (const field of ["retired_agent_hashes", "retired_reference_hashes"]) {
+  // Retire individual files without deleting the active skill or local edits.
+  const skill = path.join(fixture, "skills/demo");
+  const obsolete = path.join(skill, "references/old.md");
+  const script = path.join(skill, "scripts/old.sh");
+  const hash = crypto.createHash("sha256").update(original).digest("hex");
+  refManifest.retired_skill_file_hashes = {
+    "demo/references/old.md": [hash],
+    "demo/scripts/old.sh": [hash],
+  };
+  fs.writeFileSync(path.join(fixture, "retired-skill-files.json"), JSON.stringify(refManifest));
+  fs.mkdirSync(path.dirname(obsolete), { recursive: true });
+  fs.mkdirSync(path.dirname(script), { recursive: true });
+  fs.writeFileSync(path.join(skill, "SKILL.md"), original);
+  fs.writeFileSync(obsolete, original.replace("\n", "\r\n"));
+  fs.writeFileSync(script, original + "custom\n");
+  run("--dry-run");
+  assert.equal(read(obsolete), original);
+  run();
+  assert.equal(fs.existsSync(obsolete), false, "remove an unmodified file within an active skill");
+  assert.equal(read(script), original + "custom\n");
+  assert.equal(read(path.join(skill, "SKILL.md")), original);
+  fs.renameSync(path.dirname(obsolete), path.join(fixture, "personal-notes"));
+  fs.writeFileSync(path.join(fixture, "personal-notes/old.md"), original);
+  fs.symlinkSync(path.join(fixture, "personal-notes"), path.dirname(obsolete),
+    process.platform === "win32" ? "junction" : "dir");
+  run();
+  assert.equal(read(obsolete), original, "preserve files under a linked skill directory");
+
+  for (const field of ["retired_agent_hashes", "retired_reference_hashes", "retired_skill_file_hashes"]) {
     const badManifest = { ...refManifest, [field]: null };
     fs.writeFileSync(path.join(fixture, "retired-skill-files.json"), JSON.stringify(badManifest));
     const invalidRes = spawnSync(process.execPath, [cleanup, "--validate"], { encoding: "utf8" });
     assert.notEqual(invalidRes.status, 0, `${field}: null must fail manifest validation`);
   }
+
+  const realRetired = JSON.parse(
+    fs.readFileSync(path.join(sourceRoot, "scripts/retired-skill-files.json"), "utf8"),
+  );
+  const upstreamHashes = realRetired.retired_skill_file_hashes["systematic-debugging/references/diagnosing-bugs.upstream.md"];
+  assert.ok(Array.isArray(upstreamHashes));
+  assert.ok(upstreamHashes.includes("122ff00f6fb967e64531bbab879de2ca4b0a32b39f737628be1c1a11caedcac2"));
+  assert.ok(upstreamHashes.includes("d6b500136d2f26fcaab0b0b9288ea2d7834cb1eed01f4d9b42c2c796301d1f4d"));
 }
 
 function checkInstallerEntrypoint() {

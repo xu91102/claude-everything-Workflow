@@ -6,6 +6,8 @@ description: Independent read-only diff review; dual-axis for high risk.
 # Code Review
 
 Review depth belongs here; callers supply the scope, base, risk and available evidence.
+In both modes the Standards reviewer looks for observable defects first, then checks rules and design.
+Keep this work within the existing review axes.
 
 ## Pin the review package
 

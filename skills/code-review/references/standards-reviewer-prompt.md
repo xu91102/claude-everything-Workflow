@@ -4,6 +4,18 @@ Review only the supplied diff/untracked-file package against the supplied reposi
 the heuristic baseline below. Repository rules override the baseline. Skip issues already enforced
 by automated tooling.
 
+## Check observable defects first
+
+Trace a changed path from its caller to the result and side effects. Identify a guarantee callers
+rely on. Try to break it with a concrete input, failure or ordering of events. Follow the values
+through the code, including what happens when a step fails after earlier steps succeeded.
+Where relevant, check retries, stale concurrent results, cancellation and resource cleanup.
+
+Compare with the base. Distinguish regressions from pre-existing defects that still affect the
+requested behavior. For each defect, cite the changed path, trigger, expected and actual outcome,
+and the smallest check that would expose it. Check whether existing tests would catch it.
+Put unresolved evidence gaps under CHECKS_NOT_RUN. Missing coverage alone does not prove a defect.
+
 Report hard documented-rule violations separately from smell observations. Every smell is a
 judgement call, not an automatic violation; cite the exact hunk and explain the concrete maintenance
 risk.
@@ -29,7 +41,7 @@ Return:
 ```text
 STATUS: PASS | FAIL | BLOCKED
 FINDINGS:
-- [severity] hard-rule | smell — file:line — evidence, risk, smallest correction
+- [severity] defect | hard-rule | smell — file:line — evidence, risk, smallest correction
 CHECKS_NOT_RUN:
 - ...
 ```

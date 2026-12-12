@@ -2,6 +2,102 @@
 
 const assert = require("node:assert/strict");
 const { validateManifest, validateNativeRoutes } = require("./skill-manifest-checks");
+const { runRepositoryChecks } = require("./repository-checks");
+
+function checkSkillText(file, body) {
+  const errors = [];
+  runRepositoryChecks({
+    managedFiles: () => [file],
+    isVerifierImplementation: () => false,
+    read: () => body,
+    exists: () => true,
+    requireTokens() {},
+    fail: (message) => errors.push(message),
+  });
+  return errors.join("\n");
+}
+
+for (const [file, body] of [
+  ["skills/demo/SKILL.md", "来源：`example/skills@abc1234`"],
+  ["skills/demo/SKILL.md", "Origin: `example/team-skills`"],
+  ["skills/demo/SKILL.md", "Origin:sample-org/skills@abc123"],
+  ["skills/demo/SKILL.md", "sample-org/skills/diagnosing-bugs"],
+  ["skills/demo/SKILL.md", "git clone git@github.com:sample-org/skills.git"],
+  ["skills/demo/SKILL.md", "git clone git@github.com:docs/skills.git"],
+  ["skills/demo/SKILL.md", "git clone git@gitlab.com:group/sample-org/skills.git"],
+  ["skills/demo/SKILL.md", "github.com/sample-org/skills/blob/main/skills/demo/SKILL.md"],
+  ["skills/demo/SKILL.md", "skills.sh/sample-org/workflows/diagnose"],
+  ["skills/demo/SKILL.md", 'cd "C:/My Team/skills" && git clone git@github.com:docs/skills.git'],
+  ["skills/demo/SKILL.md", "git clone ssh://git@github.com/sample-org/skills.git"],
+  ["skills/demo/SKILL.md", "[guide](//github.com/sample-org/skills/blob/main/skills/demo/SKILL.md)"],
+  ["skills/demo/SKILL.md", 'npx skills add "./My Team/skills" && npx skills add sample-org/toolkit'],
+  ["skills/demo/SKILL.md", 'npx skills add "./My Team/skills"; Origin:sample-org/skills@abc123'],
+  ["skills/demo/SKILL.md", "Read this (example/skills@abc1234)"],
+  ["skills/demo/references/steps.md", "See https://example.org/team/skills."],
+  ["skills/demo/references/setup.md", "Visit https://skills.sh/team/workflow/task"],
+  ["skills/demo/references/use.md", "[guide](https://example.org/team/repo/tree/main/skills/build)"],
+  ["skills/demo/agents/openai.yaml", "default_prompt: Read https://example.org/other/SKILL.md"],
+  ["skills/demo/config.json", '{"instructions":"https://example.org/other/SKILL.md"}'],
+  ["skills/demo/scripts/setup.sh", "npx skills add team/toolkit"],
+  ["skills/demo/SKILL.md", "npx skills add ./skills/code-review && npx skills add team/toolkit"],
+  ["skills/demo/SKILL.md", "npx skills add .; npx skills add team/toolkit"],
+  ["skills/demo/SKILL.md", "npx skills add //example.org/team/toolkit"],
+  ["skills/demo/references/steps.md", "npx -y skills@latest add team/toolkit"],
+  ["skills/demo/references/steps.md", "pnpx skills add team/toolkit"],
+  ["skills/demo/references/steps.md", "pnpm dlx skills add team/toolkit"],
+  ["skills/demo/references/steps.md", "yarn dlx skills@latest add team/toolkit"],
+  ["skills/demo/scripts/setup.sh", "bunx --yes skills@latest add team/toolkit"],
+  ["skills/demo/SKILL.md", "https://skills.sh/api/demo"],
+  ["skills/demo/SKILL.md", "https://github.com/api/skills"],
+  ["skills/demo/SKILL.md", "https://example.org/api/demo/SKILL.md"],
+  ["skills/demo/SKILL.md", "https://example.org/api/skills/another-skill.git"],
+  ["skills/demo/SKILL.md", "安装参考（https://github.com/team/skills）"],
+  ["skills/demo/SKILL.md", "[https://example.org/team/skills]"],
+  ["skills/demo/SKILL.md", "docs/skills@abc1234"],
+]) {
+  const error = checkSkillText(file, body);
+  assert.ok(error.includes(file) && error.includes("external skill"), body);
+}
+assert.equal(checkSkillText("skills/demo/SKILL.md",
+  "`skills/build/SKILL.md` [guide](references/use.md) http://localhost:3000 https://example.org/api/skills-guide"), "");
+for (const benign of [
+  "区分 rule/skill 的加载优先级",
+  "在 agent/skill 协作中保持最小改动",
+  "先查本地 rules/skills 再回退",
+  "查看 references/skills 下的本地说明",
+  "见 references/skills/demo.md 和 ./sample-org/skills/demo",
+  'CONFIG_FILE="$CLAUDE_HOME/skills/continuous-learning-v2/config.json"',
+  "git clone git@github.com:sample-org/application.git",
+  "参考 //example.org/api/skills/123",
+  "参考 //localhost:3000/org/skills",
+  "npx skills add ./skills/code-review",
+  "npx skills add .; echo ok",
+  "pnpm dlx skills add ..&& echo ok",
+  "pnpm dlx skills@latest add '../local skills/code-review'",
+  'npx skills add "./My Team/skills"',
+  'npx skills add "C:/My Team/skills"',
+  'cd "C:/My Team/skills"',
+  "npx skills add ./My\\ Team/skills",
+  'npx skills add "/opt//sample-org/skills"',
+  'git clone git@github.com:docs/application.git',
+  "https://example.org/guide/github.com/sample-org/readme",
+  "pnpm dlx skills add '../My Team/skills/code-review'",
+  'npx skills add "/opt/My Team/skills" && npx skills add "./Other Team/skills"',
+  "bunx skills add /opt/project/skills/code-review",
+  'npx skills add "C:\\My Project\\skills\\code-review"',
+  "pnpx skills add .\\skills\\code-review",
+  "foo/skill.json 配置",
+  "hooks/skills.js 和 docs/skills",
+  "https://example.com/api/skills",
+  "参考 https://example.com/api/v1/skills/123",
+]) {
+  assert.equal(checkSkillText("skills/demo/SKILL.md", benign), "", benign);
+}
+assert.equal(checkSkillText("README.md", "Acknowledgments: example/skills@abc1234"), "");
+assert.equal(checkSkillText("skills/README.md", "[build](build/SKILL.md)"), "");
+for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
+  assert.equal(checkSkillText("skills/demo/SKILL.md", `http://${host}:3000/api/skills`), "");
+}
 
 function validate(compatibility, invocation, claudeFlag, policy) {
   const skillPath = "skills/demo/SKILL.md";
