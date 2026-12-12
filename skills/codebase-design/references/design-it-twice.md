@@ -1,13 +1,17 @@
-# 比较接口方案
+# Design It Twice
 
-重大接口选择需要展开比较时，先固定一条常见调用、一条失败路径、外部依赖和兼容约束。每个方案都用这两条路径演示，避免在比较途中换目标。
+Use when one interface choice will materially affect callers, testability or long-term locality.
 
-以判断升级能否覆盖文件为例，至少提出三种有实质差异的选择。
+1. Frame constraints, dependencies, current coupling and the behavior that must stay stable.
+2. Generate at least three materially different interface designs:
+   - minimum surface and maximum leverage;
+   - maximum flexibility;
+   - simplest common caller;
+   - ports-and-adapters shape when a remote dependency exists.
+3. For each design include interface, usage, hidden implementation, adapter strategy and trade-offs.
+4. Compare depth, locality, seam placement, compatibility and test surface.
+5. Recommend one design or a justified hybrid.
 
-- 传入当前内容和已知版本，由纯函数返回处理决定。检查调用方是否仍需各自解释文件缺失或读取失败。
-- 传入文件路径，由模块负责读取和执行。检查预览模式怎样保证不写入，调用方怎样知道处理结果。
-- 分开计算变更和执行变更。检查从预览到执行之间文件变化时，谁负责重新核对。只有存在不同存储方式时才比较适配器方案。
-
-针对实际问题重选方案。逐一写出接口用法、能隐藏的实现、适配器、兼容成本、改动影响、测试入口和代价。说明推荐哪一种，以及哪个条件变化时应重新评估。
-
-当前流程和授权允许独立探索时，可给各参与者相同约束及不同目标，避免提前暗示偏好。
+Independent subagents may generate alternatives when the active runtime and user authorization allow
+delegation. Give each only the same constraints and a different design objective; do not leak a
+preferred answer.

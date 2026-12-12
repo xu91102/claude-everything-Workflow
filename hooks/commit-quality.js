@@ -312,25 +312,6 @@ function extractCommitMessage(commitArgs) {
     return null
 }
 
-function resolvePhysicalCd(rawPath) {
-    if (process.platform !== 'win32') return fs.realpathSync.native(rawPath)
-
-    // Win32 会先折叠 ".."。cd -P 必须先跟随目录联接，再取真实父目录。
-    const root = path.parse(rawPath).root
-    let dir = root
-    for (const part of rawPath.slice(root.length).split(/[\\/]+/)) {
-        if (!part || part === '.') continue
-        if (part === '..') {
-            const physical = fs.realpathSync.native(dir)
-            if (!fs.statSync(physical).isDirectory()) throw new Error('cd -P requires a directory')
-            dir = path.dirname(physical)
-        } else {
-            dir = path.join(dir, part)
-        }
-    }
-    return fs.realpathSync.native(dir)
-}
-
 function applyCdTarget(target, baseDir, physical = false) {
     if (!target || target === '-' || target.startsWith('~') || isDynamicValue(target)) {
         return { dir: baseDir, unresolved: true }
@@ -342,7 +323,7 @@ function applyCdTarget(target, baseDir, physical = false) {
         }
         const rawPath = path.isAbsolute(target) || isWinAbs ? target : `${baseDir}${path.sep}${target}`
         try {
-            return { dir: resolvePhysicalCd(rawPath), unresolved: false }
+            return { dir: fs.realpathSync.native(rawPath), unresolved: false }
         } catch {
             return { dir: baseDir, unresolved: true }
         }

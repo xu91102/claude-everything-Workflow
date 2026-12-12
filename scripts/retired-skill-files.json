@@ -1,13 +1,5 @@
 {
   "version": 1,
-  "retired_skill_file_hashes": {
-    "systematic-debugging/references/diagnosing-bugs.upstream.md": [
-      "122ff00f6fb967e64531bbab879de2ca4b0a32b39f737628be1c1a11caedcac2"
-    ],
-    "systematic-debugging/scripts/hitl-loop.template.sh": [
-      "b2932630950e5210075bcd6f850e5accf30c101c5367b29eac3a29b4dd8084c8"
-    ]
-  },
   "retired_agent_hashes": {
     "harness-optimizer.md": [
       "c5f8f99db42e5c63ebc2398dc426a37e283a653233e25193a1496a6ea3c8fa12",

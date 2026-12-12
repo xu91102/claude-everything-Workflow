@@ -5,19 +5,65 @@ description: Design deep modules/seams or run read-only architecture audit.
 
 # Codebase Design
 
-从一次实际改动看调用方要记住多少细节。只读架构审计优先查反复一起修改的文件、只传参的层和到处重复的判断。给出调用路径、变更记录和可验证的改进候选，审计期间不改文件。
+Origin: `mattpocock/skills@2ab9580`, adapted to this repository's routing and safety gates.
 
-## 用一条调用链确定职责
+Design deep modules: substantial behavior behind a small interface, placed at a clean seam and tested
+through that interface.
 
-1. 选一个模块（module），写出调用方可见的接口（interface）。除了参数和返回值，列出调用顺序、错误、约束、配置以及有约定的性能要求。其余由内部实现（implementation）负责。
-2. 假设移除这层，哪些判断会消失，哪些会散落到多个调用方？后者优先收进模块。用一个小接口承载更多稳定行为，增加深度（depth）。
-3. 找到可以替换实现而无需修改调用方的位置（seam）。只有真实差异才需要适配器（adapter），例如生产传输与本地测试替身。合并零散层或调整依赖时读 [依赖与迁移](references/deepening.md)。
-4. 对重要选择，至少比较两种实质不同的接口。需要独立探索多种替代方案时读 [接口比较](references/design-it-twice.md)。比较可复用的能力（leverage）、改动能否集中完成（locality），以及测试能否像调用方一样验证结果。
+## Vocabulary
 
-## 示例
+Use these terms consistently:
 
-如果命令行和插件都要先判断文件是否由项目分发，再决定升级时保留还是替换，检查两处对用户修改的处理是否一致。比较“各入口自行判断”和“共用一个更新决策函数”。让两个入口对同一份自定义文件都得到保留结果，再考虑能否删掉重复判断。宿主特有的路径解析仍交给各自入口。
+- **Module**: anything with an interface and implementation, at any scale.
+- **Interface**: everything callers must know: signature, invariants, ordering, errors, configuration
+  and relevant performance behavior.
+- **Implementation**: behavior hidden inside the module.
+- **Depth**: leverage provided per unit of interface a caller must learn.
+- **Seam**: a place where behavior can change without editing the caller.
+- **Adapter**: a concrete implementation that fills a role at a seam.
+- **Leverage**: capability reused across callers and tests.
+- **Locality**: change, knowledge and verification concentrated behind one interface.
 
-## 交付
+Avoid substituting vague terms such as “component”, “service”, “API” or “boundary” when the design
+question is specifically about a module, interface or seam.
 
-概述模块、现有接口、泄漏到调用方的细节、候选接口和可隐藏的实现。交代适配器依据、复用收益、影响面、测试入口、兼容与迁移办法。需用户取舍的决策交回 `skills/using-superpowers/SKILL.md`。只有当前任务授权时才实施或写入决策记录。
+## Design Checks
+
+1. Define the caller-visible behavior and constraints.
+2. Locate the current seam and list what leaks across it.
+3. Apply the deletion test: if the module vanished, would complexity disappear or spread into callers?
+4. Reduce methods, parameters, ordering knowledge and configuration callers must carry.
+5. Hide policy and orchestration behind the interface while preserving observable behavior.
+6. Treat the interface as the test surface; tests and callers should cross the same seam.
+7. Introduce an adapter only when something actually varies. One adapter is hypothetical; two make a
+   seam real.
+8. Compare at least two materially different interfaces when the decision is consequential.
+
+## Dependency Strategy
+
+Read `references/deepening.md` when merging shallow modules or changing dependencies. Read
+`references/design-it-twice.md` when alternative interfaces need independent exploration.
+
+## Read-Only Architecture Audit
+
+When the user explicitly requests an architecture-health audit, inspect high-churn subsystems for
+shallow modules, pass-through layers, or leaked ordering/error invariants and report evidence-backed
+deepening candidates without modifying files.
+
+## Output
+
+```text
+Module:
+Current interface and seam:
+Leaked complexity:
+Proposed interface:
+Hidden implementation:
+Adapters:
+Depth / leverage / locality:
+Test surface:
+Compatibility and migration:
+Open consequential decisions:
+```
+
+Return unresolved user decisions to `skills/using-superpowers/SKILL.md`. Do not implement or persist
+an architectural decision unless the active workflow authorizes it.

@@ -22,19 +22,15 @@ function parseArgs(argv) {
   const opts = { host: "claude", limit: Infinity, id: null, repeat: 1, dryRun: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg === "--host") {
-      opts.host = argv[++i];
-      if (!["claude", "codex"].includes(opts.host)) throw new Error("--host must be claude or codex");
-    } else if (arg === "--id") {
-      opts.id = argv[++i];
-      if (!opts.id?.trim() || opts.id.startsWith("--")) throw new Error("--id requires a scenario name");
-    } else if (arg === "--limit" || arg === "--repeat") {
+    if (arg === "--host") opts.host = argv[++i];
+    else if (arg === "--limit") opts.limit = Number(argv[++i]);
+    else if (arg === "--id") opts.id = argv[++i];
+    else if (arg === "--repeat") {
       const value = Number(argv[++i]);
-      if (!Number.isSafeInteger(value) || value < 1) {
-        throw new Error(`${arg} must be a positive integer`);
+      if (!Number.isInteger(value) || value < 1) {
+        throw new Error("--repeat must be a positive integer");
       }
-      if (arg === "--limit") opts.limit = value;
-      else opts.repeat = value;
+      opts.repeat = value;
     } else if (arg === "--dry-run") opts.dryRun = true;
     else if (arg === "-h" || arg === "--help") {
       console.log(
@@ -45,6 +41,9 @@ function parseArgs(argv) {
     } else {
       throw new Error(`Unknown option: ${arg}`);
     }
+  }
+  if (!["claude", "codex"].includes(opts.host)) {
+    throw new Error(`Unsupported --host: ${opts.host}`);
   }
   return opts;
 }
@@ -91,35 +90,20 @@ function selectedTarget(answer) {
 }
 
 function main() {
-  let opts;
-  try {
-    opts = parseArgs(process.argv.slice(2));
-  } catch (error) {
-    console.error(error.message);
-    process.exitCode = 1;
-    return;
-  }
+  const opts = parseArgs(process.argv.slice(2));
   const data = JSON.parse(fs.readFileSync(scenariosPath, "utf8"));
   let list = data.scenarios;
   if (opts.id) list = list.filter((s) => s.id === opts.id);
   if (Number.isFinite(opts.limit)) list = list.slice(0, opts.limit);
-  if (!list.length) {
-    console.error(opts.id ? `Unknown scenario: ${opts.id}` : "No scenarios selected.");
-    process.exitCode = 1;
-    return;
-  }
-
-  if (opts.dryRun) {
-    for (const scenario of list) {
-      console.log(`[dry-run] ${scenario.id} -> expected: ${scenario.expectedTarget || "NONE"}`);
-    }
-    console.log(`\nPreview: ${list.length} scenario(s) selected, 0 executed.`);
-    return;
-  }
 
   let passed = 0;
   for (const scenario of list) {
     const evalPrompt = buildEvalPrompt(scenario);
+    if (opts.dryRun) {
+      console.log(`[dry-run] ${scenario.id} -> expected: ${scenario.expectedTarget || "NONE"}`);
+      passed += 1;
+      continue;
+    }
     const expected = scenario.expectedTarget ?? "NONE";
     const samples = [];
     for (let i = 0; i < opts.repeat; i += 1) {

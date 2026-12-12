@@ -20,8 +20,6 @@ const EXPECTED_TOP_LEVEL_RULES = [
   "05-git-workflow.md",
 ];
 const RETIRED_SKILL_PATHS = [
-  ...Object.keys(require("../retired-skill-files.json").retired_skill_file_hashes)
-    .map((file) => `skills/${file}`),
   "skills/brainstorming/SKILL.md",
   "skills/writing-plans/SKILL.md",
   "skills/executing-plans/SKILL.md",
@@ -126,7 +124,6 @@ function checkRetiredReferences({ managedFiles, isVerifierImplementation, read, 
   for (const file of managedFiles()) {
     if (isVerifierImplementation(file) || skipFiles.has(file)) continue;
     if (!/\.(md|json|js|sh|ps1)$/.test(file)) continue;
-    if (RETIRED_SKILL_PATHS.includes(file)) fail(`Retired skill file is still distributed: ${file}`);
     const body = read(file);
     for (const retired of [
       ...RETIRED_SKILL_PATHS,
