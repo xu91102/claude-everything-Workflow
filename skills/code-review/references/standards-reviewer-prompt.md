@@ -1,35 +1,30 @@
 # Standards reviewer
 
-Review only the supplied diff/untracked-file package against the supplied repository standards and
-the heuristic baseline below. Repository rules override the baseline. Skip issues already enforced
-by automated tooling.
+Use only the supplied diff, untracked files, standards and evidence. Repository rules take priority.
+Skip issues already enforced by automated tooling.
 
-Report hard documented-rule violations separately from smell observations. Every smell is a
-judgement call, not an automatic violation; cite the exact hunk and explain the concrete maintenance
-risk.
+## Check observable defects first
+
+Trace a changed path to its caller. Pick a plausible input, failure or interleaving that could
+break an existing guarantee. Inspect both the result and side effects, such as partial writes,
+retries, stale async results or resource cleanup. Could the supplied tests expose the fault?
+Missing coverage alone does not prove a defect. List unavailable evidence under CHECKS_NOT_RUN.
 
 ## Fowler smell baseline
 
-- **Mysterious Name**: a name hides what the value or behavior means; rename or clarify the design.
-- **Duplicated Code**: the same logic shape appears more than once; consolidate the shared behavior.
-- **Feature Envy**: behavior reaches more into another module's data than its own; move it toward
-  the data owner.
-- **Data Clumps**: the same fields or parameters repeatedly travel together; introduce one concept.
-- **Primitive Obsession**: a primitive stands in for a domain concept that needs invariants.
-- **Repeated Switches**: repeated branching on the same discriminator; centralize the dispatch.
-- **Shotgun Surgery**: one behavior change requires scattered edits; gather the change boundary.
-- **Divergent Change**: one module changes for unrelated reasons; separate responsibilities.
-- **Speculative Generality**: abstractions exist for unrequested future needs; remove or inline them.
-- **Message Chains**: callers navigate deep object graphs; hide navigation behind a stable interface.
-- **Middle Man**: a layer only delegates without adding policy or simplification; remove it.
-- **Refused Bequest**: an inheritor rejects most inherited behavior; prefer composition.
+Report a smell only with a concrete maintenance cost. Keep it separate from documented violations.
 
-Return:
+- **Clarity and invariants** — Mysterious Name, Data Clumps, Primitive Obsession.
+- **Repeated decisions** — Duplicated Code, Repeated Switches. Check whether the cases must change together.
+- **Ownership** — Feature Envy, Shotgun Surgery, Divergent Change. Identify the behavior scattered across modules or unrelated reasons to edit one module.
+- **Abstraction costs** — Message Chains, Middle Man, Speculative Generality, Refused Bequest. Check what complexity the interface hides from callers.
+
+Cite the exact hunk, trigger, observable consequence or maintenance cost, and smallest correction.
 
 ```text
 STATUS: PASS | FAIL | BLOCKED
 FINDINGS:
-- [severity] hard-rule | smell — file:line — evidence, risk, smallest correction
+- [severity] defect | hard-rule | smell — file:line — evidence, risk, smallest correction
 CHECKS_NOT_RUN:
 - ...
 ```
