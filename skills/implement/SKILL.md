@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Implement
 
-执行 router 选定的一个连贯交付范围。Origin: `mattpocock/skills@2ab9580`，适配本项目授权与审查边界。
+执行路由选定的交付范围，沿用当前任务的授权与审查边界。
 如果用户直接进入此 Skill，先由 `using-superpowers` 判断是否适用，再按选定路径执行。
 
 ## 入口
@@ -32,6 +32,8 @@ disable-model-invocation: true
 只有 clean baseline 才进入实施；失败时记录命令、失败与工作区状态，返回 router 处理，不能伪装通过。
 
 ## 实施、审查与验证
+
+改行为前按 `rules/02-implementation.md` 从入口找到受影响的调用方，选出最容易被误改的行为，用现有测试或一个反例验证。已有证据直接复用。
 
 1. 以当前范围合同实施最小完整改动，不再生成逐文件、逐步骤的实施计划。行为变化按
    `test-driven-development` 的垂直切片推进；纯文档或没有可测试行为的整理运行对应校验。
