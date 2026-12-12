@@ -5,13 +5,6 @@ description: "TDD cycle for testable behavior changes: RED, GREEN, REFACTOR."
 
 # Test-Driven Development
 
-参考来源:
-
-- https://github.com/obra/superpowers/tree/main/skills/test-driven-development
-- https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd
-
-本 skill 是本仓库的精简版本，只保留适合 agent 执行的 TDD 规则，不复制外部 skill 全文。
-
 ## 何时使用
 
 - 新功能
@@ -68,6 +61,21 @@ description: "TDD cycle for testable behavior changes: RED, GREEN, REFACTOR."
 - mock 只放在第三方 API、时间、随机性等真实系统边界；优先真实测试数据库或本地替代物。
 - 不 mock 自有内部模块、私有方法、调用次数或实现顺序。
 - 不一次横向写完整测试矩阵；每个测试都是下一条 tracer bullet。
+
+### 异步断言
+
+除非契约规定启动时机，测试须同时允许立即启动和延后启动。等待可观察的信号或结果，不靠固定延时或等待几轮微任务猜测进度。
+
+例如，验证同键并发请求只访问一次上游。让上游对所有请求返回同一个待定响应。请求总数要在两次调用完成后断言，刚调用时可能还是 0。
+
+```js
+const first = load(key)
+const second = load(key)
+await upstream.started
+upstream.release(value)
+expect(await Promise.all([first, second])).toEqual([value, value])
+expect(upstream.calls).toBe(1)
+```
 
 ## GREEN
 

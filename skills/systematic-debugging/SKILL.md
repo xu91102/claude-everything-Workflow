@@ -48,9 +48,3 @@ description: Diagnose bugs, flaky failures, slowness, and performance regression
 
 修改本流程后，用 [诊断场景](references/diagnostic-scenarios.md) 检查实际决策；仓库静态验证只证明文件与结构有效，
 不能证明模型已能找到根因。
-
-## 项目运行适配
-
-`references/diagnosing-bugs.upstream.md` 作为上游六阶段原文留档，`scripts/hitl-loop.template.sh` 作为上游原始 Bash 模板留档，均保持原样；
-只有核对上游来源或差异时才读取，不作为排障执行参考。
-需要人工操作才能复现时，使用 `scripts/hitl-loop.template.js`。它是 HITL 的唯一运行入口；不要执行留档的 Bash 模板。

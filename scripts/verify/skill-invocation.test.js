@@ -2,6 +2,53 @@
 
 const assert = require("node:assert/strict");
 const { validateManifest, validateNativeRoutes } = require("./skill-manifest-checks");
+const { runRepositoryChecks } = require("./repository-checks");
+
+function checkSkillText(file, body) {
+  const errors = [];
+  runRepositoryChecks({
+    managedFiles: () => [file],
+    isVerifierImplementation: () => false,
+    read: () => body,
+    exists: () => true,
+    requireTokens() {},
+    fail: (message) => errors.push(message),
+  });
+  return errors.join("\n");
+}
+
+for (const [file, body] of [
+  ["skills/demo/SKILL.md", "来源：`example/skills@abc1234`"],
+  ["skills/demo/SKILL.md", "Origin: `example/team-skills`"],
+  ["skills/demo/SKILL.md", "Read this (example/skills@abc1234)"],
+  ["skills/demo/references/steps.md", "See https://example.org/team/skills."],
+  ["skills/demo/references/setup.md", "Visit https://skills.sh/team/workflow/task"],
+  ["skills/demo/references/use.md", "[guide](https://example.org/team/repo/tree/main/skills/build)"],
+  ["skills/demo/agents/openai.yaml", "default_prompt: Read https://example.org/other/SKILL.md"],
+  ["skills/demo/config.json", '{"instructions":"https://example.org/other/SKILL.md"}'],
+  ["skills/demo/scripts/setup.sh", "npx skills add team/toolkit"],
+  ["skills/demo/references/steps.md", "npx -y skills@latest add team/toolkit"],
+  ["skills/demo/references/steps.md", "pnpx skills add team/toolkit"],
+]) {
+  const error = checkSkillText(file, body);
+  assert.ok(error.includes(file) && error.includes("external skill"), body);
+}
+assert.equal(checkSkillText("skills/demo/SKILL.md",
+  "`skills/build/SKILL.md` [guide](references/use.md) http://localhost:3000 https://example.org/api/skills-guide"), "");
+for (const benign of [
+  "区分 rule/skill 的加载优先级",
+  "在 agent/skill 协作中保持最小改动",
+  "先查本地 rules/skills 再回退",
+  "foo/skill.json 配置",
+  "参考 https://example.com/api/v1/skills/123",
+]) {
+  assert.equal(checkSkillText("skills/demo/SKILL.md", benign), "", benign);
+}
+assert.equal(checkSkillText("README.md", "Acknowledgments: example/skills@abc1234"), "");
+assert.equal(checkSkillText("skills/README.md", "[build](build/SKILL.md)"), "");
+for (const host of ["localhost", "127.0.0.1", "[::1]"]) {
+  assert.equal(checkSkillText("skills/demo/SKILL.md", `http://${host}:3000/api/skills`), "");
+}
 
 function validate(compatibility, invocation, claudeFlag, policy) {
   const skillPath = "skills/demo/SKILL.md";
