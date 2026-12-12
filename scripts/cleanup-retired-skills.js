@@ -70,7 +70,12 @@ function validateManifest(manifest) {
     "reference",
     (relative) => isSafeRelative(relative) && relative.endsWith(".md"),
   );
-  return { skills: entries, agents, references };
+  const skillFiles = validateHashMap(
+    manifest.retired_skill_file_hashes,
+    "skill file",
+    (relative) => /^[a-z0-9-]+\/(?:references|scripts)\/[\w-][\w.-]*\.(?:md|sh)$/.test(relative),
+  );
+  return { skills: entries, agents, references, skillFiles };
 }
 
 function lstatIfExists(target) {
@@ -263,6 +268,14 @@ function main(argv = process.argv.slice(2)) {
     entries: retired.references,
     label: "reference",
     removeEmptyParents: true,
+    dryRun,
+  });
+  cleanupHashedFiles({
+    installRoot,
+    subDir: "skills",
+    entries: retired.skillFiles,
+    label: "skill file",
+    removeEmptyParents: false,
     dryRun,
   });
   const skillsRoot = path.join(installRoot, "skills");

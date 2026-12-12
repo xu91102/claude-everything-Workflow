@@ -1,5 +1,7 @@
 # Skills 分类索引
 
+每个 Skill 都要在本项目内讲清何时使用、如何判断、做完怎么验证。共用约定引用本地规则，长案例放同目录参考文件。不要把第三方 Skill 的链接、仓库坐标、安装指令或原稿放进这里。
+
 正式 skill 保持 `skills/<skill-name>/SKILL.md` 平铺结构，兼容 Claude Code、Codex 和打包安装的发现方式。分类只在本索引维护，不用物理嵌套目录；需要长材料时，放到对应 skill 的 `references/`。
 
 入口只维护选择与通用约束：`using-superpowers` 的过程返回处理在 `references/process-outcomes.md`，`implement` 的 ticket 状态机在 `references/ticket-delivery.md`。只在对应模式读取；普通直接交付不加载这两份引用。
