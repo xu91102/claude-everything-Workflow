@@ -449,8 +449,35 @@ function checkRetiredAgentCleanup() {
   run();
   assert.equal(read(path.join(refOutside, refName)), original, "preserve symlinked retired reference dir");
 
-  // Reject invalid retired_reference_hashes / retired_agent_hashes (including explicit null).
-  for (const field of ["retired_agent_hashes", "retired_reference_hashes"]) {
+  // Retire individual files without deleting the active skill or local edits.
+  const skill = path.join(fixture, "skills/demo");
+  const obsolete = path.join(skill, "references/old.md");
+  const script = path.join(skill, "scripts/old.sh");
+  const hash = crypto.createHash("sha256").update(original).digest("hex");
+  refManifest.retired_skill_file_hashes = {
+    "demo/references/old.md": [hash],
+    "demo/scripts/old.sh": [hash],
+  };
+  fs.writeFileSync(path.join(fixture, "retired-skill-files.json"), JSON.stringify(refManifest));
+  fs.mkdirSync(path.dirname(obsolete), { recursive: true });
+  fs.mkdirSync(path.dirname(script), { recursive: true });
+  fs.writeFileSync(path.join(skill, "SKILL.md"), original);
+  fs.writeFileSync(obsolete, original.replace("\n", "\r\n"));
+  fs.writeFileSync(script, original + "custom\n");
+  run("--dry-run");
+  assert.equal(read(obsolete), original);
+  run();
+  assert.equal(fs.existsSync(obsolete), false, "remove an unmodified file within an active skill");
+  assert.equal(read(script), original + "custom\n");
+  assert.equal(read(path.join(skill, "SKILL.md")), original);
+  fs.renameSync(path.dirname(obsolete), path.join(fixture, "personal-notes"));
+  fs.writeFileSync(path.join(fixture, "personal-notes/old.md"), original);
+  fs.symlinkSync(path.join(fixture, "personal-notes"), path.dirname(obsolete),
+    process.platform === "win32" ? "junction" : "dir");
+  run();
+  assert.equal(read(obsolete), original, "preserve files under a linked skill directory");
+
+  for (const field of ["retired_agent_hashes", "retired_reference_hashes", "retired_skill_file_hashes"]) {
     const badManifest = { ...refManifest, [field]: null };
     fs.writeFileSync(path.join(fixture, "retired-skill-files.json"), JSON.stringify(badManifest));
     const invalidRes = spawnSync(process.execPath, [cleanup, "--validate"], { encoding: "utf8" });
