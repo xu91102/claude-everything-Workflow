@@ -1,14 +1,27 @@
-# 合并职责时如何处理依赖
+# Deepening Modules
 
-先写一条从调用方出发的回归用例，固定结果、错误和允许发生的写入。按依赖的实际差异选择实现。
+## Dependency Categories
 
-| 依赖 | 放在哪里 | 怎样验证 |
-| --- | --- | --- |
-| 进程内计算或状态 | 收进负责决策的模块 | 直接从公开入口给输入、查结果 |
-| 本地文件或数据库 | 在模块内部隔离读写 | 用临时目录或嵌入式数据库覆盖真实读写和失败 |
-| 团队维护的远程服务 | 按业务操作定义接口，传输细节留给适配器 | 用内存实现复现服务的结果和错误 |
-| 外部服务 | 只暴露本次用到的操作 | 在服务边界控制超时、拒绝或返回值 |
+1. **In-process**: pure computation or in-memory state. Merge and test through the new interface.
+2. **Local-substitutable**: local test stand-ins such as an in-memory filesystem or embedded database.
+   Keep the dependency behind an internal seam and run the stand-in in tests.
+3. **Remote but owned**: an internal service. Define a port at the seam, inject the transport adapter,
+   and test with an in-memory adapter.
+4. **True external**: a third-party service. Inject a narrow port and use a controlled fake or mock
+   adapter at the same seam.
 
-例如要验证升级保留个人修改，给安装入口一份已编辑的旧文件，检查升级后内容是否原样保留。不要为验证它而公开内部的摘要计算函数。只有真实实现与替代实现需要切换时才引入适配器。
+## Seam Discipline
 
-能一次迁移且验证通过就直接切换。否则先并存新旧接口，按调用方分批迁移，逐批验证新入口和原有公共行为。等到旧接口没有调用方且回退可行再移除。只有新测试已覆盖同一行为时，才能移除被取代的内部测试。
+- Do not expose an internal seam merely because a test uses it.
+- One adapter is hypothetical; production plus test adapters make a real seam.
+- Prefer one deep external interface over a chain of public pass-through modules.
+- New tests observe behavior through the deepened interface.
+- Delete superseded shallow tests once equivalent behavior is covered at the new seam.
+
+## Safe Migration
+
+1. Record the old public behavior and compatibility constraints.
+2. Add the new interface beside the old when an atomic change cannot remain green.
+3. Move callers in reversible batches.
+4. Run tests at the new interface and existing public boundaries.
+5. Remove the old interface only when no callers remain and rollback evidence exists.

@@ -5,32 +5,61 @@ description: Independent read-only diff review; dual-axis for high risk.
 
 # Code Review
 
-审查回答两个问题。改动能否兑现用户要求，现有调用方是否会遇到新问题。准备 PR 时也使用这套检查，测试结果单独记录。
+Review depth belongs here; callers supply the scope, base, risk and available evidence.
+In both modes the Standards reviewer looks for observable defects first, then checks rules and design.
+Keep this work within the existing review axes.
 
-## 固定审查范围
+## Pin the review package
 
-1. 从原始请求、已批准的 Spec 或 ticket 以及后续确认中找出需要改变和必须保留的行为。执行者的计划只作线索。已有范围和基点直接复用，必要时再查相关任务记录，不能从差异反推需求。
-2. 用 `git rev-parse` 核实调用方记录的交付前或接票前提交。按请求选择一项：
-   - 已提交分支用 `git diff <base>...HEAD`，对照 `git log <base>..HEAD --oneline`。
-   - 交付中的工作区用 `git diff <base>`，覆盖已提交、已暂存和未暂存的跟踪文件。另附本任务未跟踪文件全文，明确排除无关改动。
-   - 明确指定 `--staged` 时只用 `git diff --cached`，无需另找基点。
-3. 要求的基点或验收证据缺失时返回 `BLOCKED`。确认范围为空返回 `NO CHANGES`。独立咨询没有已确认需求时，Spec 记 `NOT RUN`，可以继续审工程质量。交付仍需满足验收条件。
+1. Resolve the user-supplied or caller-recorded base with `git rev-parse`. A pre-delivery/pre-ticket base
+   is valid input. Never invent a missing base; explicit `--staged` review needs none.
+2. Select the package:
+   - committed branch: `git diff <base>...HEAD` and `git log <base>..HEAD --oneline`;
+   - active worktree: `git diff <base>` includes committed changes and tracked staged and unstaged edits;
+   - staged-only: `git diff --cached`.
+3. Include task-owned untracked files in full; exclude unrelated dirty files explicitly.
+4. Use the original user request, including user-approved Spec/ticket and scope changes, as the scope
+   authority. An implementer's plan or summary cannot broaden it. Only then inspect tracker references
+   or matching durable documents if needed.
+   Do not ask again for a base or scope the caller already supplied. Never infer requirements from the diff.
+5. Missing base or required acceptance evidence is `BLOCKED`. An intentionally empty package is `NO CHANGES`.
+   For a standalone review with no confirmed requirements, report the Spec axis as `NOT RUN` without
+   requiring an extra user confirmation; implementation completion still requires its acceptance criteria.
 
-## 选择独立审查方式
+For local fixes touching shared logic, apply the preservation requirements in `rules/02-implementation.md`.
+Unrequested behavior changes fail the Spec axis even if all tests pass; missing required preservation
+evidence is `BLOCKED`, not `PASS`.
 
-默认 `--mode auto`，简述模式及理由。按风险和证据选人，文件数量、模型代际或执行者信心不决定深度。
+## Select review depth
 
-- `independent` 用于范围明确、有验证证据的常规改动。新开一个独立只读子代理，分别按 [工程规范](references/standards-reviewer-prompt.md) 和 [需求验收](references/spec-reviewer-prompt.md) 检查同一份差异。
-- `dual` 用于权限或安全边界、持久化结构或数据迁移、破坏性写入、不可逆操作、破坏公共契约、缺少可靠自动验证的核心行为、反复异常失败，或用户要求分开审查。并行启动两个全新的只读子代理，各自只读对应那份审查提示。不能并行就分两个独立上下文顺序执行。
+`--mode auto` is the default. Always delegate review to a fresh independent read-only subagent (`independent` or `dual`), selected by risk and verification evidence, not file count, model generation or confidence. State the selected mode and reason briefly.
 
-用户可指定 `--mode independent` 或 `--mode dual`。只有用户明确指定单人且项目允许时，才能将应双人审查的任务降级，并记录原因和残余风险。范围或证据变化时重新判断。
+| Mode | Trigger | Execution |
+| --- | --- | --- |
+| independent | Standard changes with clear scope and verification evidence (including read-only queries, backward-compatible extensions, or docs/config updates), or an explicit user request for single-subagent review | One fresh read-only subagent checks Standards and Spec against the same frozen package |
+| dual | High-risk changes touching authorization/security boundaries, persistent schema/data migrations or destructive writes, irreversible/destructive operations, or breaking public contract changes; core behavioral changes lacking credible automated verification; repeated unexpected failures; or an explicit request for two isolated axes | Spawn two parallel subagents: separate Standards and Spec reviewers |
 
-只传固定差异、相关规则、已确认的范围和验证证据。审查者相互隔离，执行者禁止自审。无法提供独立上下文时，审查记 `NOT RUN`，交付记 `BLOCKED`。
+`--mode auto|independent|dual` selects the review mode. Do not silently downgrade a `dual`-triggered scope to
+`independent`; only downgrade when the user explicitly requests `--mode independent` (or single-subagent review;
+record the downgrade and remaining risk in the report), and never override explicit project-mandated review rules.
+Reassess if the scope grows or verification exposes a gap. Review never replaces required tests.
 
-## 怎样裁决
+The implementing agent must never review its own diff (no self-review mode is offered).
+Load `references/standards-reviewer-prompt.md` and `references/spec-reviewer-prompt.md` only for the
+reviewer(s) that need them (`independent` receives both; `dual` passes each prompt only to its respective
+subagent). Repository standards override smell heuristics. Each independent context receives only the
+frozen package, relevant rules, confirmed scope and verification evidence. Reviewers are read-only and
+must not influence each other.
 
-例如只要求调整手动导出的默认值，而定时导出也经过同一解析器。沿 `rules/02-implementation.md` 核实两个入口。若定时导出的行为随之改变，即使现有测试全绿，Spec 仍判失败。缺少必要的兼容性证据则记 `BLOCKED`。
+Lack of agent capacity is never a reason to fall back to self-review. If parallelism is unavailable during
+`dual` review, run dual axes sequentially in fresh isolated contexts. If no independent context is
+available, return `BLOCKED`, mark review `NOT RUN`, and do not claim completion.
 
-报告模式、基点、范围来源。分别列出 `Standards` 和 `Spec` 的结论、位置、触发条件、影响与严重度，保留各自排序。项目规范优先于经验建议。说明未运行项和风险。
+## Report and follow-up
 
-仍有 Critical 或 Important 问题未修复时，审查不通过，不能交付。修复后以原基点和更新后的差异复核受影响的部分。范围、共享行为或审查前提变化时两项都重审。复用输入未变的检查，补齐受影响的测试和验收。
+Report mode, base and scope source, then separate `Standards` and `Spec` findings with evidence and severity.
+Do not merge or rerank findings across axes. Include checks not run and remaining risks.
+
+Fix Critical/Important findings before completion. Recheck affected axes against the same base and updated
+package; rerun both when scope, shared behavior or review assumptions change. Reuse checks whose relevant
+inputs are unchanged. A task's complete acceptance and required verification remain completion gates.

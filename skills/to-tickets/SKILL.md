@@ -5,37 +5,89 @@ description: Split approved scope into vertical tickets; wait for approval.
 
 # To Tickets
 
-需要跨会话协作或管理任务依赖时，把已确认的交付范围拆成能单独验收的任务。选用拆票流程不会自动批准发布，也不会扩大原范围。
+The router may select this Skill after the user authorizes a defined delivery scope; selecting a ticket
+topology does not approve ticket publication or change the approved product scope.
 
-## 把一条需求变成可验收的任务
+## Gather Context
 
-读完已批准的 Spec、原始任务及评论或当前对话。沿用已确认的决策。只查看相关模块、领域术语和决策记录，未决的关键取舍交回路由。若有 `docs/agent-workflow/project-context.md`，读取追踪系统、领域文档和标签配置。缺配置仍可起草，发布前用已有设置或询问缺失的目标、标签和权限。
+- Read the source artifact and comments completely. A ticket flow may start from an approved Spec, an
+  existing issue, or the current conversation; do not create a second detailed implementation plan.
+- Read configured tracker, domain-doc and triage-label sections from
+  `docs/agent-workflow/project-context.md` when present, or use confirmed repository/session settings.
+- A missing configuration file does not block drafting. Before publication, resolve the target,
+  required labels and permissions from existing evidence or ask only for missing values; do not
+  invent an external tracker or require a setup Skill/configuration file.
+- Do not reopen approved product decisions. Return unresolved consequential decisions to the router.
 
-每张票描述一个新会话能完成、用户能独立验证的结果。写清路径上的必要行为、失败时会发生什么、哪些先决条件无法绕过。不要把同一结果按数据库、接口、界面分票。
+If the codebase has not been explored, inspect only the affected area to learn established domain terms,
+existing ADRs and possible prefactoring. Do not turn that exploration into per-file implementation notes.
 
-例如，范围已包含“预览导入”和“只导入已确认的有效行”时，第一张票验收能定位错误行且预览没有写入。若第二张票要求使用已确认的预览结果，它才依赖第一张。两张票碰巧要改同一文件，只影响能否并行，不足以证明业务依赖。
+## Draft Tracer Bullet Vertical Slices
 
-- 删除循环、虚假依赖和范围外任务。只有后续行为无法单独落地时才前置重构。大规模机械替换无法分段通过验证时，分成兼容新旧接口、迁移调用方、移除旧接口三步。
-- 用行为描述验收条件。省略易过期的路径、行号、实现清单和代码。只有经验证的状态机、归约逻辑、数据结构或类型确实无法用文字保真时，才保留最小片段并标为原型证据。
+Break work into tracer bullet slices, not layer-by-layer batches.
 
-## 交给用户核对
+Each ticket:
 
-用编号列出草稿，请用户确认粒度、拆合、阻塞关系和验收条件。获批后才能发布。
+- delivers a narrow but complete path across every required layer;
+- is independently demoable or verifiable;
+- fits one fresh context window;
+- states acceptance criteria through public behavior;
+- declares every ticket that blocks it.
+
+Ticket bodies must describe the delivered behavior from the user's perspective. Do not include specific
+file paths, line numbers, code snippets, or a layer-by-layer implementation list: these details go stale
+and a fresh implementer can discover them from the codebase. Exception: keep the smallest decision-rich
+snippet from a prototype when prose cannot preserve a verified state machine, reducer, schema or type
+shape; label it as prototype evidence.
+
+Use prefactoring first only when it makes later behavior slices possible. A wide mechanical refactor may
+use expand–migrate–contract tickets when no individual vertical slice can remain green.
+
+Build a dependency graph and reject:
+
+- cycles;
+- blockers that do not truly gate the dependent ticket;
+- horizontal “all schema”, “all API”, or “all UI” tickets;
+- speculative tickets outside the approved scope.
+
+## Review Gate
+
+Present the numbered draft with title, blocked-by list, delivered behavior and acceptance criteria. Ask
+whether the acceptance criteria, granularity and blocking edges are correct, and whether any ticket should
+merge or split. Do not publish before approval.
+
+## Publish
+
+- **Local tracker**: write one file per ticket under the configured feature directory, blockers first.
+- **External tracker**: show exact repository/project, titles, labels and relationship mutations; obtain
+  explicit confirmation, then create blockers first and use native dependencies when available.
+
+Never modify or close a parent issue unless separately requested.
+
+## Ticket Shape
 
 ```markdown
-# <NN> — <标题>
+# <NN> — <Title>
 
-**What to build:** <完整的用户行为>
-**Blocked by:** <任务编号或 None>
+**What to build:** <end-to-end behavior>
+**Blocked by:** <tickets or None>
 **Status:** ready-for-agent
 
 ## Acceptance criteria
 
-- [ ] <可单独复核的结果>
+- [ ] <publicly verifiable behavior>
 ```
 
-## 发布和交接
+Return:
 
-先发布被依赖的任务。本地在已配置的功能目录一票一文件。外部写入前列出准确的仓库或项目、标题、标签和关系变更，取得明确授权。追踪系统支持原生依赖时直接使用。未经单独要求，不修改或关闭父任务。
+```text
+TICKETS_PUBLISHED
+- source
+- tracker
+- ticket references
+- dependency frontier
+- next implementable tickets
+```
 
-发布成功后返回 `TICKETS_PUBLISHED`，列出来源、追踪系统、各票引用、当前无阻塞的任务集合（frontier）及下一批可实施任务。若部分失败，说明已创建的编号和未完成的操作，重试前先核对。`implement` 可直接按已批准且可领取的票执行，无需另拟整套计划。
+An approved ticket is an implementation contract. The `implement` Skill may execute one frontier ticket
+in one fresh context without regenerating a project plan.

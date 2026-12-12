@@ -9,11 +9,15 @@ const MD_LINK_PATTERN = /\]\(([^)#\s]+\.(?:md|json|yaml|yml|js|cjs|sh|ps1))\)/g;
 const SKILL_COORDINATE =
   /(?:^|[^\w./:-])([\w-]+)\/((?:[\w.-]+[-_])?skills?)(@[\w.-]+)?(?![\w/-]|\.(?:md|json|ya?ml|[cm]?js|ts|sh|ps1)\b)/gi;
 const LOCAL_NAMESPACE = /^(?:rules?|agents?|commands?|hooks?|docs?|references?|local|project|repo|src|plugins?)$/i;
-const SKILL_INSTALL = /\b(?:npx|pnpx|bunx|(?:pnpm|yarn)\s+dlx)\s+(?:(?:-y|--yes)\s+)?skills(?:@[\w.-]+)?\s+add\b/i;
+const SKILL_INSTALL = /\b(?:npx|pnpx|bunx|(?:pnpm|yarn)\s+dlx)\s+(?:(?:-y|--yes)\s+)?skills(?:@[\w.-]+)?\s+add\b/gi;
+const LOCAL_INSTALL_SOURCE = /^[ \t]+["']?(?:\.{1,2}(?=[\\/\s"'`;&|<>()]|$)|~[\\/]|[a-z]:[\\/]|\/(?!\/))/i;
 const SKILL_PATH = /\/(?:[\w.-]+[-_])?skills?(?:\.md|\.git)?(?:\/|$)/i;
 
 function referencesExternalSkill(body) {
-  if (SKILL_INSTALL.test(body)) return true;
+  for (const command of body.matchAll(SKILL_INSTALL)) {
+    // Only an explicit filesystem path identifies a local install. Check later commands too.
+    if (!LOCAL_INSTALL_SOURCE.test(body.slice(command.index + command[0].length))) return true;
+  }
   for (const [, owner, name, version] of body.matchAll(SKILL_COORDINATE)) {
     // Local pairs such as rule/skill are not repository names. A version pin is explicit.
     if (version || !LOCAL_NAMESPACE.test(owner) || !/^skills?$/i.test(name)) return true;
