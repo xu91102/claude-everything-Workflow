@@ -92,6 +92,9 @@ jobs:
       - name: Test installer with Windows PowerShell
         run: npm run test:install-rules
 
+      - name: Test commit-quality hook on Windows
+        run: npm run test:hooks
+
   publish:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: [verify, test-macos-installer, test-windows-installer]

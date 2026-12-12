@@ -271,6 +271,44 @@ test("Git directory and index settings select the actual staged files", (t) => {
   );
 });
 
+test("cd -P follows directory links before .. and scans the physical repository", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cew-cq-cd-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const outer = initRepo(root, "outer");
+  const inner = initRepo(root, "inner");
+  const child = path.join(inner, "child");
+  fs.mkdirSync(child);
+  fs.symlinkSync(child, path.join(outer, "link"), process.platform === "win32" ? "junction" : "dir");
+
+  const check = (target, mode = "-P") =>
+    run(payload(`cd ${mode} "${target}" && git commit -m 'test: directory'`), { cwd: outer });
+  const sample = `const apiKey = "${"x".repeat(24)}";\n`;
+  fs.writeFileSync(path.join(outer, "outer.js"), sample);
+  git(outer, "add", "outer.js");
+  const physical = check("link/..");
+  assert.equal(physical.exitCode, 0);
+  assert.equal(physical.stderr, undefined);
+
+  const logical = check("link/..", "-L");
+  assert.equal(logical.exitCode, 2);
+  assert.match(logical.stderr, /outer\.js:1/);
+
+  fs.writeFileSync(path.join(inner, "inner.js"), sample);
+  git(inner, "add", "inner.js");
+  for (const target of ["link/..", "link/../child/..", path.join(outer, "link") + path.sep + ".."]) {
+    const result = check(target);
+    assert.equal(result.exitCode, 2, target);
+    assert.match(result.stderr, /inner\.js:1/, target);
+    assert.doesNotMatch(result.stderr, /outer\.js/, target);
+  }
+
+  for (const target of ["nonexistent/..", "outer.js/.."]) {
+    const result = check(target);
+    assert.equal(result.exitCode, 0, target);
+    assert.match(result.stderr, /无法检查暂存区/, target);
+  }
+});
+
 test("command substitution, nested subshells, heredoc messages, wrappers, and Windows paths", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "cew-cq-edge-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
@@ -378,7 +416,7 @@ test("command substitution, nested subshells, heredoc messages, wrappers, and Wi
   assert.equal(elseBranch.exitCode, 0);
   assert.equal(elseBranch.stderr, undefined);
 
-  // command suppresses function lookup; array assignments are data; cd -P resolves physical symlinks.
+  // command suppresses function lookup; array assignments are data.
   const bypassCmd = "git() { /usr/bin/git commit -m 'test: helper'; }; command git status --short";
   const bypassRes = run(payload(bypassCmd), { cwd: inner });
   assert.equal(bypassRes.exitCode, 0);
@@ -396,21 +434,6 @@ test("command substitution, nested subshells, heredoc messages, wrappers, and Wi
     assert.equal(arrRes.exitCode, 0, arrCmd);
     assert.equal(arrRes.stderr, undefined, arrCmd);
   }
-
-  const physOuter = initRepo(root, "phys-outer");
-  fs.writeFileSync(path.join(physOuter, "secret.js"), `const apiKey = "${secret}";\n`);
-  git(physOuter, "add", "secret.js");
-  const physInner = initRepo(root, "phys-inner");
-  const physChild = path.join(physInner, "child");
-  fs.mkdirSync(physChild, { recursive: true });
-  fs.symlinkSync(physChild, path.join(physOuter, "link"), process.platform === "win32" ? "junction" : "dir");
-  const physRes = run(payload("cd -P link/.. && git commit -m 'test: physical'"), { cwd: physOuter });
-  assert.equal(physRes.exitCode, 0);
-  assert.equal(physRes.stderr, undefined);
-
-  const badPhys = run(payload("cd -P nonexistent/.. && git commit -m 'feat: bad-phys'"), { cwd: root });
-  assert.equal(badPhys.exitCode, 0);
-  assert.match(badPhys.stderr, /无法检查暂存区/);
 
   // Deterministic return/exit stops unreachable commands without leaking out of subshells.
   for (const unreach of [
