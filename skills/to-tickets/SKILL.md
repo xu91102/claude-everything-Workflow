@@ -5,9 +5,6 @@ description: Split approved scope into vertical tickets; wait for approval.
 
 # To Tickets
 
-Origin: `mattpocock/skills@2ab9580`, adapted to `docs/agent-workflow/project-context.md` and this
-repository's external-write approval boundary.
-
 The router may select this Skill after the user authorizes a defined delivery scope; selecting a ticket
 topology does not approve ticket publication or change the approved product scope.
 
