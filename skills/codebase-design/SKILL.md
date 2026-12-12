@@ -5,8 +5,6 @@ description: Design deep modules/seams or run read-only architecture audit.
 
 # Codebase Design
 
-Origin: `mattpocock/skills@2ab9580`, adapted to this repository's routing and safety gates.
-
 Design deep modules: substantial behavior behind a small interface, placed at a clean seam and tested
 through that interface.
 

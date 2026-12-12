@@ -5,13 +5,6 @@ description: "TDD cycle for testable behavior changes: RED, GREEN, REFACTOR."
 
 # Test-Driven Development
 
-参考来源:
-
-- https://github.com/obra/superpowers/tree/main/skills/test-driven-development
-- https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd
-
-本 skill 是本仓库的精简版本，只保留适合 agent 执行的 TDD 规则，不复制外部 skill 全文。
-
 ## 何时使用
 
 - 新功能

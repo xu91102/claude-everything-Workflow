@@ -5,7 +5,6 @@ description: Independent read-only diff review; dual-axis for high risk.
 
 # Code Review
 
-Origin: `mattpocock/skills@2ab9580`, adapted to fixed-base review and proportionate verification.
 Review depth belongs here; callers supply the scope, base, risk and available evidence.
 
 ## Pin the review package

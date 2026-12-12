@@ -7,8 +7,6 @@ description: Resolve consequential user decisions one question at a time.
 
 Sharpen a plan, design, or task by resolving consequential user decisions without becoming a universal workflow gate.
 
-Reference: https://github.com/mattpocock/skills/blob/main/skills/productivity/grilling/SKILL.md
-
 ## Boundary
 
 - Do not ask for discoverable facts. Inspect files, documentation, logs, history, and tools first.
