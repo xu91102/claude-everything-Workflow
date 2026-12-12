@@ -6,13 +6,19 @@ const PATH_REF_PATTERN = /`((?:skills|rules|agents|commands)\/[A-Za-z0-9_./-]+\.
 const LOCAL_REF_PATTERN = /`(references\/[A-Za-z0-9_./-]+\.(?:md|json|yaml|yml|js|cjs|sh|ps1))`/g;
 const MD_LINK_PATTERN = /\]\(([^)#\s]+\.(?:md|json|yaml|yml|js|cjs|sh|ps1))\)/g;
 
-const SKILL_COORDINATE = /(?:^|[^\w./:-])[\w-]+\/(?:[\w.-]+[-_])?skills?(?:@[\w.-]+)?(?![\w/-]|\.md\b)/i;
-const SKILL_INSTALL = /\bnpx\s+(?:(?:-y|--yes)\s+)?skills(?:@[\w.-]+)?\s+add\b/i;
+const SKILL_COORDINATE =
+  /(?:^|[^\w./:-])([\w-]+)\/((?:[\w.-]+[-_])?skills?)(@[\w.-]+)?(?![\w/-]|\.(?:md|json|ya?ml|[cm]?js|ts|sh|ps1)\b)/gi;
+const LOCAL_NAMESPACE = /^(?:rules?|agents?|commands?|hooks?|docs?|references?|local|project|repo|src|plugins?)$/i;
+const SKILL_INSTALL = /\b(?:npx|pnpx|bunx|(?:pnpm|yarn)\s+dlx)\s+(?:(?:-y|--yes)\s+)?skills(?:@[\w.-]+)?\s+add\b/i;
 const SKILL_PATH = /\/(?:[\w.-]+[-_])?skills?(?:\.md|\.git)?(?:\/|$)/i;
 
 function referencesExternalSkill(body) {
-  if (SKILL_COORDINATE.test(body) || SKILL_INSTALL.test(body)) return true;
-  for (const [link] of body.matchAll(/https?:\/\/[^\s<>()"'`，。；]+/gi)) {
+  if (SKILL_INSTALL.test(body)) return true;
+  for (const [, owner, name, version] of body.matchAll(SKILL_COORDINATE)) {
+    // Local pairs such as rule/skill are not repository names. A version pin is explicit.
+    if (version || !LOCAL_NAMESPACE.test(owner) || !/^skills?$/i.test(name)) return true;
+  }
+  for (const [link] of body.matchAll(/https?:\/\/[^\s<>()"'`，。；！？、（）【】“”]+/gi)) {
     let url;
     try {
       url = new URL(link);
@@ -20,7 +26,12 @@ function referencesExternalSkill(body) {
       continue; // Example snippets can include incomplete URL placeholders.
     }
     if (["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) continue;
-    if (url.hostname === "skills.sh" || SKILL_PATH.test(url.pathname.replace(/[.,;:!]+$/, ""))) return true;
+    if (url.hostname === "skills.sh") return true;
+    const cleanedPath = url.pathname.replace(/[\].,;:!]+$/, "");
+    if (!SKILL_PATH.test(cleanedPath)) continue;
+    // A skills API can describe application data. Keep repository and file links in scope.
+    const api = /^\/api\/(?:v\d+\/)?skills?(?:\/|$)/i.test(cleanedPath);
+    if (!api || url.hostname === "github.com" || /(?:\/skill\.md|\.git)(?:\/|$)/i.test(cleanedPath)) return true;
   }
   return false;
 }

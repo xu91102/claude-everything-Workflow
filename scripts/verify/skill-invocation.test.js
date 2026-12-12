@@ -28,12 +28,35 @@ for (const [file, body] of [
   ["skills/demo/config.json", '{"instructions":"https://example.org/other/SKILL.md"}'],
   ["skills/demo/scripts/setup.sh", "npx skills add team/toolkit"],
   ["skills/demo/references/steps.md", "npx -y skills@latest add team/toolkit"],
+  ["skills/demo/references/steps.md", "pnpx skills add team/toolkit"],
+  ["skills/demo/references/steps.md", "pnpm dlx skills add team/toolkit"],
+  ["skills/demo/references/steps.md", "yarn dlx skills@latest add team/toolkit"],
+  ["skills/demo/scripts/setup.sh", "bunx --yes skills@latest add team/toolkit"],
+  ["skills/demo/SKILL.md", "https://skills.sh/api/demo"],
+  ["skills/demo/SKILL.md", "https://github.com/api/skills"],
+  ["skills/demo/SKILL.md", "https://example.org/api/demo/SKILL.md"],
+  ["skills/demo/SKILL.md", "https://example.org/api/skills/another-skill.git"],
+  ["skills/demo/SKILL.md", "安装参考（https://github.com/team/skills）"],
+  ["skills/demo/SKILL.md", "[https://example.org/team/skills]"],
+  ["skills/demo/SKILL.md", "docs/skills@abc1234"],
 ]) {
   const error = checkSkillText(file, body);
   assert.ok(error.includes(file) && error.includes("external skill"), body);
 }
 assert.equal(checkSkillText("skills/demo/SKILL.md",
   "`skills/build/SKILL.md` [guide](references/use.md) http://localhost:3000 https://example.org/api/skills-guide"), "");
+for (const benign of [
+  "区分 rule/skill 的加载优先级",
+  "在 agent/skill 协作中保持最小改动",
+  "先查本地 rules/skills 再回退",
+  "查看 references/skills 下的本地说明",
+  "foo/skill.json 配置",
+  "hooks/skills.js 和 docs/skills",
+  "https://example.com/api/skills",
+  "参考 https://example.com/api/v1/skills/123",
+]) {
+  assert.equal(checkSkillText("skills/demo/SKILL.md", benign), "", benign);
+}
 assert.equal(checkSkillText("README.md", "Acknowledgments: example/skills@abc1234"), "");
 assert.equal(checkSkillText("skills/README.md", "[build](build/SKILL.md)"), "");
 for (const host of ["localhost", "127.0.0.1", "[::1]"]) {

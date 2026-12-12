@@ -37,14 +37,18 @@ function checkLegacyMigration() {
   const target = path.join(tempRoot, "legacy-target");
   fs.mkdirSync(path.join(target, "rules/common"), { recursive: true });
   fs.mkdirSync(path.join(target, "references/rules/common"), { recursive: true });
+  const resident = path.join(target, "rules/02-implementation.md");
+  fs.writeFileSync(resident, previous.replace(/\n/g, "\r\n"));
   fs.writeFileSync(path.join(target, "rules/common/testing.md"), previous.replace(/\n/g, "\r\n"));
   fs.writeFileSync(path.join(target, "references/rules/common/performance.md"), previous);
   fs.writeFileSync(path.join(target, "references/rules/common/hooks.md"), "Personal hook policy\n");
   const options = { sourceRoot: fixture, installRoot: target, host: "claude-code", log: () => {} };
   installRules({ ...options, dryRun: true });
+  assert.equal(read(resident), previous);
   assert.equal(read(path.join(target, "rules/common/testing.md")), previous);
   assert.equal(read(path.join(target, "references/rules/common/performance.md")), previous);
   installRules(options);
+  assert.equal(read(resident), "New resident distribution\n", "upgrade an unmodified resident rule");
   assert.equal(fs.existsSync(path.join(target, "rules/common/testing.md")), false);
   assert.equal(fs.existsSync(path.join(target, "references/rules/common/performance.md")), false);
   assert.equal(read(path.join(target, "references/rules/common/hooks.md")), "Personal hook policy\n");
@@ -114,6 +118,15 @@ function checkPromotedImplementationRule() {
   install("promoted");
   assert.equal(read(resident), "Separate personal reference\n", "repair a previously shadowed policy");
   assert.equal(fs.existsSync(cold), false);
+
+  // Claude Code needs the last distributed hash to distinguish stock rules from personal edits.
+  const legacyManifest = JSON.parse(
+    fs.readFileSync(path.join(sourceRoot, "scripts/legacy-common-rule-hashes.json"), "utf8"),
+  );
+  assert.ok(
+    legacyManifest.files[filename].includes("83ea558be04af50d6f7f844d7e78aadc089da443b9eba58738e286b8b5345466"),
+    "v0.2.24 02-implementation.md hash must be recorded for Claude Code upgrades",
+  );
 }
 
 function checkCodexImplementationRuleUpgrades() {
@@ -483,6 +496,14 @@ function checkRetiredAgentCleanup() {
     const invalidRes = spawnSync(process.execPath, [cleanup, "--validate"], { encoding: "utf8" });
     assert.notEqual(invalidRes.status, 0, `${field}: null must fail manifest validation`);
   }
+
+  const realRetired = JSON.parse(
+    fs.readFileSync(path.join(sourceRoot, "scripts/retired-skill-files.json"), "utf8"),
+  );
+  const upstreamHashes = realRetired.retired_skill_file_hashes["systematic-debugging/references/diagnosing-bugs.upstream.md"];
+  assert.ok(Array.isArray(upstreamHashes));
+  assert.ok(upstreamHashes.includes("122ff00f6fb967e64531bbab879de2ca4b0a32b39f737628be1c1a11caedcac2"));
+  assert.ok(upstreamHashes.includes("d6b500136d2f26fcaab0b0b9288ea2d7834cb1eed01f4d9b42c2c796301d1f4d"));
 }
 
 function checkInstallerEntrypoint() {
