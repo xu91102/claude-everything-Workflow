@@ -10,14 +10,17 @@ break an existing guarantee. Inspect both the result and side effects, such as p
 retries, stale async results or resource cleanup. Could the supplied tests expose the fault?
 Missing coverage alone does not prove a defect. List unavailable evidence under CHECKS_NOT_RUN.
 
-## Fowler smell baseline
+## Give evidence for maintenance costs
 
-Report a smell only with a concrete maintenance cost. Keep it separate from documented violations.
+Keep design concerns separate from rule violations. For each concern, show the concrete extra work or risk:
 
-- **Clarity and invariants** — Mysterious Name, Data Clumps, Primitive Obsession.
-- **Repeated decisions** — Duplicated Code, Repeated Switches. Check whether the cases must change together.
-- **Ownership** — Feature Envy, Shotgun Surgery, Divergent Change. Identify the behavior scattered across modules or unrelated reasons to edit one module.
-- **Abstraction costs** — Message Chains, Middle Man, Speculative Generality, Refused Bequest. Check what complexity the interface hides from callers.
+- Which name, argument group or implicit value forces a caller to guess a constraint?
+- Which two decisions must stay in sync? Show a change that would require editing both.
+- Which module owns the decision, and where would someone have to look to change it?
+- If a forwarding layer were removed, what knowledge would move back to its callers?
+
+For example, two installers that independently decide when to replace a customized file can diverge.
+Two similar calls to the same shared decision function do not establish that problem.
 
 Cite the exact hunk, trigger, observable consequence or maintenance cost, and smallest correction.
 

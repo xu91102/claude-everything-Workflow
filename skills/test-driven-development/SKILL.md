@@ -5,8 +5,6 @@ description: "TDD cycle for testable behavior changes: RED, GREEN, REFACTOR."
 
 # Test-Driven Development
 
-参考 [Superpowers](https://github.com/obra/superpowers/tree/main/skills/test-driven-development) 和 [Engineering TDD](https://github.com/mattpocock/skills/tree/main/skills/engineering/tdd)。
-
 ## Red Test Gate
 
 新增功能、修复、重构、公共 API 或用户流程等可测试行为及明确要求 TDD 时执行。
@@ -14,7 +12,7 @@ description: "TDD cycle for testable behavior changes: RED, GREEN, REFACTOR."
 
 ## Public Seam
 
-测试与调用方走同一个稳定公共接口（seam），优先最高层，避免新增测试专用接口、读私有状态或绕过接口查库。
+从调用方实际使用的稳定入口验证行为，优先覆盖完整路径。例如修改撤销操作，验证撤销后能否重新编辑、是否重复写入，避免断言私有标记或绕过接口查库。
 正式 Spec、计划或可实施 ticket 预先记录关键接口。小任务沿用已有接口和测试先例，简述后推进。
 选择会改变公共契约、架构或测试成本时返回路由处理用户决策。
 

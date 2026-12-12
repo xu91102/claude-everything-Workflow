@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # Implement
 
-执行 `using-superpowers` 选定的交付范围，直接调用时先由它判断。来源：`mattpocock/skills@2ab9580`。
+由 `using-superpowers` 确定交付范围。直接调用时先回到该入口判断。
 
 ## 范围
 
@@ -17,7 +17,7 @@ disable-model-invocation: true
 ## 实施
 
 1. 按 `rules/05-git-workflow.md` 检查分支和 worktree，按需隔离，不嵌套。记录 `git rev-parse HEAD` 为 pre-delivery base，区分任务与无关的 staged、unstaged、untracked 改动，保护已有工作。只做必要 setup 和基线测试，基线失败记录命令、错误和工作区状态，返回 router。
-2. 改行为按 `rules/02-implementation.md` 相关段核对调用方和先例。找出最可能破坏的行为，复用现有测试或用一个能暴露问题的反例约束实现。已有证据不重查，不另写逐文件计划。
+2. 按 `rules/02-implementation.md` 从入口追到要改的逻辑。确认谁需要新行为、谁还依赖旧行为。选最容易误改的一处，用现有测试或一个反例守住它。已有证据不重查，不另写逐文件计划。
 3. 按 `test-driven-development` 逐个行为完成最小改动。预期 RED 继续 GREEN，其他失败按 `systematic-debugging` 分级处理。无可测试行为时运行对应校验。
 
 ## 验收与授权
