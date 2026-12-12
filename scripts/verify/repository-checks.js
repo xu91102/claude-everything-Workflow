@@ -7,25 +7,32 @@ const LOCAL_REF_PATTERN = /`(references\/[A-Za-z0-9_./-]+\.(?:md|json|yaml|yml|j
 const MD_LINK_PATTERN = /\]\(([^)#\s]+\.(?:md|json|yaml|yml|js|cjs|sh|ps1))\)/g;
 
 const SKILL_COORDINATE =
-  /(?:^|[^\w./:-])([\w-]+)\/((?:[\w.-]+[-_])?skills?)(@[\w.-]+)?(?![\w/-]|\.(?:md|json|ya?ml|[cm]?js|ts|sh|ps1)\b)/gi;
+  /(?:^|[^\w.$/\\-])([\w-]+)\/((?:[\w.-]+[-_])?skills?)(@[\w.-]+)?(?![\w-]|\.(?:md|json|ya?ml|[cm]?js|ts|sh|ps1)\b)/gi;
 const LOCAL_NAMESPACE = /^(?:rules?|agents?|commands?|hooks?|docs?|references?|local|project|repo|src|plugins?)$/i;
 const SKILL_INSTALL = /\b(?:npx|pnpx|bunx|(?:pnpm|yarn)\s+dlx)\s+(?:(?:-y|--yes)\s+)?skills(?:@[\w.-]+)?\s+add\b/gi;
 const LOCAL_INSTALL_SOURCE = /^[ \t]+["']?(?:\.{1,2}(?=[\\/\s"'`;&|<>()]|$)|~[\\/]|[a-z]:[\\/]|\/(?!\/))/i;
+const QUOTED_LOCAL_PATH = /(["'])(?:\.{1,2}[\\/]|~[\\/]|[a-z]:[\\/]|\/(?!\/))(?:(?!\1)[^\r\n])*\1/gi;
+const REMOTE_LINK =
+  /(?<![\w./\\-])(?:(?:https?|ssh|git):\/\/|\/\/|git@[\w.-]+:|(?:github\.com|gitlab\.com|skills\.sh)\/)[^\s<>()"'`，。；！？、（）【】“”]+/gi;
 const SKILL_PATH = /\/(?:[\w.-]+[-_])?skills?(?:\.md|\.git)?(?:\/|$)/i;
 
 function referencesExternalSkill(body) {
   for (const command of body.matchAll(SKILL_INSTALL)) {
-    // Only an explicit filesystem path identifies a local install. Check later commands too.
     if (!LOCAL_INSTALL_SOURCE.test(body.slice(command.index + command[0].length))) return true;
   }
-  for (const [, owner, name, version] of body.matchAll(SKILL_COORDINATE)) {
+  // Keep path arguments intact: the tail of "./My Team/skills" is not a repository.
+  // Leave subsequent references and commands on the same line visible.
+  const remaining = body.replace(QUOTED_LOCAL_PATH, " ").replace(/\\[ \t]/g, "_");
+  for (const [, owner, name, version] of remaining.matchAll(SKILL_COORDINATE)) {
     // Local pairs such as rule/skill are not repository names. A version pin is explicit.
     if (version || !LOCAL_NAMESPACE.test(owner) || !/^skills?$/i.test(name)) return true;
   }
-  for (const [link] of body.matchAll(/https?:\/\/[^\s<>()"'`，。；！？、（）【】“”]+/gi)) {
+  for (const [link] of remaining.matchAll(REMOTE_LINK)) {
     let url;
     try {
-      url = new URL(link);
+      // Normalize scp-style Git remotes, protocol-relative links and bare hostnames.
+      const address = link.replace(/^git@([\w.-]+):/i, "ssh://git@$1/");
+      url = new URL(address.includes("://") ? address : "https://" + address.replace(/^\/\//, ""));
     } catch {
       continue; // Example snippets can include incomplete URL placeholders.
     }
