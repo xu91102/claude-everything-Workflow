@@ -718,12 +718,11 @@ function checkInstallerEntrypoint() {
     assert.equal(fs.existsSync(path.join(profile, host, "scripts/retired-commands.json")), false);
     assert.equal(fs.existsSync(path.join(profile, host, "scripts/eval-scenarios.js")), false,
       "安装不应保留仅供包内评测的场景脚本");
-    assert.equal(fs.existsSync(path.join(profile, host, "scripts/verify/scenario-checks.test.js")), false,
-      "安装不应保留仅供包内验证的场景测试");
-    assert.equal(fs.existsSync(path.join(profile, host, "scripts/verify/plugin-distribution.test.js")), false,
-      "安装不应保留仅供包内验证的插件分发测试");
-    assert.equal(fs.existsSync(path.join(profile, host, "scripts/verify/learning.test.js")), false,
-      "安装不应保留仅供包内验证的持续学习测试");
+    for (const file of fs.readdirSync(path.join(sourceRoot, "scripts/verify"))) {
+      if (!file.endsWith(".test.js")) continue;
+      assert.equal(fs.existsSync(path.join(profile, host, "scripts/verify", file)), false,
+        `${host} install must omit package-only scripts/verify/${file}`);
+    }
     assert.match(read(path.join(profile, host, "skills/handoff/agents/openai.yaml")),
       /allow_implicit_invocation: true/);
     for (const cmd of retiredCommands) {
