@@ -26,6 +26,142 @@ function payload(command) {
   return JSON.stringify({ tool_input: { command } });
 }
 
+function pendingMerge(t, files) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cew-cq-merge-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const repo = initRepo(root, "merge");
+  git(repo, "commit", "-q", "--allow-empty", "-m", "chore: base");
+  git(repo, "branch", "topic");
+  for (const [name, content] of Object.entries(files)) {
+    fs.writeFileSync(path.join(repo, name), content);
+    git(repo, "add", "--", name);
+  }
+  git(repo, "commit", "-q", "-m", "test: upstream");
+  const upstream = git(repo, "rev-parse", "HEAD").trim();
+  git(repo, "checkout", "-q", "topic");
+  git(repo, "merge", "--no-ff", "--no-commit", upstream);
+  return repo;
+}
+
+const fixtureLines = [
+  `  token: "${["token", "for", "slice", "test"].join("-")}",`,
+  `const secret = "${["declared", "secret"].join("-")}";`,
+  "",
+].join("\n");
+
+test("merge accepts unmodified upstream test placeholders and skips inherited debug output", (t) => {
+  const repo = pendingMerge(t, {
+    "中文 fixture.test.ts": fixtureLines,
+    "reporter.mjs": ["console", "log('progress');\n"].join("."),
+  });
+  const result = run(payload(`git -C "${repo}" commit --no-edit`), { cwd: path.dirname(repo) });
+  assert.deepEqual(result, { exitCode: 0 });
+  const message = run(payload("git commit -mrelease"), { cwd: repo });
+  assert.equal(message.exitCode, 0);
+  assert.match(message.stderr, /Commit message/);
+});
+
+test("merge still blocks other credentials in the same upstream test file without printing them", (t) => {
+  const value = "A1b2".repeat(8);
+  const repo = pendingMerge(t, {
+    "fixture.test.ts": fixtureLines + `const apiKey = "${value}";\n` +
+      `${fixtureLines.split("\n")[0]} password: ${JSON.stringify(value)}\n`,
+    "service.ts": fixtureLines,
+  });
+  const result = run(payload("git commit --no-edit"), { cwd: repo });
+  assert.equal(result.exitCode, 2);
+  assert.match(result.stderr, /fixture\.test\.ts:3/);
+  assert.match(result.stderr, /fixture\.test\.ts:4/);
+  assert.doesNotMatch(result.stderr, /fixture\.test\.ts:[12]/);
+  assert.match(result.stderr, /service\.ts:1/);
+  assert.ok(!result.stderr.includes(value));
+});
+
+test("merge checks the staged resolution even if the worktree matches the incoming file", (t) => {
+  const repo = pendingMerge(t, { "fixture.test.ts": fixtureLines });
+  const file = path.join(repo, "fixture.test.ts");
+  const value = "Q7x".repeat(9);
+  fs.writeFileSync(file, fixtureLines + `const token = "${value}";\n`);
+  git(repo, "add", "fixture.test.ts");
+  fs.writeFileSync(file, fixtureLines);
+  const result = run(payload("git commit --no-edit"), { cwd: repo });
+  assert.equal(result.exitCode, 2);
+  assert.match(result.stderr, /fixture\.test\.ts:3/);
+  assert.ok(!result.stderr.includes(value));
+});
+
+test("merge from a subdirectory checks the whole index even with diff.relative set", (t) => {
+  const repo = pendingMerge(t, { "fixture.test.ts": fixtureLines });
+  const cwd = path.join(repo, "src");
+  fs.mkdirSync(cwd);
+  git(repo, "config", "diff.relative", "true");
+  fs.writeFileSync(path.join(repo, "local.ts"), `const secret = "${"Q7x".repeat(9)}";\n`);
+  git(repo, "add", "local.ts");
+  const result = run(payload("git commit --no-edit"), { cwd });
+  assert.equal(result.exitCode, 2);
+  assert.match(result.stderr, /local\.ts:1/);
+  assert.doesNotMatch(result.stderr, /fixture\.test\.ts/);
+});
+
+test("merge cannot use an inherited fixture to approve a later staging operation", (t) => {
+  const repo = pendingMerge(t, { "fixture.test.ts": fixtureLines });
+  const value = "Q7x".repeat(9);
+  fs.appendFileSync(path.join(repo, "fixture.test.ts"), `const token = "${value}";\n`);
+  assert.equal(run(payload("git add fixture.test.ts"), { cwd: repo }).exitCode, 0);
+  for (const command of [
+    "git add fixture.test.ts && git commit --no-edit",
+    "(git add fixture.test.ts) && git commit --no-edit",
+    "git add fixture.test.ts | cat && git commit --no-edit",
+    "git add -- fixture.test.ts -n && git commit --no-edit",
+    "git update-index fixture.test.ts && git commit --no-edit",
+    "git apply --index changes.patch && git commit --no-edit",
+    "git -c alias.prepare=add prepare fixture.test.ts && git commit --no-edit",
+    "sh -c 'git add fixture.test.ts' && git commit --no-edit",
+    "out=$(git add fixture.test.ts) && git commit --no-edit",
+    'git commit -m "$(git add fixture.test.ts && echo merged)"',
+    'git commit -m "`git add fixture.test.ts && echo merged`"',
+    'opts=-a; git commit "$opts" --no-edit',
+    "git add -n --no-dry-run fixture.test.ts && git commit --no-edit",
+    "git commit -a --no-edit",
+    "git commit --al --no-edit",
+  ]) {
+    const result = run(payload(command), { cwd: repo });
+    assert.equal(result.exitCode, 2, command);
+    assert.match(result.stderr, /请先单独暂存/);
+    assert.ok(!result.stderr.includes(value));
+  }
+});
+
+test("merge never exempts local copies, even with identical content or a broken merge head", (t) => {
+  const repo = pendingMerge(t, { "fixture.test.ts": fixtureLines });
+  fs.writeFileSync(path.join(repo, "copy.test.ts"), fixtureLines);
+  git(repo, "add", "copy.test.ts");
+  const result = run(payload("git commit --no-edit"), { cwd: repo });
+  assert.equal(result.exitCode, 2);
+  assert.match(result.stderr, /copy\.test\.ts:1/);
+  assert.doesNotMatch(result.stderr, /fixture\.test\.ts/);
+
+  const head = path.join(repo, ".git", "MERGE_HEAD");
+  for (const invalid of ["not-an-oid", "0".repeat(40), null]) {
+    if (invalid === null) fs.unlinkSync(head);
+    else fs.writeFileSync(head, invalid + "\n");
+    const fallback = run(payload("git commit --no-edit"), { cwd: repo });
+    assert.equal(fallback.exitCode, 2);
+    assert.match(fallback.stderr, /fixture\.test\.ts:1/);
+  }
+});
+
+test("merge does not allow an incomplete scan when the staged diff exceeds the buffer", (t) => {
+  const repo = pendingMerge(t, { "fixture.test.ts": fixtureLines });
+  const value = "x7".repeat(12);
+  fs.writeFileSync(path.join(repo, "large.ts"), "a".repeat(16 * 1024 * 1024) + `\nconst apiKey = "${value}";\n`);
+  git(repo, "add", "large.ts");
+  const result = run(payload("git commit --no-edit"), { cwd: repo });
+  assert.match(result.stderr, /无法检查暂存区/);
+  assert.equal(result.exitCode, 2);
+  assert.ok(!result.stderr.includes(value));
+});
+
 test("extractGitCommitInvocation matches git commit variants and ignores non-commit commands", () => {
   assert.ok(extractGitCommitInvocation('git commit -m "feat: ok"'));
   assert.equal(extractGitCommitInvocation('git commit -m "feat: ok"').message, "feat: ok");
