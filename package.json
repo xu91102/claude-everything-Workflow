@@ -20,7 +20,7 @@
     "verify": "node scripts/verify-harness.js",
     "test:manifest": "node scripts/verify/skill-manifest-checks.test.js",
     "test:invocation": "node scripts/verify/skill-invocation.test.js",
-    "test:scenarios": "node scripts/verify/scenario-checks.test.js",
+    "test:scenarios": "node scripts/verify/scenario-checks.test.js && node --test scripts/verify/engineering-checks.test.js",
     "test:install-rules": "node scripts/verify/install-rules.test.js",
     "test:learning": "node --test scripts/verify/learning.test.js",
     "test:plugins": "node --test scripts/verify/plugin-distribution.test.js",

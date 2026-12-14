@@ -11,12 +11,12 @@ description: Route non-trivial engineering workflows and resume outcomes.
 ## 选路原则
 
 - 选最短适用路径，只读当前阶段需要的 Skill，不预加载整条链路；多份规则或引用同轮并发读取。
-- 明确、低风险的 1–2 文件小修（不涉及认证授权、持久化、公共契约或共享抽象）直接按核心红线与 `rules/common/testing.md` 实施；本地交付以新鲜验证证据为准，不强制审查，但提交/创建 PR 前（或用户显式请求时）必须先通过 `code-review` 独立审查，审核通过后才允许提交 PR。
+- 明确、低风险的 1–2 文件小修也归 `implement`。不涉及认证授权、持久化、公共契约或共享抽象时，按核心红线直接做，`rules/common/testing.md` 负责验证。推送或创建 PR 前须通过独立审查。
 - 显式请求专职能力（`grilling`、`feature-acceptance`、`handoff`、`triage`、`codebase-design`、`resolving-merge-conflicts`、`test-driven-development`、`code-review`、`pr`）时按 `description` 直接命中；`handoff`、`triage` 仅在明确请求时使用。
 
 ## 三条交付通道
 
-1. **direct**：需求明确、低风险 → `read-reference skills/implement/SKILL.md`（有测试路径的行为变化结合 `test-driven-development`）。
+1. **direct**：其余明确、低风险的单次交付 → `read-reference skills/implement/SKILL.md`（有测试路径的行为变化结合 `test-driven-development`）。
 2. **needs-decision**：存在会实质改变结果且工具查不到的用户决策 → `skills/grilling/SKILL.md`（高风险或显式 Spec 场景记录 `resume_target: spec-gate`）。
 3. **formal-spec**：用户要求 formal Spec（含旧称 `brainstorming`）或命中高风险边界（难逆架构/服务边界、公共契约兼容、认证授权、持久化 schema 迁移、不可逆外部副作用）→ `skills/spec-gate/SKILL.md`。
 
@@ -36,6 +36,6 @@ description: Route non-trivial engineering workflows and resume outcomes.
 
 ## 交付拓扑与收尾
 
-- 单次会话可完成的范围用 `implement`；仅当存在 ≥2 张已批准、无 blocker、写入面不重叠的 frontier tickets 时，按 `skills/implement/references/parallel-delivery.md` 并行分派。
+- 仅当存在 ≥2 张已批准、无 blocker、写入面不重叠的 frontier tickets 时，按 `skills/implement/references/parallel-delivery.md` 并行分派。
 - 处理 `grilling` / `spec-gate` 返回结果或跨会话交接时，按需读取 [references/process-outcomes.md](references/process-outcomes.md)。
 - 交付授权不扩大产品范围，也不覆盖 commit、push、PR 或外部写入；声明完成前按 `rules/common/testing.md` 报告本轮新鲜验证证据、未运行项和剩余风险。

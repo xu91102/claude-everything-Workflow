@@ -1,9 +1,56 @@
 "use strict";
 
-const { parseFrontmatter } = require("./skill-manifest-checks");
-
 const SCENARIOS_PATH = "evals/routing-scenarios.json";
 const MIN_SCENARIO_COUNT = 25;
+
+// A lane describes responsibility, not the first routing hop.
+const laneTargets = new Map([
+  ["none", [null]],
+  ["direct", ["implement", "test-driven-development", "resolving-merge-conflicts"]],
+  ["advice", ["using-superpowers"]],
+  ["debugging", ["systematic-debugging"]],
+  ["review", ["code-review"]],
+  ["acceptance", ["feature-acceptance"]],
+  ["needs-decision", ["grilling"]],
+  ["formal-spec", ["spec-gate"]],
+  ["tickets", ["to-tickets"]],
+  ["delivery-parallel", ["implement"]],
+  ["explicit-only", ["handoff", "triage", "codebase-design"]],
+  ["design", ["codebase-design"]],
+  ["git", ["rules/05-git-workflow.md"]],
+  ["verification", ["rules/common/testing.md"]],
+  ["pr", ["pr"]],
+]);
+
+function validSignals(signals) {
+  return Array.isArray(signals) && signals.length > 0 &&
+    signals.every((s) => typeof s === "string" && s.trim().length > 0);
+}
+
+function laneMatches(lane, target, reference) {
+  // Direct and parallel delivery share the same skill, but only parallel uses this reference.
+  const parallel = reference === "skills/implement/references/parallel-delivery.md";
+  if ((lane === "delivery-parallel") !== parallel) return false;
+  return laneTargets.get(lane)?.some((entry) => {
+    if (entry === null || entry.startsWith("rules/")) return entry === target;
+    return target === `skills/${entry}/SKILL.md`;
+  });
+}
+
+function checkReference(scenario, targetBody, { exists, read }) {
+  const { id, expectedTarget, expectedReference: ref, referenceSignals } = scenario;
+  if (ref === undefined && referenceSignals === undefined) return [];
+  const prefix = expectedTarget.replace(/SKILL\.md$/, "");
+  if (typeof ref !== "string" || !ref.startsWith(prefix) ||
+      !/^references\/[\w-]+\.md$/.test(ref.slice(prefix.length)) ||
+      !targetBody.includes(`(${ref.slice(prefix.length)})`) || !exists(ref)) {
+    return [`scenario ${id}: expectedReference must be linked from ${expectedTarget}: ${ref}`];
+  }
+  if (!validSignals(referenceSignals)) return [`scenario ${id}: missing referenceSignals for ${ref}`];
+  const body = read(ref).toLowerCase();
+  return referenceSignals.filter((s) => !body.includes(s.toLowerCase()))
+    .map((s) => `scenario ${id}: ${ref} must cover signal "${s}"`);
+}
 
 function validateScenarios(data, { exists, read, manifest }) {
   const errors = [];
@@ -34,15 +81,20 @@ function validateScenarios(data, { exists, read, manifest }) {
     if (!prompt || typeof prompt !== "string" || prompt.trim().length < 6) {
       errors.push(`scenario ${id} must have a non-empty prompt`);
     }
-    if (!expectedLane || typeof expectedLane !== "string") {
-      errors.push(`scenario ${id} must declare expectedLane`);
+    if (!laneMatches(expectedLane, expectedTarget, expectedReference)) {
+      errors.push(`scenario ${id}: invalid expectedLane ${expectedLane} for ${expectedTarget}`);
+      continue;
     }
-    if (!Array.isArray(requiredSignals) || requiredSignals.length === 0) {
+    if (!validSignals(requiredSignals)) {
       errors.push(`scenario ${id} must declare non-empty requiredSignals`);
+      continue;
     }
 
     if (expectedTarget === null) {
-      for (const signal of requiredSignals || []) {
+      if (expectedReference !== undefined || scenario.referenceSignals !== undefined) {
+        errors.push(`scenario ${id}: excluded routes cannot have an expectedReference`);
+      }
+      for (const signal of requiredSignals) {
         if (!routerBody.toLowerCase().includes(signal.toLowerCase())) {
           errors.push(`scenario ${id}: router should cover exclusion signal "${signal}"`);
         }
@@ -57,19 +109,10 @@ function validateScenarios(data, { exists, read, manifest }) {
     if (expectedTarget.startsWith("skills/") && expectedTarget.endsWith("/SKILL.md") && !registeredSkills.has(expectedTarget)) {
       errors.push(`scenario ${id}: expectedTarget skill is not registered in harness/manifest.json: ${expectedTarget}`);
     }
-    if (expectedReference && !exists(expectedReference)) {
-      errors.push(`scenario ${id}: expectedReference does not exist: ${expectedReference}`);
-    }
-
     const targetBody = read(expectedTarget);
-    const refBody = expectedReference && exists(expectedReference) ? read(expectedReference) : "";
-    let description = "";
-    if (expectedTarget.endsWith("/SKILL.md")) {
-      const fm = parseFrontmatter(targetBody);
-      description = String(fm?.description || "");
-    }
-    const searchable = `${routerBody}\n${description}\n${targetBody}\n${refBody}`.toLowerCase();
-    for (const signal of requiredSignals || []) {
+    errors.push(...checkReference(scenario, targetBody, { exists, read }));
+    const searchable = `${routerBody}\n${targetBody}`.toLowerCase();
+    for (const signal of requiredSignals) {
       if (!searchable.includes(signal.toLowerCase())) {
         errors.push(`scenario ${id}: expected route surface for ${expectedTarget} does not cover signal "${signal}"`);
       }
