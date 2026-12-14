@@ -7,7 +7,7 @@
  * - 校验 commit message 格式
  * - 检测硬编码密钥模式
  *
- * 退出码: 2 = 疑似密钥阻止提交, 0 = 继续（格式和调试代码仅警告）
+ * 退出码: 2 = 疑似密钥或扫描超限阻止提交, 0 = 继续（格式和调试代码仅警告）
  */
 
 'use strict'
@@ -312,7 +312,30 @@ function extractCommitMessage(commitArgs) {
     return null
 }
 
+// 例外只对可确认使用当前索引的单条静态命令生效。不要靠枚举可能改写索引的命令来判断安全性。
+function isStandaloneIndexCommit(command) {
+    if (isDynamicValue(command) || /[<>*?\[\]{}]/.test(command)) return false
+    const segments = splitCommandSegments(command.trim())
+    if (segments.length !== 1 || !segments[0].text) return false
+    const args = tokenizeSegment(segments[0].text)
+    if (!GIT_EXECUTABLE_REGEX.test(args[0])) return false
+    let i = 1
+    while (args[i] === '-C') i += 2
+    if (args[i++] !== 'commit') return false
+    for (; i < args.length; i++) {
+        const arg = args[i]
+        if (arg === '-m' || arg === '--message') {
+            if (++i >= args.length) return false
+        } else if (!/^(?:-m.+|--message=.*|--no-edit|--signoff|-s|--quiet|-q|--verbose|-v)$/.test(arg)) {
+            return false
+        }
+    }
+    return true
+}
+
 function resolvePhysicalCd(rawPath) {
+    // macOS realpath 会折叠“普通文件/..”，但实际 cd -P 会报 ENOTDIR。
+    if (process.platform === 'darwin') fs.statSync(rawPath)
     if (process.platform !== 'win32') return fs.realpathSync.native(rawPath)
 
     function resolveDirectory(candidate) {
@@ -939,23 +962,83 @@ function diffPath(value) {
     return value.startsWith('b/') ? value.slice(2) : value
 }
 
-function checkLinePatterns(line, filePath, lineNumber, warnings) {
-    const displayPath = /[\x00-\x1f]/.test(filePath) ? JSON.stringify(filePath) : filePath
-    let blocked = false
+// 只接受完整的测试占位语句。任何额外字段、真实凭据格式或不明确的值仍走原检查。
+function isTestPlaceholder(filePath, line) {
+    if (!/(?:^|\/)(?:__tests__|tests?)\/|\.(?:test|spec)\.[^/]+$/i.test(filePath)) return false
+    return /^\s*token:\s*(['"])token-for-(?:[a-z]{1,16}-){1,6}test\1,?\s*$/.test(line) ||
+        /^\s*const secret\s*=\s*(['"])(?:declared|dummy|fake|mock|test)-secret\1;?\s*$/.test(line)
+}
 
-    for (const pattern of SECRET_PATTERNS) {
-        if (pattern.test(line)) {
-            warnings.push(`[Hook] 检测到疑似密钥: ${displayPath}:${lineNumber}`)
-            blocked = true
+// 取当前 worktree 的真实合并状态。只信任与本次 diff 同路径、同完整对象 ID 的上游文件。
+function mergeBlobs(git, paths) {
+    const blobs = new Map()
+    if (!paths.size) return blobs
+    try {
+        const gitDir = git('rev-parse', '--absolute-git-dir').replace(/\r?\n$/, '')
+        const head = fs.readFileSync(path.join(gitDir, 'MERGE_HEAD'), 'utf8').trim()
+        if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(head)) return blobs
+        const tree = git('--literal-pathspecs', 'ls-tree', '--full-tree', '-z', `${head}^{commit}`, '--', ...paths)
+        for (const entry of tree.split('\0')) {
+            const match = /^100(?:644|755) blob ([a-f0-9]+)\t([\s\S]+)$/.exec(entry)
+            if (match) blobs.set(match[2], match[1])
+        }
+    } catch {
+        // 非合并、元数据不可读或无法取树时保留所有原始检查结果。
+        return new Map()
+    }
+    return blobs
+}
+
+function scanPatch(diff, git) {
+    const findings = []
+    const candidates = new Set()
+    let file = ''
+    let blob = ''
+    let newLine = 0
+    let inHunk = false
+    for (const line of diff.split('\n')) {
+        if (line.startsWith('diff --git ')) {
+            file = blob = ''
+            inHunk = false
+        } else if (!inHunk && line.startsWith('index ')) {
+            blob = /^index [a-f0-9]+\.\.([a-f0-9]+)/.exec(line)?.[1] || ''
+        } else if (!inHunk && line.startsWith('+++ ')) {
+            file = line === '+++ /dev/null' ? '' : diffPath(line.slice(4))
+        } else if (/^@@ .* \+(\d+)(?:,\d+)? @@/.test(line)) {
+            newLine = Number(line.match(/ \+(\d+)(?:,\d+)? @@/)[1])
+            inHunk = true
+        } else if (inHunk && file && line.startsWith('+')) {
+            const code = line.slice(1)
+            const secret = SECRET_PATTERNS.some(pattern => pattern.test(code))
+            const debug = DEBUG_PATTERNS.some(pattern => pattern.test(code))
+            if (secret || debug) {
+                const eligible = !secret || isTestPlaceholder(file, code)
+                if (eligible && blob) candidates.add(file)
+                findings.push({ file, blob, newLine, secret, debug, eligible })
+            }
+            newLine += 1
+        } else if (inHunk && file && line.startsWith(' ')) {
+            newLine += 1
         }
     }
-    for (const pattern of DEBUG_PATTERNS) {
-        if (pattern.test(line)) {
-            // 同一行可能包含密钥；仅报告位置，不回显源码。
-            warnings.push(`[Hook] 检测到调试代码: ${displayPath}:${lineNumber}`)
+
+    const inherited = mergeBlobs(git, candidates)
+    const warnings = []
+    let shouldBlock = false
+    let inheritedFixture = false
+    for (const { file, blob, newLine, secret, debug, eligible } of findings) {
+        if (eligible && inherited.get(file) === blob) {
+            if (secret) inheritedFixture = true
+            continue
         }
+        const displayPath = /[\x00-\x1f]/.test(file) ? JSON.stringify(file) : file
+        if (secret) {
+            warnings.push(`[Hook] 检测到疑似密钥: ${displayPath}:${newLine}`)
+            shouldBlock = true
+        }
+        if (debug) warnings.push(`[Hook] 检测到调试代码: ${displayPath}:${newLine}`)
     }
-    return blocked
+    return { warnings, shouldBlock, inheritedFixture }
 }
 
 function formatGitError(err) {
@@ -979,23 +1062,15 @@ function scanStagedDiff(commitInvocation, baseCwd) {
         return { warnings, shouldBlock: false }
     }
 
-    let shouldBlock = false
     try {
         const { execFileSync } = require('child_process')
-        const gitArgs = [
-            ...commitInvocation.gitDirArgs,
-            '-c', 'core.quotePath=false',
-            '-c', 'diff.noprefix=false',
-            'diff', '--cached', '--unified=0', '--no-color', '--no-ext-diff', '--no-textconv',
-            '--src-prefix=a/', '--dst-prefix=b/'
-        ]
         const effectiveCwd = commitInvocation.cdDir || baseCwd
         const env = { ...process.env }
         for (const [name, value] of Object.entries(commitInvocation.gitEnv)) {
             if (value === null) delete env[name]
             else env[name] = value
         }
-        const diff = execFileSync('git', gitArgs, {
+        const git = (...args) => execFileSync('git', [...commitInvocation.gitDirArgs, ...args], {
             env,
             encoding: 'utf8',
             stdio: ['ignore', 'pipe', 'pipe'],
@@ -1004,28 +1079,17 @@ function scanStagedDiff(commitInvocation, baseCwd) {
             ...(effectiveCwd ? { cwd: effectiveCwd } : {})
         })
 
-        let currentFile = ''
-        let newLine = 0
-        let inHunk = false
-        for (const line of diff.split('\n')) {
-            if (line.startsWith('diff --git ')) {
-                currentFile = ''
-                inHunk = false
-            } else if (!inHunk && line.startsWith('+++ ')) {
-                currentFile = line === '+++ /dev/null' ? '' : diffPath(line.slice(4))
-            } else if (/^@@ .* \+(\d+)(?:,\d+)? @@/.test(line)) {
-                newLine = Number(line.match(/ \+(\d+)(?:,\d+)? @@/)[1])
-                inHunk = true
-            } else if (inHunk && currentFile) {
-                if (line.startsWith('+')) {
-                    if (checkLinePatterns(line.slice(1), currentFile, newLine, warnings)) shouldBlock = true
-                    newLine += 1
-                } else if (line.startsWith(' ')) {
-                    newLine += 1
-                }
-            }
-        }
+        const diff = git(
+            '-c', 'core.quotePath=false', '-c', 'diff.noprefix=false', '-c', 'diff.relative=false',
+            'diff', '--cached', '--full-index', '--unified=0', '--no-color', '--no-ext-diff', '--no-textconv',
+            '--src-prefix=a/', '--dst-prefix=b/'
+        )
+        return scanPatch(diff, git)
     } catch (err) {
+        if (err.code === 'ENOBUFS' || err.code === 'ETIMEDOUT') {
+            warnings.push(`[Hook] 无法检查暂存区（${err.code}），差异过大或扫描超时，未完成密钥检查。`)
+            return { warnings, shouldBlock: true, incomplete: true }
+        }
         const detail = formatGitError(err)
         warnings.push(
             detail
@@ -1034,7 +1098,7 @@ function scanStagedDiff(commitInvocation, baseCwd) {
         )
     }
 
-    return { warnings, shouldBlock }
+    return { warnings, shouldBlock: false }
 }
 
 /**
@@ -1060,6 +1124,7 @@ function run(raw, options = {}) {
     const warnings = []
     let shouldBlock = false
     let warnedStaging = false
+    let incomplete = false
     const scanCache = new Map()
 
     for (const commitInvocation of gitCommitInvocations(command, baseCwd)) {
@@ -1094,12 +1159,18 @@ function run(raw, options = {}) {
             warnings.push(...scan.warnings)
         }
         if (scan.shouldBlock) shouldBlock = true
+        if (scan.incomplete) incomplete = true
+        if (scan.inheritedFixture && !isStandaloneIndexCommit(command)) {
+            warnings.push('[Hook] 合并检查只验证了当前暂存区，请先单独暂存，再单独执行 git commit --no-edit 或 git commit -m 加静态消息。')
+            shouldBlock = incomplete = true
+        }
     }
 
     if (warnings.length === 0) return { exitCode: 0 }
     const stderr = warnings.join('\n') + '\n'
     if (shouldBlock) {
-        return { exitCode: 2, stderr: stderr + '[Hook] 提交被阻止: 请移除密钥后重试\n' }
+        const reason = incomplete ? '请在完整检查暂存区后重试' : '请移除密钥后重试'
+        return { exitCode: 2, stderr: stderr + `[Hook] 提交被阻止: ${reason}\n` }
     }
     return { exitCode: 0, stderr }
 }
