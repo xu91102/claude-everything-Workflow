@@ -3,15 +3,17 @@ name: test-driven-development
 description: "TDD cycle for testable behavior changes: RED, GREEN, REFACTOR."
 ---
 
-# 测试驱动开发
+# Test-Driven Development
+
+## Red Test Gate
 
 可测试行为变化或用户要求 TDD 时使用。纯文档、格式与无行为变化的配置说明原因并做对应校验。生成代码测生成入口，原型测约定行为。
 
-## 验证入口
+## Public Seam
 
 沿用调用方使用的公开接口，检查结果、错误和副作用。正式 Spec、计划或 ticket 记录关键接口，小修沿用已有先例。影响公共契约、架构或测试成本的选择交回路由。
 
-## 每轮一个行为
+## 一次验证一个行为
 
 1. **RED** 先运行最小复现，确认旧实现因目标行为失败。优先覆盖风险最高的反例。用需求和固定事实断言，不复制算法或依赖私有状态。语法、依赖错误和挂起均不算复现。
 2. **GREEN** 做最小修复，原样重跑测试和相关回归。预期 RED 无需排障。
