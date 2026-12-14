@@ -94,3 +94,48 @@ function summarize(jobs, preview) { const failed = jobs.some(job => job.status =
 - 两版各有一个分页样本两轮都没通过。生成的测试用重复游标调用原始代码，没有限制模拟分页的调用次数，测试本身卡住超时，按上文规则不算有效复现。
 - 原版另外两次返工（分页、中止发送）中，实现已通过独立验收，失败在生成的测试断言写错。
 - 首轮少用约 6.9%，每个样本都是精简版更少，主要来自指令变短。返工只差 2 次，样本太少，不能证明首轮通过率更高。
+
+## 并发与恢复
+
+这组题沿用上面的首次交付方法，和资源释放、并发复用两题一起跑。本组每次都在 `AGENTS.md` 后插入对应版本的 `using-superpowers` 技能，其他指令及顺序固定。每轮只换一份指令。给模型当前题目和源码，隐藏验收要点。先比较独立验收和包含回归测试的首轮通过数，质量持平再比较输入与输出总量。
+
+### 分页同步（cursor）
+
+修复增量同步。fetchPage(cursor) 从 null 开始返回 {rows,next}，只有 null/undefined 结束，空页也继续。每页按序 await 写入各 id 首次出现的完整对象（按 id 去重，含 0 和空字符串），整页成功才 await checkpoint(next)，包括末页。重复游标在再次请求前抛 Error("cycle")，不要提交指向循环的 checkpoint，但本页数据仍写入。写入或取页、提交失败立即停止并原样拒绝，不重试。返回写入数，不能改输入。
+
+```js
+async function syncPages(fetchPage, write, checkpoint){let n=0,c=null; do{const p=await fetchPage(c); if(!p.rows.length) break; for(const r of p.rows){await write(r);n++} c=p.next; await checkpoint(c)}while(c);return n}
+```
+
+### 按键串行写入（queue）
+
+实现按 key 串行的写队列。enqueue(key,value) 返回独立 Promise，同键严格按入队顺序，异键并发。save(key,value) 同步返回、同步抛错或异步拒绝均要保留原值或错误，失败不能毒化后续任务。新增 drain() 返回 Promise，调用时快照所有已入队但尚未结算的任务，等它们全部完成再按入队顺序给出 Promise.allSettled 格式数组，不含后来任务。任务完成后释放引用，无未处理拒绝。不能改变工厂和 enqueue 签名。
+
+```js
+function makeQueue(save){async function enqueue(key,value){return save(key,value)}return {enqueue,drain:async()=>[]}}
+```
+
+### 多租户缓存（cache）
+
+修复多租户缓存。get(tenant,key) 按字符串二元组隔离，支持任意字符，返回 Promise。并发同键共享一次 fetch，缓存成功值包括 undefined，TTL 从成功时 now() 起算，等于到期时间已过期，不缓存错误。invalidate(tenant,key) 立即失效，后续 get 不等待旧请求，旧请求仍向其调用者返回原值或原错误，不能回填或清掉新请求。保留同步抛错转 Promise 拒绝。
+
+```js
+function makeCache(fetch,now,ttl){const m=new Map();async function get(t,k){const id=t+":"+k;if(!m.has(id))m.set(id,await fetch(t,k));return m.get(id)}return {get,invalidate(t,k){m.delete(t+":"+k)}}}
+```
+
+### 并发批处理（pool）
+
+修复有界并发批处理。runBatch(items,limit,worker) 按索引启动最多 limit 个 worker(value,index)，有空位即补，全部成功按输入顺序返回结果。首次观察到失败立即停止派发，等待在途任务全部结算，再原样拒绝最先观察到的错误（含假值）。同步抛错当场停止。limit 不是正整数时即使空数组也拒绝 RangeError。不得修改输入。
+
+```js
+async function runBatch(items,limit,worker){return Promise.all(items.map((v,i)=>worker(v,i)))}
+```
+
+### 独立验收要点
+
+- **分页同步**　空页后用 0 和空字符串继续翻页，检查首次写入、提交顺序和末页。用有上限的请求模拟循环，断言循环页写入后不提交。写入或提交失败后不再取页。
+- **按键串行写入**　阻塞首项时另一键可以完成。失败后同键可继续。快照排除后来永不完成的任务，等待已入队的任务。检查空队列和特殊字符串键。
+- **多租户缓存**　构造拼接后相同的租户和键。覆盖过期边界、失效前后交错成功和失败、同步抛出 0 后重试，以及缓存 undefined。
+- **并发批处理**　检查空输入与非法上限，阻塞首项并让后续项填补空位。同步抛出 undefined 时不得继续派发。异步首次拒绝 false 后必须等其余在途任务结束并保留首次错误。
+
+旧实现、候选实现和独立验收分别在受限进程中复核。除断言输出外检查退出码，未处理的异步拒绝即使出现在断言之后也要计入失败。
