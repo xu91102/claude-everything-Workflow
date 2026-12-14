@@ -187,6 +187,7 @@ remove_package_only_paths() {
         "scripts/verify/workflow-checks.js" \
         "scripts/verify/scenario-checks.js" \
         "scripts/verify/scenario-checks.test.js" \
+        "scripts/verify/engineering-checks.test.js" \
         "scripts/verify/skill-manifest-checks.js" \
         "scripts/verify/skill-manifest-checks.test.js" \
         "scripts/verify/skill-invocation.test.js" \

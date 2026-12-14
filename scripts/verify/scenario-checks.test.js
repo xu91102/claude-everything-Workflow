@@ -16,19 +16,34 @@ assert.deepEqual(context.errors, [], `scenario checks failed:\n${context.errors.
 const data = JSON.parse(fs.readFileSync(path.join(root, SCENARIOS_PATH), "utf8"));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "harness/manifest.json"), "utf8"));
 
-// Negative test: missing target file must fail
-const badTargetErrors = validateScenarios(
-  {
-    schemaVersion: 1,
-    scenarios: Array.from({ length: 25 }, (_, i) =>
-      i === 0
-        ? { id: "bad-target", prompt: "test missing target skill", expectedTarget: "skills/nonexistent/SKILL.md", expectedLane: "direct", requiredSignals: ["x"] }
-        : data.scenarios[i % data.scenarios.length],
-    ).map((s, i) => ({ ...s, id: `${s.id}-${i}` })),
-  },
-  { exists: context.exists, read: context.read, manifest },
-);
-assert.ok(badTargetErrors.some((e) => e.includes("does not exist")), "missing target must fail");
+function checkMutation(id, changes, read = context.read) {
+  const scenarios = data.scenarios.map((s) => (s.id === id ? { ...s, ...changes } : s));
+  return validateScenarios({ ...data, scenarios }, { exists: context.exists, read, manifest });
+}
+
+for (const expectedLane of ["INVALID", "none", "review", "delivery-parallel"]) {
+  assert.match(checkMutation("direct-small-change", { expectedLane }).join("\n"), /expectedLane/);
+}
+assert.match(checkMutation("parallel-frontier-tickets", { expectedLane: "direct" }).join("\n"), /expectedLane/);
+for (const scenario of data.scenarios.filter((s) => s.expectedReference)) {
+  const { id, expectedReference } = scenario;
+  for (const body of ["", "Unrelated documentation"]) {
+    const errors = checkMutation(id, {}, (key) => key === expectedReference ? body : context.read(key));
+    assert.ok(errors.some((error) => error.includes(expectedReference)), id);
+  }
+  const unlinked = checkMutation(id, {}, (key) =>
+    key === scenario.expectedTarget ? context.read(key).replaceAll(path.basename(expectedReference), "other.md") : context.read(key));
+  assert.ok(unlinked.some((error) => error.includes(expectedReference)), id);
+}
+assert.match(checkMutation("direct-small-change", { requiredSignals: [null] }).join("\n"), /requiredSignals/);
+
+const unmapped = checkMutation("direct-small-change", { expectedTarget: "skills/nonexistent/SKILL.md" });
+assert.match(unmapped.join("\n"), /invalid expectedLane/);
+const missing = validateScenarios(data, {
+  exists: (key) => key !== "skills/implement/SKILL.md" && context.exists(key),
+  read: context.read, manifest,
+});
+assert.ok(missing.some((e) => e.includes("does not exist")), "missing target must fail");
 
 // Negative test: too few scenarios must fail
 const tooFewErrors = validateScenarios(

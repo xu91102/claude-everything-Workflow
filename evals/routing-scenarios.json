@@ -98,6 +98,7 @@
       "prompt": "给这个项目建立可复用的验收工具入口和功能地图",
       "expectedTarget": "skills/feature-acceptance/SKILL.md",
       "expectedReference": "skills/feature-acceptance/references/project-verification.md",
+      "referenceSignals": ["项目验收", "功能地图"],
       "expectedLane": "acceptance",
       "requiredSignals": ["项目验收", "功能地图"],
       "rationale": "建立或维护项目验收能力进入 feature-acceptance 及其 project-verification 参考。"
@@ -108,6 +109,7 @@
       "prompt": "用 Playwright 给登录和结账主流程补可重跑的 E2E 自动化测试",
       "expectedTarget": "skills/feature-acceptance/SKILL.md",
       "expectedReference": "skills/feature-acceptance/references/e2e-testing.md",
+      "referenceSignals": ["Playwright", "执行契约"],
       "expectedLane": "acceptance",
       "requiredSignals": ["Playwright", "E2E"],
       "rationale": "Playwright / E2E 测试已并入 feature-acceptance 及其 e2e-testing 参考。"
@@ -181,6 +183,7 @@
       "prompt": "现在有两张已批准、无阻塞且修改不同模块的 frontier tickets，安全并行交付",
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedReference": "skills/implement/references/parallel-delivery.md",
+      "referenceSignals": ["frontier", "Integrate and Resolve"],
       "expectedLane": "delivery-parallel",
       "requiredSignals": ["parallel-delivery.md", "frontier"],
       "rationale": "多张独立 frontier tickets 的并行交付已并入 implement 的 parallel-delivery 参考。"
