@@ -20,6 +20,75 @@ function payload(toolInput) {
   return JSON.stringify({ tool_input: toolInput });
 }
 
+function checkEdits(t, before, changes, includeOriginal = false) {
+  return withTempDir(t, (dir) => {
+    const file = path.join(dir, "edited.ts");
+    let content = before;
+    const edits = changes.map(([old_string, new_string]) => {
+      assert.ok(content.includes(old_string));
+      content = content.replace(old_string, () => new_string);
+      return { old_string, new_string };
+    });
+    fs.writeFileSync(file, content);
+    const edit = edits.length === 1 ? edits[0] : { edits };
+    return checkEditedFile(JSON.stringify({
+      tool_input: { file_path: file, ...edit },
+      tool_response: includeOriginal ? { originalFile: before } : undefined,
+    }), true, true).stderr;
+  });
+}
+
+test("partial edits check final calls and types without reporting unrelated lines", (t) => {
+  const log = checkEdits(t, "debugger;\r\nconsole.info(x);\r\n", [["info", "log"]]);
+  assert.match(log, /console\.log/);
+  assert.doesNotMatch(log, /debugger/);
+  assert.match(checkEdits(t, "let id: unknown;", [["unknown", "any"]]), /: any/);
+  assert.match(checkEdits(t, "const id = value as\n  unknown;", [["unknown", "any"]]), /as any/);
+});
+
+test("partial edits measure the complete final line", (t) => {
+  const before = "a\n" + "x".repeat(119) + "b\n";
+  assert.match(checkEdits(t, before, [["b", "cd"]]), /第 2 行/);
+});
+
+test("MultiEdit checks only the final state, including overlapping replacements", (t) => {
+  const output = checkEdits(t, "info(x);", [
+    ["info(x);", "console.log(x);"],
+    ["console.log(x);", "audit(x);"],
+  ]);
+  assert.equal(output, undefined);
+  assert.match(checkEdits(t, "logger.info(x);", [["logger", "console"], ["info", "log"]]), /console\.log/);
+});
+
+test("pattern checks preserve unchanged context and gaps between edits", (t) => {
+  const after = "const x = source as\n  unknown;\nany();";
+  assert.equal(checkEdits(t, "  unknown;", [["  unknown;", after]]), undefined);
+  assert.equal(checkEdits(t, "x\n  unknown;\ny", [["x", "const x = source as"], ["y", "any();"]]), undefined);
+});
+
+test("line growth counts the last unterminated line in both directions", (t) => {
+  const full = "a\r\n".repeat(799) + "end\r\n";
+  assert.match(checkEdits(t, full, [["end\r\n", "end\r\nextra"]]), /801 行/);
+  assert.equal(checkEdits(t, full + "extra", [["extra", "extra\r\n"]]), undefined);
+});
+
+test("original file disambiguates repeated fragments and deletion joins", (t) => {
+  assert.match(checkEdits(t, "log(x);\nconsole.info(x);", [["info", "log"]], true), /console\.log/);
+  assert.match(checkEdits(t, "console.debuglog(x);", [["debug", ""]], true), /console\.log/);
+});
+
+test("one deletion does not discard the location of an independent partial edit", (t) => {
+  const output = checkEdits(t, "unused();\nconsole.info(x);", [["info", "log"], ["unused();\n", ""]]);
+  assert.match(output, /console\.log/);
+});
+
+test("a duplicated long line never gets attributed to the unchanged copy", (t) => {
+  const long = "x".repeat(121);
+  const output = checkEdits(t, "start\nend\n" + long, [["start", "start\n" + long]]);
+  assert.match(output, /120/);
+  assert.doesNotMatch(output, /第 4 行/);
+});
+
 test("Edit ignores pre-existing patterns, long lines, and file size without net line growth", (t) => {
   withTempDir(t, (dir) => {
     const file = path.join(dir, "legacy.ts");
@@ -242,6 +311,13 @@ test("MultiEdit checks only added lines across edits and falls back on malformed
 });
 
 test("Write, legacy file_path payloads, wrappers, and ECC_DISABLED_HOOKS remain compatible", (t) => {
+  const prevDisabled = process.env.ECC_DISABLED_HOOKS;
+  t.after(() => {
+    if (prevDisabled === undefined) delete process.env.ECC_DISABLED_HOOKS;
+    else process.env.ECC_DISABLED_HOOKS = prevDisabled;
+  });
+  delete process.env.ECC_DISABLED_HOOKS;
+
   withTempDir(t, (dir) => {
     const file = path.join(dir, "full.ts");
     fs.writeFileSync(file, "// @ts-ignore\n" + "h".repeat(121) + "\n");
@@ -259,17 +335,11 @@ test("Write, legacy file_path payloads, wrappers, and ECC_DISABLED_HOOKS remain 
     assert.match(runCodeSize(payload({ file_path: file })).stderr, /120/);
     assert.doesNotMatch(runCodeSize(payload({ file_path: file })).stderr, /@ts-ignore/);
 
-    const prevDisabled = process.env.ECC_DISABLED_HOOKS;
-    try {
-      process.env.ECC_DISABLED_HOOKS = "post:edit:console-log";
-      const onlySize = run(
-        payload({ file_path: file, old_string: "a", new_string: "// @ts-ignore\n" + "h".repeat(121) }),
-      );
-      assert.doesNotMatch(onlySize.stderr, /@ts-ignore/);
-      assert.match(onlySize.stderr, /120/);
-    } finally {
-      if (prevDisabled === undefined) delete process.env.ECC_DISABLED_HOOKS;
-      else process.env.ECC_DISABLED_HOOKS = prevDisabled;
-    }
+    process.env.ECC_DISABLED_HOOKS = "post:edit:console-log";
+    const onlySize = run(
+      payload({ file_path: file, old_string: "a", new_string: "// @ts-ignore\n" + "h".repeat(121) }),
+    );
+    assert.doesNotMatch(onlySize.stderr, /@ts-ignore/);
+    assert.match(onlySize.stderr, /120/);
   });
 });
