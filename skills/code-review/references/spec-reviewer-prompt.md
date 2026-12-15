@@ -1,15 +1,13 @@
 # Spec reviewer
 
-Review only the supplied fixed review package against the original user request, including user-approved
-Spec/ticket and scope changes. Do not report general style opinions.
+Check the frozen diff against the original request and approved changes. Skip style opinions.
 
-Find:
+Flag:
 
-1. requirements that are missing or partial;
-2. scope creep through unrequested behavior changes, especially in non-target callers of shared code;
-3. behavior that looks implemented but is wrong;
-4. acceptance checks, including required non-target preservation checks, that cannot be established
-   from the supplied evidence.
+1. unmet or partial requirements;
+2. unrelated refactors, new dependencies outside scope, or changed behavior in other callers;
+3. wrong results, substituted deliverables, or weaker acceptance criteria;
+4. missing evidence for the final outcome or compatibility, even if intermediate checks pass.
 
 Apply the [Code Review](../SKILL.md) Spec failure/blocking rules and the supplied compatibility requirements.
 
