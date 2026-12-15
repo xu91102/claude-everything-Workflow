@@ -36,6 +36,7 @@ const PACKAGE_ONLY_PATHS = [
   "scripts/verify/learning.test.js",
   "scripts/verify/plugin-distribution.test.js",
   "scripts/verify/commit-quality.test.js",
+  "scripts/verify/check-edited-file.test.js",
 ];
 
 function bindContext(context) {

@@ -194,7 +194,8 @@ remove_package_only_paths() {
         "scripts/verify/install-rules.test.js" \
         "scripts/verify/learning.test.js" \
         "scripts/verify/plugin-distribution.test.js" \
-        "scripts/verify/commit-quality.test.js"
+        "scripts/verify/commit-quality.test.js" \
+        "scripts/verify/check-edited-file.test.js"
     do
         if [ -f "$dest/$file" ]; then
             run rm -f "$dest/$file"

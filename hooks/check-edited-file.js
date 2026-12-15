@@ -16,7 +16,7 @@ const CODE_EXTENSIONS = new Set([
 const TS_EXTENSIONS = new Set(['.ts', '.tsx', '.mts', '.cts'])
 const FORBIDDEN_PATTERNS = [
     { label: 'console.log 调试残留', pattern: /\bconsole\.log\s*\(/ },
-    { label: 'debugger 调试残留', pattern: /^\s*debugger\b/m },
+    { label: 'debugger 调试残留', pattern: /^[^\S\n]*debugger\b/m },
     { label: '@ts-ignore', pattern: /@ts-ignore/ },
     { label: '@ts-nocheck', pattern: /@ts-nocheck/ },
     { label: 'any 类型（: any）', pattern: /:\s*any\b/ },
@@ -39,42 +39,138 @@ function countLines(content) {
     return content.endsWith('\n') ? lines.length - 1 : lines.length
 }
 
-function sizeWarnings(filePath, content) {
+function normalizeNewlines(text) {
+    return text.replace(/\r\n/g, '\n')
+}
+
+function fileLineLimitMessage(filePath, content) {
     const testFile = isTestFile(filePath)
     const lineThreshold = testFile ? TEST_MAX_LINES : CODE_TARGET_LINES
     const lineCount = countLines(content)
-    const messages = []
+    if (lineCount <= lineThreshold) return null
+    return testFile
+        ? `测试文件超过 ${lineThreshold} 行上限 (${lineCount} 行)，请拆分测试场景。`
+        : `代码文件超过约 ${lineThreshold} 行的参考值 (${lineCount} 行)，请评估是否按职责拆分。`
+}
 
-    if (lineCount > lineThreshold) {
-        messages.push(
-            testFile
-                ? `测试文件超过 ${lineThreshold} 行上限 (${lineCount} 行)，请拆分测试场景。`
-                : `代码文件超过约 ${lineThreshold} 行的参考值 (${lineCount} 行)，请评估是否按职责拆分。`
-        )
-    }
+function extractEditSpecs(toolInput) {
+    const edits = toolInput.edits ?? [toolInput]
+    if (!Array.isArray(edits) || !edits.every(edit =>
+        typeof edit?.new_string === 'string' &&
+        (edit.old_string === undefined || typeof edit.old_string === 'string')
+    )) return null
 
-    const longLineNumbers = []
-    content.split(/\r?\n/).forEach((line, index) => {
-        if (line.length > MAX_LINE_LENGTH && longLineNumbers.length < 3) {
-            longLineNumbers.push(index + 1)
+    return edits.map(edit => ({
+        before: normalizeNewlines(edit.old_string ?? ''),
+        after: normalizeNewlines(edit.new_string),
+        missingOld: edit.old_string === undefined
+    }))
+}
+
+// Undo in reverse order so overlapping edits never expose their intermediate text.
+function comparisonFor(toolInput, original, content) {
+    const edits = extractEditSpecs(toolInput)
+    if (!edits) return { pairs: [{ before: '', after: content }], grew: true }
+    if (!edits.length) return { pairs: [], grew: false }
+
+    const pairs = []
+    let before = content
+    let growth = 0
+    if (typeof original === 'string') {
+        before = normalizeNewlines(original)
+    } else {
+        for (const edit of edits.reverse()) {
+            const { after, missingOld } = edit
+            const pos = before.indexOf(after)
+            if (after && pos >= 0 && before.indexOf(after, pos + 1) === -1) {
+                before = before.slice(0, pos) + edit.before + before.slice(pos + after.length)
+                continue
+            }
+            // An ambiguous edit must not discard other, uniquely locatable edits.
+            // Keep surviving fragments separate and never guess their line numbers.
+            if (after && (content.includes(after) || (missingOld && edits.length === 1))) {
+                pairs.push({ ...edit, ambiguous: true })
+            }
+            growth += after.split('\n').length - edit.before.split('\n').length
+            if (missingOld && after) growth++
         }
-    })
-    if (longLineNumbers.length > 0) {
-        messages.push(
-            `存在超过 ${MAX_LINE_LENGTH} 字符的行（如第 ${longLineNumbers.join('、')} 行），请换行或提取。`
-        )
     }
+    if (before !== content) pairs.push({ before, after: content })
+    return { pairs, grew: countLines(content) - countLines(before) + growth > 0 }
+}
 
+// Match on intact text, including any real line breaks inside a pattern.
+function* matchingLines(text, pattern) {
+    const regex = new RegExp(pattern.source, pattern.flags + 'g')
+    let lastEnd = -1
+    for (const match of text.matchAll(regex)) {
+        if (match.index + match[0].length <= lastEnd) continue
+        const start = text.lastIndexOf('\n', match.index - 1) + 1
+        const end = text.indexOf('\n', match.index + match[0].length)
+        lastEnd = end < 0 ? text.length : end
+        yield { line: text.slice(start, lastEnd) }
+    }
+}
+
+function* longLines(text) {
+    const lines = text.split('\n')
+    for (let index = 0; index < lines.length; index++) {
+        if (lines[index].length > MAX_LINE_LENGTH) yield { line: lines[index], number: index + 1 }
+    }
+}
+
+// One unchanged occurrence must not hide a newly added duplicate.
+function* addedHits({ pairs }, scan) {
+    for (const { before, after, ambiguous } of pairs) {
+        const counts = new Map()
+        for (const { line } of scan(before)) counts.set(line, (counts.get(line) || 0) + 1)
+        for (const hit of scan(after)) {
+            const remaining = counts.get(hit.line) || 0
+            if (remaining) counts.set(hit.line, remaining - 1)
+            else yield { ...hit, ambiguous: ambiguous || counts.has(hit.line) }
+        }
+    }
+}
+
+function sizeWarnings(filePath, content, comparison) {
+    const messages = []
+    if (comparison.grew) {
+        const message = fileLineLimitMessage(filePath, content)
+        if (message) messages.push(message)
+    }
+    const numbers = []
+    for (const hit of addedHits(comparison, longLines)) {
+        if (hit.ambiguous) {
+            messages.push(`本次改动存在超过 ${MAX_LINE_LENGTH} 字符的行，请换行或提取。`)
+            return messages
+        }
+        numbers.push(hit.number)
+        if (numbers.length === 3) break
+    }
+    if (numbers.length) {
+        messages.push(`存在超过 ${MAX_LINE_LENGTH} 字符的行（如第 ${numbers.join('、')} 行），请换行或提取。`)
+    }
     return messages
 }
 
+function collectPatternWarning(filePath, ext, comparison) {
+    const hits = FORBIDDEN_PATTERNS
+        .filter(rule => !rule.label.includes('any') || TS_EXTENSIONS.has(ext))
+        .filter(rule => !addedHits(comparison, text => matchingLines(text, rule.pattern)).next().done)
+        .map(rule => rule.label)
+    if (!hits.length) return null
+    return `[Hook] 警告: ${filePath} 含禁止模式: ${hits.join('、')}，请按 rules/02-implementation.md 处理`
+}
+
 function checkEditedFile(raw, patterns, size) {
-    let filePath
+    let payload
     try {
-        filePath = JSON.parse(raw)?.tool_input?.file_path
+        payload = JSON.parse(raw)
     } catch {
         return { exitCode: 0 }
     }
+    const toolInput = payload?.tool_input
+    const filePath = toolInput?.file_path
     if (typeof filePath !== 'string') return { exitCode: 0 }
 
     const ext = getExtension(filePath)
@@ -84,24 +180,20 @@ function checkEditedFile(raw, patterns, size) {
 
     let content
     try {
-        content = fs.readFileSync(filePath, 'utf8')
+        content = normalizeNewlines(fs.readFileSync(filePath, 'utf8'))
     } catch {
         return { exitCode: 0 }
     }
 
+    const comparison = comparisonFor(toolInput, payload.tool_response?.originalFile, content)
     const warnings = []
+
     if (checkPatterns) {
-        const hits = FORBIDDEN_PATTERNS
-            .filter(rule => (!rule.label.includes('any') || TS_EXTENSIONS.has(ext)) && rule.pattern.test(content))
-            .map(rule => rule.label)
-        if (hits.length) {
-            warnings.push(
-                `[Hook] 警告: ${filePath} 含禁止模式: ${hits.join('、')}，请按 rules/02-implementation.md 处理`
-            )
-        }
+        const patternWarning = collectPatternWarning(filePath, ext, comparison)
+        if (patternWarning) warnings.push(patternWarning)
     }
     if (checkSize) {
-        const messages = sizeWarnings(filePath, content)
+        const messages = sizeWarnings(filePath, content, comparison)
         if (messages.length) warnings.push(`[Hook] ${filePath}: ${messages.join(' ')}`)
     }
     return warnings.length ? { exitCode: 0, stderr: warnings.join('\n') + '\n' } : { exitCode: 0 }

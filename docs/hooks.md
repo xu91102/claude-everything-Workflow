@@ -13,8 +13,14 @@
 - `standard`、`strict` 默认启用提交检查：疑似密钥命中时阻止提交，提交格式与调试代码仅警告；`minimal` 不启用此 Hook。它不替代目标项目的安全检查与质量门。
 - 合并时，Hook 只对与单个合入提交路径和内容完全一致的文件消除重复的调试提示和少数明确的测试占位符误报。其他疑似密钥仍会阻止提交，包括同一测试文件里的其他凭据。无法核实来源时保留原检查。
 - 依赖上述测试占位符例外时，请先单独执行 `git add`，再独立执行 `git commit --no-edit` 或 `git commit -m "静态消息"`，可用 `git -C` 指定仓库。复合命令、动态参数或未确认只提交当前暂存区的选项不能使用例外。暂存差异超过扫描缓冲区或扫描超时也会阻止提交。
-- `check-edited-file`（Hook ID `post:edit:quality`，仍兼容单独禁用 `post:edit:console-log` 与 `post:edit:code-size`）是兼容性提示，不替代目标项目 lint 或类型规则；项目已有等价检查
-  或约定不适用时，可用 `ECC_DISABLED_HOOKS` 关闭相应提示，不能借此绕过项目质量门。
+- `check-edited-file`（`post:edit:quality`）提供兼容性提示，可通过 `ECC_DISABLED_HOOKS` 单独关闭
+  `post:edit:console-log` 或 `post:edit:code-size`。项目的 lint、类型规则和质量门仍须独立执行。
+  - `Edit` / `MultiEdit` 优先使用 `tool_response.originalFile`，缺失时按相反顺序还原能唯一定位的替换。
+    对比编辑前后的完整行，保留真实跨行关系。仅在文件行数净增长时提示文件超限。
+  - 没有原文且无法定位时，仅比较可用的替换片段，按换行符差估算增长，不猜测行号。
+    重复片段、删除拼接或末尾换行变化可能影响判断。`Write` 和仅提供路径的旧调用仍检查整文件。
+  - 此 Hook 以退出码 0 将提示写入 stderr。[Claude Code](https://code.claude.com/docs/en/hooks) 不会将这类输出传给模型。
+    提示数只衡量脚本输出，不能用来推算模型上下文或 token 节省。
 
 ## 权限
 
