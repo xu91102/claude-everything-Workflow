@@ -2,6 +2,27 @@
 
 用同一批小型 JavaScript 修改比较两版工程指令。此实验测固定上下文下生成的代码和回归测试，路由、宿主加载和完整项目交付需另测。模型调用会消耗额度，按需运行。
 
+## 结果记录
+
+每次尝试写一行 JSONL，未测指标字段写 `null`，不要用 0 或空字符串代替。`kind` 取 `routing` 或 `first-pass`。必备字段：`schemaVersion`（1）、`kind`、`runId`、`arm`、`task`、`attempt`（从 1 起）、`host`、`model`、`reasoningEffort`。first-pass 记录示例：
+`{"schemaVersion":1,"kind":"first-pass","runId":"...","arm":"baseline","task":"defaults","attempt":1,"host":"claude","model":"...","reasoningEffort":"low","durationMs":0,"firstPass":true,"acceptancePass":true,"finalPass":true,"reworkCount":0,"invalidUserQuestions":0,"unexpectedFileChanges":0,"toolCalls":0,"inputTokens":0,"cachedInputTokens":0,"outputTokens":0,"routeTarget":null,"routeExpected":null,"routeCorrect":null}`
+路由样本由 `scripts/eval-scenarios.js --out` 写入，另带 `startedAt`、`hostExitCode`、`hostFailed`、`status`、`diagnostic`。
+
+| 指标 | 字段 | 口径 |
+| --- | --- | --- |
+| 首次交付通过率 | firstPass | 第一次答复同时通过隐藏验收与生成的回归测试的样本占比 |
+| 独立验收通过率 | acceptancePass | 仅隐藏验收通过的样本占比 |
+| 最终通过率 | finalPass | 最多一次返工后的通过占比 |
+| 平均返工次数 | reworkCount | 每样本返工次数均值 |
+| 路由准确率 | routeCorrect | `routeTarget === routeExpected` 的样本占比 |
+| 无效用户确认次数 | invalidUserQuestions | 可自行查证却询问用户的次数 |
+| 非预期文件修改次数 | unexpectedFileChanges | 改动范围外的文件数 |
+| 工具调用次数 | toolCalls | 本轮工具调用次数 |
+| 实际输入及输出 Token | inputTokens、cachedInputTokens、outputTokens | 宿主 usage 口径；cached 已含在 input，不重复加 |
+| 任务完成时间 | durationMs | 从开始到交付的毫秒数 |
+
+`node scripts/eval-scenarios.js --out <jsonl> --arm <名字>` 自动追加路由样本；`node evals/eval-records.js summary <jsonl>` 按 arm 汇总，`validate` 检查字段。工程题用 `node evals/run-engineering.js prepare <id> <新目录>` 生成公开题面和文件快照，`acceptance <id>` 单独生成隐藏验收。
+
 ## 对照方法
 
 1. 固定模型、推理强度、工具权限和题目。每题每版使用新会话，交替先跑旧版和新版。依次提供对应版本的 `AGENTS.md`、`rules/02-implementation.md`、`rules/common/testing.md`、`skills/implement/SKILL.md`、`skills/test-driven-development/SKILL.md`。只给当前题的请求和代码，隔离下方验收条件。

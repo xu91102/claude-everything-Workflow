@@ -170,4 +170,4 @@ if (require.main === module) {
   else throw new Error("Expected no option or --acceptance");
 }
 
-module.exports = { scenario, acceptance };
+module.exports = { scenario, acceptance, ids: Object.keys(cases) };

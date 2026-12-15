@@ -7,6 +7,7 @@ const os = require("node:os");
 const { spawnSync } = require("node:child_process");
 const { createHarnessContext } = require("./core");
 const { SCENARIOS_PATH, validateScenarios, runScenarioChecks } = require("./scenario-checks");
+const { buildSampleRecord } = require("../eval-scenarios");
 
 const root = path.resolve(__dirname, "../..");
 const context = createHarnessContext(root);
@@ -81,12 +82,44 @@ for (const args of [
   ["--id"], ["--id", ""], ["--id", "--repeat", "2"],
   ["--limit"], ["--limit", "0"], ["--limit", "-1"], ["--limit", "1.5"], ["--limit", "bad"],
   ["--repeat", "0"], ["--repeat", "9007199254740992"],
+  ["--out"], ["--out", ""], ["--out", "--arm", "candidate"], ["--arm"], ["--run-id"],
 ]) {
   const invalid = preview(...args);
   assert.equal(invalid.status, 1, args.join(" "));
   assert.match(invalid.stderr, new RegExp(args[0]));
   assert.equal(invalid.stdout, "");
 }
+
+const sampleRecord = buildSampleRecord({
+  runId: "test-run",
+  arm: "candidate",
+  host: "claude",
+  model: null,
+  reasoningEffort: null,
+  task: "direct-small-change",
+  attempt: 1,
+  startedAt: "2026-01-01T00:00:00.000Z",
+  durationMs: 5,
+  hostExitCode: 0,
+  hostFailed: false,
+  expectedTarget: "skills/implement/SKILL.md",
+  target: "skills/implement/SKILL.md",
+  diagnostic: "",
+});
+assert.equal(sampleRecord.schemaVersion, 1);
+assert.equal(sampleRecord.kind, "routing");
+assert.equal(sampleRecord.routeCorrect, true);
+assert.equal(sampleRecord.status, "pass");
+const hostFailedRecord = buildSampleRecord({ ...sampleRecord, task: "x", attempt: 1, startedAt: "", durationMs: 0,
+  hostExitCode: null, hostFailed: true, expectedTarget: "a", target: null, diagnostic: "e" });
+assert.equal(hostFailedRecord.status, "host-error");
+assert.equal(hostFailedRecord.routeCorrect, null);
+
+const dryOut = path.join(os.tmpdir(), `cew-eval-dry-${process.pid}.jsonl`);
+fs.rmSync(dryOut, { force: true });
+const dryWithOut = preview("--id", "direct-small-change", "--out", dryOut, "--arm", "candidate");
+assert.equal(dryWithOut.status, 0, dryWithOut.stderr);
+assert.equal(fs.existsSync(dryOut), false, "--dry-run must not write records");
 
 // Exercise the evaluator CLI with a stand-in executable at the external host boundary.
 function checkEvalCli() {
@@ -112,9 +145,9 @@ process.exitCode = hostStatus;
     const target = "skills/implement/SKILL.md";
     const correct = JSON.stringify({ target });
     const excluded = JSON.stringify({ target: "NONE", reason: `Do not choose ${target}` });
-    const runSamples = (host, id, samples, verdict) => {
+    const runSamples = (host, id, samples, verdict, extraArgs = []) => {
       fs.writeFileSync(samplesFile, JSON.stringify(samples));
-      const args = ["scripts/eval-scenarios.js", "--host", host, "--id", id];
+      const args = ["scripts/eval-scenarios.js", "--host", host, "--id", id, ...extraArgs];
       if (samples.length > 1) args.push("--repeat", String(samples.length));
       const result = spawnSync(process.execPath, args, {
         cwd: root, encoding: "utf8",
@@ -165,6 +198,16 @@ process.exitCode = hostStatus;
       run(host, "e2e-flaky-fix", debug, 0);
       run(host, "e2e-flaky-fix", acceptance, 1);
       run(host, "e2e-playwright-tests", acceptance, 0);
+      const outPath = path.join(bin, `${host}-records.jsonl`);
+      runSamples(host, "direct-small-change", [{ final: correct }], "PASS",
+        ["--out", outPath, "--arm", "smoke", "--run-id", "rid", "--model", "m", "--reasoning", "low"]);
+      const record = JSON.parse(fs.readFileSync(outPath, "utf8").trim());
+      assert.equal(record.kind, "routing");
+      assert.equal(record.arm, "smoke");
+      assert.equal(record.task, "direct-small-change");
+      assert.equal(record.routeCorrect, true);
+      assert.equal(record.model, "m");
+      assert.equal(record.reasoningEffort, "low");
     }
   } finally {
     fs.rmSync(bin, { recursive: true, force: true });

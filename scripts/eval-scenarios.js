@@ -6,8 +6,10 @@
  * 用法：
  *   node scripts/eval-scenarios.js --host claude --limit 5
  *   node scripts/eval-scenarios.js --host codex --id bug-diagnosis --repeat 3
+ *   node scripts/eval-scenarios.js --host claude --repeat 3 --out .unknowns/routing.jsonl --arm candidate
  *
  * --repeat N 对每个场景采样 N 次；全部命中为 PASS；全部有效但选路不一致为 UNSTABLE；宿主或回答格式异常为 FAIL。
+ * --out 逐个样本追加 JSONL，供 evals/eval-records.js 汇总。
  */
 
 const fs = require("node:fs");
@@ -19,7 +21,18 @@ const root = path.resolve(__dirname, "..");
 const scenariosPath = path.join(root, "evals/routing-scenarios.json");
 
 function parseArgs(argv) {
-  const opts = { host: "claude", limit: Infinity, id: null, repeat: 1, dryRun: false };
+  const opts = {
+    host: "claude",
+    limit: Infinity,
+    id: null,
+    repeat: 1,
+    dryRun: false,
+    out: null,
+    arm: "candidate",
+    runId: null,
+    model: null,
+    reasoningEffort: null,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--host") {
@@ -36,10 +49,20 @@ function parseArgs(argv) {
       if (arg === "--limit") opts.limit = value;
       else opts.repeat = value;
     } else if (arg === "--dry-run") opts.dryRun = true;
+    else if (arg === "--out" || arg === "--arm" || arg === "--run-id" || arg === "--model" || arg === "--reasoning") {
+      const value = argv[++i];
+      if (!value?.trim() || value.startsWith("--")) throw new Error(`${arg} requires a value`);
+      if (arg === "--out") opts.out = value;
+      else if (arg === "--arm") opts.arm = value;
+      else if (arg === "--run-id") opts.runId = value;
+      else if (arg === "--model") opts.model = value;
+      else opts.reasoningEffort = value;
+    }
     else if (arg === "-h" || arg === "--help") {
       console.log(
         "Usage: node scripts/eval-scenarios.js " +
-        "[--host claude|codex] [--limit N] [--id <id>] [--repeat N] [--dry-run]",
+        "[--host claude|codex] [--limit N] [--id <id>] [--repeat N] [--dry-run] " +
+        "[--out <jsonl>] [--arm <label>] [--run-id <id>] [--model <name>] [--reasoning <value>]",
       );
       process.exit(0);
     } else {
@@ -90,6 +113,60 @@ function selectedTarget(answer) {
   }
 }
 
+function buildSampleRecord({
+  runId,
+  arm,
+  host,
+  model,
+  reasoningEffort,
+  task,
+  attempt,
+  startedAt,
+  durationMs,
+  hostExitCode,
+  hostFailed,
+  expectedTarget,
+  target,
+  diagnostic,
+}) {
+  return {
+    schemaVersion: 1,
+    kind: "routing",
+    runId,
+    arm,
+    task,
+    attempt,
+    host,
+    model: model || null,
+    reasoningEffort: reasoningEffort || null,
+    startedAt,
+    durationMs,
+    hostExitCode,
+    hostFailed,
+    routeTarget: target,
+    routeExpected: expectedTarget,
+    routeCorrect: hostFailed ? null : target === expectedTarget,
+    status: hostFailed
+      ? "host-error"
+      : target === null
+        ? "invalid-answer"
+        : target === expectedTarget
+          ? "pass"
+          : "wrong-target",
+    diagnostic,
+    firstPass: null,
+    acceptancePass: null,
+    finalPass: null,
+    reworkCount: null,
+    invalidUserQuestions: null,
+    unexpectedFileChanges: null,
+    toolCalls: null,
+    inputTokens: null,
+    cachedInputTokens: null,
+    outputTokens: null,
+  };
+}
+
 function main() {
   let opts;
   try {
@@ -117,20 +194,52 @@ function main() {
     return;
   }
 
+  const runId = opts.runId || new Date().toISOString();
+  const outFile = opts.out ? path.resolve(process.cwd(), opts.out) : null;
+  if (outFile) fs.mkdirSync(path.dirname(outFile), { recursive: true });
+
   let passed = 0;
+  let recorded = 0;
   for (const scenario of list) {
     const evalPrompt = buildEvalPrompt(scenario);
     const expected = scenario.expectedTarget ?? "NONE";
     const samples = [];
     for (let i = 0; i < opts.repeat; i += 1) {
+      const startedAt = new Date().toISOString();
+      const start = Date.now();
       const { result, answer } = runHost(opts.host, evalPrompt);
+      const durationMs = Date.now() - start;
       const hostFailed = result.status !== 0 || Boolean(result.error);
+      const target = hostFailed ? null : selectedTarget(answer);
+      const diagnostic = (result.error?.message || result.stderr || "").trim().slice(0, 200);
       samples.push({
         status: result.status,
         hostFailed,
-        target: hostFailed ? null : selectedTarget(answer),
-        diagnostic: (result.error?.message || result.stderr || "").trim().slice(0, 200),
+        target,
+        diagnostic,
       });
+      if (outFile) {
+        fs.appendFileSync(
+          outFile,
+          `${JSON.stringify(buildSampleRecord({
+            runId,
+            arm: opts.arm,
+            host: opts.host,
+            model: opts.model,
+            reasoningEffort: opts.reasoningEffort,
+            task: scenario.id,
+            attempt: i + 1,
+            startedAt,
+            durationMs,
+            hostExitCode: Number.isInteger(result.status) ? result.status : null,
+            hostFailed,
+            expectedTarget: expected,
+            target,
+            diagnostic,
+          }))}\n`,
+        );
+        recorded += 1;
+      }
     }
     const targets = samples.map((sample) => sample.target);
     const ok = targets.every((target) => target === expected);
@@ -150,7 +259,9 @@ function main() {
     }
   }
   console.log(`\nSummary: ${passed}/${list.length} passed.`);
+  if (outFile) console.log(`Records: ${recorded} -> ${outFile}`);
   if (passed !== list.length) process.exitCode = 1;
 }
 
-main();
+if (require.main === module) main();
+module.exports = { parseArgs, buildEvalPrompt, selectedTarget, buildSampleRecord };

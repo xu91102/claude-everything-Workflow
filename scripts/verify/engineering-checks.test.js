@@ -8,6 +8,8 @@ const { test } = require("node:test");
 const { spawnSync } = require("node:child_process");
 const { scenario, acceptance } = require("../../evals/engineering");
 const { checkConcurrency } = require("../../evals/pool-check");
+const { validateRecord, summarizeRecords } = require("../../evals/eval-records");
+const { prepare } = require("../../evals/run-engineering");
 
 test("checkConcurrency catches fixed limits, serial and unbounded execution", async () => {
   // Simulate executors that always run two workers or ignore the limit entirely.
@@ -51,3 +53,41 @@ for (const id of ["export", "queue", "trace"]) {
     }
   });
 }
+
+test("eval records validate fields and summarize by arm", () => {
+  const base = {
+    schemaVersion: 1, kind: "first-pass", runId: "r1", arm: "baseline", task: "defaults",
+    attempt: 1, host: "claude", firstPass: true, acceptancePass: true, finalPass: true,
+    reworkCount: 0, invalidUserQuestions: 0, unexpectedFileChanges: 0, toolCalls: 3,
+    inputTokens: 100, cachedInputTokens: 50, outputTokens: 20, durationMs: 1000, routeCorrect: true,
+  };
+  assert.deepEqual(validateRecord(base), []);
+  assert.deepEqual(validateRecord({ ...base, attempt: 0 }), ["attempt must be a positive integer"]);
+  assert.deepEqual(validateRecord({ ...base, firstPass: "yes" }), ["firstPass must be a boolean or null"]);
+  const missingMetrics = { schemaVersion: 1, kind: "first-pass", runId: "r", arm: "a", task: "t", attempt: 1, host: "h" };
+  assert.ok(validateRecord(missingMetrics).some((error) => error.includes("firstPass is required")));
+  const summary = summarizeRecords([
+    base,
+    { ...base, arm: "candidate", firstPass: false, reworkCount: 1, inputTokens: 200 },
+    { ...base, attempt: 2 },
+  ]);
+  const [baseline, candidate] = summary;
+  assert.equal(baseline.samples, 2);
+  assert.deepEqual(baseline.firstPassRate, { passed: 2, total: 2, rate: 1 });
+  assert.deepEqual(candidate.firstPassRate, { passed: 0, total: 1, rate: 0 });
+  assert.equal(baseline.averageInputTokens.mean, 100);
+});
+
+test("run-engineering prepare writes the public snapshot only", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cew-engineering-runner-"));
+  const target = path.join(dir, "export-task");
+  try {
+    const data = prepare("export", target);
+    assert.equal(fs.existsSync(path.join(target, "prompt.txt")), true);
+    assert.equal(fs.existsSync(path.join(target, "snapshot.json")), true);
+    assert.equal(fs.readFileSync(path.join(target, data.unstaged), "utf8"), data.files[data.unstaged]);
+    assert.ok(!fs.readFileSync(path.join(target, "prompt.txt"), "utf8").includes("independent acceptance"));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
