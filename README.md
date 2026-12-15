@@ -177,7 +177,7 @@ npm run pack:dry-run
 
 `verify:upstream` checks the recorded capability mapping. `npx claude-everything-workflow verify` validates the published distribution. These checks cannot establish parity with the latest upstream version or prove an agent's effectiveness on real tasks.
 
-`test:scenarios` checks routing fixtures and the evaluator. Use `npm run eval:scenarios -- --dry-run` to preview the selection. Omitting `--dry-run` invokes a model. See the [first-pass comparison](evals/first-pass.md) for a separate exercise measuring generated code, rework and token usage.
+`test:scenarios` checks routing fixtures and the evaluator. Use `npm run eval:scenarios -- --dry-run` to preview the selection. Omitting `--dry-run` invokes a model; `--out <jsonl> --arm <name>` appends one record per sample. See the [first-pass comparison](evals/first-pass.md) for the metric fields and a separate exercise measuring generated code, rework and token usage. `npm run eval:engineering -- list` lists the multi-file delivery scenarios.
 
 For contributions, describe the problem and expected behavior, keep the change focused, and include the checks you actually ran. See the [Git rules](rules/05-git-workflow.md).
 

@@ -177,7 +177,7 @@ npm run pack:dry-run
 
 `verify:upstream` 检查已登记的上游能力映射。`npx claude-everything-workflow verify` 检查已发布的分发包。这些检查无法证明与最新上游能力相同或 Agent 在真实任务中的表现。
 
-`test:scenarios` 检查路由题库和评测脚本。`npm run eval:scenarios -- --dry-run` 仅预览，去掉 `--dry-run` 会调用模型。比较两版指令生成的代码、返工次数和 token 用量，见[首次交付质量对照](evals/first-pass.md)。
+`test:scenarios` 检查路由题库和评测脚本。`npm run eval:scenarios -- --dry-run` 仅预览，去掉 `--dry-run` 会调用模型；`--out <jsonl> --arm <名字>` 为每个样本追加一条记录。指标字段和比较两版指令生成的代码、返工次数及 token 用量的方法见[首次交付质量对照](evals/first-pass.md)。`npm run eval:engineering -- list` 列出多文件交付题。
 
 提交贡献时说明问题与预期行为，保持改动范围集中，并列出实际运行的检查。具体要求见 [Git 规则](rules/05-git-workflow.md)。
 
