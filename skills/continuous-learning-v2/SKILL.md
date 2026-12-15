@@ -13,7 +13,7 @@ version: 2.1.0
 - 配置或排查学习系统的自动观察 Hook。
 - 查看、审查、迁移 project/global instincts。
 - 判断 project instinct 是否应推广到 global。
-- 评估 instinct 是否应演化为 skill、rule 或 hook。
+- 评估 instinct 是否应优先下沉为目标项目的架构/类型/Lint/测试/CI 门禁，最后才考虑演化为 hook、rule 或 skill。
 
 其他 Hook 配置和一般知识学习问题不触发本 skill。
 
@@ -49,7 +49,7 @@ ${XDG_DATA_HOME:-~/.local/share}/ecc-homunculus/
 | `status --review` | 调用 `scripts/learning/review-confidence.js` 审查 project/global/legacy instincts |
 | `projects` | 调用 `scripts/learning/projects.js` 查看项目注册表 |
 | `promote --dry-run` | 调用 `scripts/learning/promote.js` 预览 project -> global |
-| `evolve` | 聚类 instinct，评估是否演化为 skill/rule/hook |
+| `evolve` | 聚类 instinct，按倒金字塔优先下沉硬门禁，其次 hook/rule/skill |
 | `prune` | 只清理人工标记删除、拒绝或归档的 instinct |
 
 ## 脚本入口

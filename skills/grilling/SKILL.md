@@ -10,6 +10,7 @@ Sharpen a plan, design, or task by resolving consequential user decisions withou
 ## Boundary
 
 - Do not ask for discoverable facts. Inspect files, documentation, logs, history, and tools first.
+- When an uncertainty is empirical (such as third-party API behavior, concurrency edge cases, or runtime performance) rather than a user preference, verify it with a minimal throwaway prototype or empirical probe instead of asking the user to guess.
 - Ask only about a user-owned decision whose alternatives materially change the result.
 - High risk alone does not trigger an interview. If high-risk work has a real unresolved user decision, resolve it and record `resume_target: spec-gate`.
 - Do not generate or approve a Spec, implement code, or own workflow continuation.

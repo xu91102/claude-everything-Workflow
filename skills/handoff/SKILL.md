@@ -13,14 +13,18 @@ Bridge one context window to a fresh session without copying the repository or m
   the same conversation at a phase boundary.
 - Create the handoff only when the user explicitly requests it or accepts a concrete handoff proposal.
   Ordinary language, `/handoff`, and `$handoff` are valid requests; do not require repeated invocation.
-- Resolve the operating system's temporary directory with the available runtime. Create a unique
-  private subdirectory with mode `0700`; fail closed if permissions cannot be enforced. Do not write
-  the handoff into the repository, tracker, home directory, or a guessed path.
+- Resolve the operating system's temporary directory with the available runtime and create a unique
+  private subdirectory accessible only to the current user; fail closed if isolation cannot be enforced
+  or verified. On POSIX, enforce mode `0700`. On Windows, create the subdirectory under the current user's
+  profile temp directory (`os.tmpdir()` / `%TEMP%`) and tighten ACLs via `icacls` (remove inheritance and
+  grant full control only to the current user) when shared temp locations are used. Do not write the
+  handoff into the repository, tracker, home directory, or a guessed path.
 
 ## Build the document
 
-Create one uniquely named Markdown file inside that private directory using exclusive creation, then
-enforce mode `0600` before content is written. Never overwrite or follow an existing path. Include:
+Create one uniquely named Markdown file inside that private directory using exclusive creation (`wx` /
+`O_CREAT | O_EXCL`) and restrict access to the current user before writing content (mode `0600` on POSIX;
+inherited user-only ACL on Windows). Never overwrite or follow an existing path. Include:
 
 1. current objective and intended next-session focus;
 2. completed work and current status;

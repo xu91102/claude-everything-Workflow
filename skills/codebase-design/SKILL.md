@@ -48,6 +48,11 @@ When the user explicitly requests an architecture-health audit, inspect high-chu
 shallow modules, pass-through layers, or leaked ordering/error invariants and report evidence-backed
 deepening candidates without modifying files.
 
+## Context & Rules Audit
+
+When auditing bloated `AGENTS.md`, rules, or project docs in a repository, follow the 4-step
+inventory, shift-left, and blinded ablation guide in [references/context-audit.md](references/context-audit.md).
+
 ## Output
 
 ```text

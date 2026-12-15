@@ -123,10 +123,15 @@ function checkPromotedImplementationRule() {
   const legacyManifest = JSON.parse(
     fs.readFileSync(path.join(sourceRoot, "scripts/legacy-common-rule-hashes.json"), "utf8"),
   );
-  assert.ok(
-    legacyManifest.files[filename].includes("83ea558be04af50d6f7f844d7e78aadc089da443b9eba58738e286b8b5345466"),
-    "v0.2.24 02-implementation.md hash must be recorded for Claude Code upgrades",
-  );
+  for (const [label, expectedHash] of [
+    ["v0.2.24", "83ea558be04af50d6f7f844d7e78aadc089da443b9eba58738e286b8b5345466"],
+    ["v0.2.27", "cd5662294fde605a492bae6d036de053751cd159790a1e50872d370c2ed6848f"],
+  ]) {
+    assert.ok(
+      legacyManifest.files[filename].includes(expectedHash),
+      `${label} 02-implementation.md hash must be recorded for Claude Code upgrades`,
+    );
+  }
 }
 
 function checkCodexImplementationRuleUpgrades() {

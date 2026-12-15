@@ -268,6 +268,17 @@
       "expectedLane": "pr",
       "requiredSignals": ["Ready for review", "PR"],
       "rationale": "用户明确要求推送分支并创建 PR 时，路由进入 skills/pr/SKILL.md。"
+    },
+    {
+      "id": "context-bloat-audit",
+      "category": "design",
+      "prompt": "我们仓库里的 AGENTS.md、rules 和历史文档越堆越多，帮我按三桶分类清理并把能自动化的规则左移进 Lint/CI",
+      "expectedTarget": "skills/codebase-design/SKILL.md",
+      "expectedReference": "skills/codebase-design/references/context-audit.md",
+      "referenceSignals": ["Inventory", "Shift-Left", "Blinded Ablation"],
+      "expectedLane": "design",
+      "requiredSignals": ["context-audit.md", "audit"],
+      "rationale": "仓库上下文与规则膨胀审计并入 codebase-design 的 context-audit.md 参考。"
     }
   ]
 }

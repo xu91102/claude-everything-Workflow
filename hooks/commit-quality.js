@@ -6,8 +6,9 @@
  * - 检查 staged 文件中的 console.log / debugger
  * - 校验 commit message 格式
  * - 检测硬编码密钥模式
+ * - 阻止通过 --no-verify / -n / core.hooksPath 绕过 Git Hook
  *
- * 退出码: 2 = 疑似密钥或扫描超限阻止提交, 0 = 继续（格式和调试代码仅警告）
+ * 退出码: 2 = 疑似密钥、绕过 Hook 或扫描超限阻止提交, 0 = 继续（格式和调试代码仅警告）
  */
 
 'use strict'
@@ -38,6 +39,52 @@ const SHELL_CONTROL_WORDS = new Set(['!'])
 const CONDITIONAL_OPEN = new Set(['if', 'while', 'until', 'for', 'case'])
 const CONDITIONAL_CLOSE = new Map([['fi', 'if'], ['done', 'loop'], ['esac', 'case']])
 const GIT_EXECUTABLE_REGEX = /^(?:.*[\\/])?git(?:\.exe)?$/i
+const COMMIT_VALUE_SHORT_OPTIONS = new Set(['F', 'C', 'c', 'm', 't'])
+const COMMIT_OPTIONAL_INLINE_SHORT_OPTIONS = new Set(['u', 'S'])
+const COMMIT_VALUE_LONG_OPTIONS = [
+    ['--message', 3], ['--file', 5], ['--reuse-message', 5], ['--reedit-message', 5],
+    ['--template', 4], ['--author', 4], ['--date', 4], ['--cleanup', 3],
+    ['--fixup', 5], ['--squash', 4], ['--trailer', 4], ['--pathspec-from-file', 13]
+]
+const NO_VERIFY_LONG_REGEX = /^--no-veri(?:f(?:y)?)?$/
+const VERIFY_LONG_REGEX = /^--veri(?:f(?:y)?)?$/
+
+function isCommitValueLongOption(arg) {
+    return COMMIT_VALUE_LONG_OPTIONS.some(
+        ([name, minLen]) => arg.length >= minLen && name.startsWith(arg)
+    )
+}
+
+function hasNoVerifyFlag(commitArgs) {
+    let noVerify = false
+    for (let i = 0; i < commitArgs.length; i++) {
+        const arg = commitArgs[i]
+        if (arg === '--') break
+        if (NO_VERIFY_LONG_REGEX.test(arg)) {
+            noVerify = true
+            continue
+        }
+        if (VERIFY_LONG_REGEX.test(arg)) {
+            noVerify = false
+            continue
+        }
+        if (isCommitValueLongOption(arg)) {
+            i += 1
+            continue
+        }
+        if (arg.startsWith('--') || !arg.startsWith('-') || arg.length < 2) continue
+        for (let j = 1; j < arg.length; j++) {
+            const flag = arg[j]
+            if (COMMIT_VALUE_SHORT_OPTIONS.has(flag)) {
+                if (j === arg.length - 1) i += 1
+                break
+            }
+            if (COMMIT_OPTIONAL_INLINE_SHORT_OPTIONS.has(flag)) break
+            if (flag === 'n') noVerify = true
+        }
+    }
+    return noVerify
+}
 
 function isWindowsPathSuffix(text) {
     return /(?:^|[\s;|&(])(?:[A-Za-z]:|\\\\)[^\s;|&()<>'"]*$/.test(text)
@@ -669,6 +716,7 @@ function parseLeadingCommandPrefix(tokens, baseVariables) {
 function parseGitCommand(tokens, startIdx) {
     const gitDirArgs = []
     const gitArgValues = []
+    let bypassesHooks = false
     let subIdx = startIdx + 1
     while (subIdx < tokens.length) {
         const token = tokens[subIdx]
@@ -698,6 +746,21 @@ function parseGitCommand(tokens, startIdx) {
             subIdx += 1
             continue
         }
+        if ((token === '-c' || token === '--config-env') && subIdx + 1 < tokens.length) {
+            if (/^core\.hookspath(?:=|$)/i.test(tokens[subIdx + 1])) bypassesHooks = true
+            subIdx += 2
+            continue
+        }
+        if (token.startsWith('-c') && token.length > 2) {
+            if (/^core\.hookspath(?:=|$)/i.test(token.slice(2))) bypassesHooks = true
+            subIdx += 1
+            continue
+        }
+        if (token.startsWith('--config-env=')) {
+            if (/^core\.hookspath(?:=|$)/i.test(token.slice('--config-env='.length))) bypassesHooks = true
+            subIdx += 1
+            continue
+        }
         if (GIT_OPTIONS_WITH_ARG.has(token)) {
             subIdx += 2
             continue
@@ -708,7 +771,7 @@ function parseGitCommand(tokens, startIdx) {
         }
         break
     }
-    return { subcommand: tokens[subIdx], subIdx, gitDirArgs, gitArgValues }
+    return { subcommand: tokens[subIdx], subIdx, gitDirArgs, gitArgValues, bypassesHooks }
 }
 
 function parseCdTarget(tokens, startIdx) {
@@ -919,7 +982,7 @@ function* walkShellCommands(segments, scope, analysis, depth) {
         }
         if (!GIT_EXECUTABLE_REGEX.test(executable)) continue
 
-        const { subcommand, subIdx, gitDirArgs, gitArgValues } = parseGitCommand(tokens, idx)
+        const { subcommand, subIdx, gitDirArgs, gitArgValues, bypassesHooks } = parseGitCommand(tokens, idx)
         if ((subcommand === 'add' || subcommand === 'stage' || subcommand === 'rm') &&
             !tokens.slice(subIdx + 1).some(arg => arg === '-n' || arg === '--dry-run')) {
             scope.directory = { ...activeDir, hasPriorStagingMutation: true }
@@ -930,6 +993,7 @@ function* walkShellCommands(segments, scope, analysis, depth) {
             for (const [name, variable] of Object.entries(variables)) {
                 gitEnv[name] = variable.exported ? variable.value : null
             }
+            const commitArgs = tokens.slice(subIdx + 1)
             yield {
                 gitDirArgs,
                 gitEnv,
@@ -938,7 +1002,9 @@ function* walkShellCommands(segments, scope, analysis, depth) {
                 cdDir: activeDir.dir !== analysis.initialCwd ? activeDir.dir : null,
                 unresolvedCd: activeDir.unresolved,
                 hasPriorStagingMutation: Boolean(activeDir.hasPriorStagingMutation),
-                message: extractCommitMessage(tokens.slice(subIdx + 1))
+                noVerify: hasNoVerifyFlag(commitArgs),
+                bypassesHooks,
+                message: extractCommitMessage(commitArgs)
             }
         }
     }
@@ -1125,12 +1191,23 @@ function run(raw, options = {}) {
     let shouldBlock = false
     let warnedStaging = false
     let incomplete = false
+    let hookBypassed = false
+    let secretBlocked = false
     const scanCache = new Map()
 
     for (const commitInvocation of gitCommitInvocations(command, baseCwd)) {
         if (commitInvocation.analysisWarning) {
             warnings.push(`[Hook] 无法检查暂存区（${commitInvocation.analysisWarning}）。`)
             continue
+        }
+        if (commitInvocation.noVerify || commitInvocation.bypassesHooks) {
+            const via = [
+                commitInvocation.noVerify ? '--no-verify / -n' : '',
+                commitInvocation.bypassesHooks ? 'core.hooksPath' : ''
+            ].filter(Boolean).join(' / ')
+            warnings.push(`[Hook] 禁止通过 ${via} 绕过 Git Hook；请移除相关参数后重试。`)
+            shouldBlock = true
+            hookBypassed = true
         }
         if (commitInvocation.message !== null && !COMMIT_MSG_REGEX.test(commitInvocation.message)) {
             warnings.push(
@@ -1158,8 +1235,11 @@ function run(raw, options = {}) {
             scanCache.set(cacheKey, scan)
             warnings.push(...scan.warnings)
         }
-        if (scan.shouldBlock) shouldBlock = true
-        if (scan.incomplete) incomplete = true
+        if (scan.shouldBlock) {
+            shouldBlock = true
+            if (scan.incomplete) incomplete = true
+            else secretBlocked = true
+        }
         if (scan.inheritedFixture && !isStandaloneIndexCommit(command)) {
             warnings.push('[Hook] 合并检查只验证了当前暂存区，请先单独暂存，再单独执行 git commit --no-edit 或 git commit -m 加静态消息。')
             shouldBlock = incomplete = true
@@ -1169,8 +1249,11 @@ function run(raw, options = {}) {
     if (warnings.length === 0) return { exitCode: 0 }
     const stderr = warnings.join('\n') + '\n'
     if (shouldBlock) {
-        const reason = incomplete ? '请在完整检查暂存区后重试' : '请移除密钥后重试'
-        return { exitCode: 2, stderr: stderr + `[Hook] 提交被阻止: ${reason}\n` }
+        const reasons = []
+        if (hookBypassed) reasons.push('移除 --no-verify/-n 或 core.hooksPath 覆盖')
+        if (secretBlocked) reasons.push('移除密钥')
+        if (incomplete) reasons.push('完整检查暂存区')
+        return { exitCode: 2, stderr: stderr + `[Hook] 提交被阻止: 请${reasons.join('并')}后重试\n` }
     }
     return { exitCode: 0, stderr }
 }

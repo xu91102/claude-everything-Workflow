@@ -643,3 +643,63 @@ test("command substitution, nested subshells, heredoc messages, wrappers, and Wi
   assert.equal(localClean.exitCode, 0);
   assert.equal(localClean.stderr, undefined);
 });
+
+test("blocks git commit hook bypass flags while allowing literal arguments and --verify overrides", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cew-cq-noverify-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const repo = initRepo(root, "repo");
+  fs.writeFileSync(path.join(repo, "app.js"), "exports.ok = true;\n");
+  git(repo, "add", "app.js");
+
+  for (const blockedCmd of [
+    "git commit --no-verify -m 'feat: skip'",
+    "git commit -n -m 'feat: skip'",
+    "git commit -an -m 'feat: skip'",
+    "git commit -nm 'feat: skip'",
+    "git commit -on -m 'feat: skip'",
+    "git commit -o -n -m 'feat: skip'",
+    "git commit -u -n -m 'feat: skip'",
+    "git commit -S -n -m 'feat: skip'",
+    "git commit --no-verif -m 'feat: skip'",
+    "git -c core.hooksPath=/dev/null commit -m 'feat: skip'",
+    "git -c core.hooksPath commit -m 'feat: skip'",
+    "git -cCore.HooksPath=/dev/null commit -m 'feat: skip'",
+    "git -cCore.HooksPath commit -m 'feat: skip'",
+    "git --config-env=core.hooksPath=EMPTY commit -m 'feat: skip'",
+  ]) {
+    const res = run(payload(blockedCmd), { cwd: repo });
+    assert.equal(res.exitCode, 2, blockedCmd);
+    assert.match(res.stderr, /禁止通过 .* 绕过 Git Hook/, blockedCmd);
+  }
+
+  for (const allowedCmd of [
+    "git commit --no-verify --verify -m 'feat: keep'",
+    "git commit --no-verify --verif -m 'feat: keep'",
+    "git commit --mess -n -m 'feat: body'",
+    "git commit --fil -n -m 'feat: body'",
+    "git commit --cleanup -n -m 'feat: body'",
+    "git commit -uno -m 'feat: ok'",
+    "git commit -Skeyid -m 'feat: ok'",
+    "git commit -m '--no-verify' -m 'feat: body'",
+    "git commit -mn",
+    "git commit -m 'feat: literal' -- --no-verify",
+  ]) {
+    const res = run(payload(allowedCmd), { cwd: repo });
+    assert.equal(res.exitCode, 0, allowedCmd);
+  }
+
+  const agAdapter = require("../../hooks/runtime/antigravity-pre-tool");
+  const prevProfile = process.env.ECC_HOOK_PROFILE;
+  process.env.ECC_HOOK_PROFILE = "standard";
+  try {
+    const agRes = agAdapter.run(JSON.stringify({
+      cwd: repo,
+      toolCall: { name: "run_command", args: { CommandLine: "git commit --no-verify -m 'feat: ag'" } },
+    }));
+    assert.equal(agRes.decision, "deny");
+    assert.match(agRes.reason, /绕过 Git Hook/);
+  } finally {
+    if (prevProfile === undefined) delete process.env.ECC_HOOK_PROFILE;
+    else process.env.ECC_HOOK_PROFILE = prevProfile;
+  }
+});
