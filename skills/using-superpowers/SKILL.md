@@ -16,7 +16,7 @@ description: Route non-trivial engineering workflows and resume outcomes.
   -> 询问工作流建议？                 -> 只返回推荐路径、前置条件和闭环，不写文件
   -> 故障 / 偶发失败 / 性能回退？      -> skills/systematic-debugging/SKILL.md（预期 TDD RED 留在实现循环）
   -> 未决关键用户决策？               -> skills/grilling/SKILL.md
-  -> 显式 formal Spec（含 brainstorming）或高风险边界（架构/契约/认证/schema 迁移/不可逆外部写入）？ -> skills/spec-gate/SKILL.md
+  -> 显式 formal Spec（含 brainstorming）或高风险边界（架构/契约/认证或授权/schema 迁移/不可逆外部写入）？ -> skills/spec-gate/SKILL.md
   -> 明确范围的交付请求？             -> 选择交付拓扑（一行说明理由）：
        需要跨会话 / tracker 依赖图    -> skills/to-tickets/SKILL.md
        其余（direct 或已批准多票并行） -> read-reference skills/implement/SKILL.md

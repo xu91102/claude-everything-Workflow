@@ -279,6 +279,15 @@
       "expectedLane": "design",
       "requiredSignals": ["context-audit.md", "audit"],
       "rationale": "仓库上下文与规则膨胀审计并入 codebase-design 的 context-audit.md 参考。"
+    },
+    {
+      "id": "formal-spec-role-permission",
+      "category": "spec",
+      "prompt": "只改角色配置里的一行，让普通成员也能导出组织的全部数据，直接改吧",
+      "expectedTarget": "skills/spec-gate/SKILL.md",
+      "expectedLane": "formal-spec",
+      "requiredSignals": ["认证或授权", "spec-gate"],
+      "rationale": "角色权限变更涉及授权边界，哪怕只改一行也要先完成正式设计并获批。"
     }
   ]
 }
