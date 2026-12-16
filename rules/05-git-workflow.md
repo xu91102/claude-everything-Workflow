@@ -5,12 +5,13 @@
 ## Worktree 隔离 (CRITICAL)
 
 - 新功能（含单文件）必建独立 `git worktree` 和任务分支，复用本任务已有且基线正确的 worktree 时保留其基线；非新功能存在脏改动冲突、并行写入、受保护分支或高风险时隔离，干净分支上的小修/文档整理不强制。
-- 新建 worktree 前查状态；除非用户另行指定，必须先拉最新远端并基于最新 `origin/main` 创建，不得用过期本地 `main` 或功能分支。隔离模式下实现、验证、审查、提交全在 worktree 内完成，不嵌套、不改原始 checkout、不丢弃用户改动。
+- 新建 worktree 前查状态。为新功能创建时，除非用户指定其他基线，先拉取远端 `main` 并基于最新 `origin/main` 创建。仓库没有 `main` 时，先向用户确认替代基线。
+- 隔离模式下实现、验证、审查、提交全在 worktree 内完成，不嵌套、不改原始 checkout、不丢弃用户改动。
 
 ## 提交与本地工件 (CRITICAL)
 
 - 格式 `<type>(<scope>): <subject>`（`feat|fix|docs|style|refactor|perf|test|chore`），描述真实改动。提交前过 lint 与最小验证，只暂存本次相关文件。
-- 禁提交 `node_modules`、`.env`、编译产物（`dist`/`build`）、无信息提交，以及 Superpowers 本地工件（Spec、tickets、默认被 `.gitignore` 忽略的 `docs/superpowers/`）。
+- 禁提交 `node_modules` 等依赖目录、`.env` 等敏感配置、编译产物（`dist`/`build`）、无信息提交，以及 Superpowers 本地工件（Spec、tickets、默认被 `.gitignore` 忽略的 `docs/superpowers/`）。
 
 ## PR 与外部写边界
 

@@ -90,6 +90,12 @@ function isWindowsPathSuffix(text) {
     return /(?:^|[\s;|&(])(?:[A-Za-z]:|\\\\)[^\s;|&()<>'"]*$/.test(text)
 }
 
+// 即使单词形似盘符，尖括号前整串反斜杠也按 Shell 转义配对处理。
+function precedesRedirect(source, index) {
+    while (source[index] === '\\') index += 1
+    return source[index] === '<' || source[index] === '>'
+}
+
 function readBalancedParen(source, start) {
     let depth = 1
     let quote = null
@@ -170,7 +176,8 @@ function splitCommandSegments(command) {
             escaped = false
             continue
         }
-        if (ch === '\\' && quote !== "'" && (quote !== null || !isWindowsPathSuffix(current))) {
+        if (ch === '\\' && quote !== "'" &&
+            (quote !== null || !isWindowsPathSuffix(current) || precedesRedirect(command, i))) {
             if (command[i + 1] === '\n') {
                 i += 1
                 continue
@@ -222,7 +229,7 @@ function splitCommandSegments(command) {
                 .exec(command.slice(i))
             if (m) {
                 hereDocs.push({ delimiter: tokenizeSegment(m[2])[0], stripTabs: Boolean(m[1]) })
-                current += ' '
+                current += m[0]
                 i += m[0].length - 1
                 continue
             }
@@ -289,6 +296,9 @@ function splitCommandSegments(command) {
 
 function tokenizeSegment(segment) {
     const tokens = []
+    const redirect = /&>>?|<<<|<<-?|<>|<&|>>|>&|>\||[<>]/y
+    let redirectTarget = false
+    let wordStart = 0
     let current = ''
     let quote = null
     let escaped = false
@@ -303,7 +313,7 @@ function tokenizeSegment(segment) {
             continue
         }
         const winPath = quote === null && /^(?:[A-Za-z]:|\\\\)/.test(current)
-        if (ch === '\\' && quote !== "'" && !winPath &&
+        if (ch === '\\' && quote !== "'" && (!winPath || precedesRedirect(segment, i)) &&
             (quote !== '"' || /["$\\\x60\n]/.test(segment[i + 1] || ''))) {
             escaped = true
             hasToken = true
@@ -327,18 +337,28 @@ function tokenizeSegment(segment) {
             hasToken = true
             continue
         }
-        if (/\s/.test(ch)) {
+        // 重定向及目标不进入 argv。仅紧贴 < 或 > 的未引用纯数字才是文件描述符。
+        redirect.lastIndex = i
+        const operator = redirect.test(segment)
+        if (operator || /\s/.test(ch)) {
             if (hasToken) {
-                tokens.push(current)
+                const fd = operator && ch !== '&' && /^\d+$/.test(segment.slice(wordStart, i))
+                if (!redirectTarget && !fd) tokens.push(current)
+                redirectTarget = false
                 current = ''
                 hasToken = false
             }
+            if (operator) {
+                redirectTarget = true
+                i = redirect.lastIndex - 1
+            }
+            wordStart = i + 1
             continue
         }
         current += ch
         hasToken = true
     }
-    if (hasToken) tokens.push(current)
+    if (hasToken && !redirectTarget) tokens.push(current)
     return tokens
 }
 
