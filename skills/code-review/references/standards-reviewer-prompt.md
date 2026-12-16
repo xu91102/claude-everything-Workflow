@@ -36,6 +36,16 @@ risk.
 - **Middle Man**: a layer only delegates without adding policy or simplification; remove it.
 - **Refused Bequest**: an inheritor rejects most inherited behavior; prefer composition.
 
+## AI slop & diff hygiene
+
+Flag generated clutter that degrades maintainability or hides real behavior:
+
+- **Restating comments**: comments that merely paraphrase what the code does instead of explaining non-obvious constraints or invariants; remove them.
+- **Single-use pass-through wrappers**: helper functions or classes with one caller that hide no policy or invariant; inline them.
+- **Speculative defensive branches**: unreachable fallback paths, redundant null guards, or broad `try/catch` blocks that mask real failures; simplify and fail visibly.
+- **Hollow mock tests**: tests that mirror implementation details or assert only mock wiring while real behavior can break; test public observable behavior.
+- **Verbose boilerplate**: AI-style filler in error messages, docs, or PR text; compress to direct technical facts.
+
 Return:
 
 ```text

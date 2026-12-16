@@ -470,6 +470,10 @@ test("command substitution, nested subshells, heredoc messages, wrappers, and Wi
   assert.equal(cfgSub.exitCode, 2);
   assert.match(cfgSub.stderr, /s\.js:1/);
 
+  const redirected = run(payload("git -C inner>log commit -m 'feat: c' 2>&1"), { cwd: repo });
+  assert.equal(redirected.exitCode, 2);
+  assert.match(redirected.stderr, /s\.js:1/);
+
   // Bare nested subshells ((cd inner); git commit) must not be dropped as arithmetic.
   const nested = run(payload('((cd inner); git commit -m "feat: nested")'), { cwd: repo });
   assert.equal(nested.exitCode, 0);
@@ -499,6 +503,10 @@ test("command substitution, nested subshells, heredoc messages, wrappers, and Wi
   assert.equal(winCd.cdDir, "C:\\Users\\dev\\repo");
   const winC = extractGitCommitInvocation('git -C C:\\Users\\dev\\repo commit -m "feat: winc"');
   assert.deepEqual(winC.gitDirArgs, ["-C", "C:\\Users\\dev\\repo"]);
+  const mixed = extractGitCommitInvocation('git -C "C:\\Program Files"\\repo commit -m "feat: mixed"');
+  assert.deepEqual(mixed.gitDirArgs, ["-C", "C:\\Program Files\\repo"]);
+  const escapedSpace = extractGitCommitInvocation('git -C "Project x:"\\ dir commit -m "feat: space"');
+  assert.deepEqual(escapedSpace.gitDirArgs, ["-C", "Project x: dir"]);
   const winExe = extractGitCommitInvocation('"C:\\Program Files\\Git\\cmd\\git.exe" commit -m "feat: exe"');
   assert.ok(winExe);
   assert.equal(winExe.message, "feat: exe");
@@ -642,4 +650,111 @@ test("command substitution, nested subshells, heredoc messages, wrappers, and Wi
   );
   assert.equal(localClean.exitCode, 0);
   assert.equal(localClean.stderr, undefined);
+});
+
+test("shell redirections separate Git arguments without turning filenames into flags", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cew-cq-redirect-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const repo = initRepo(root, "repo");
+
+  for (const command of [
+    "git commit -m 'fix: test' --no-verify</dev/null",
+    "git commit -m 'fix: test' --no-verify>>'build log' 2>&1",
+    "git commit --no-verify> --verify -m 'fix: test'",
+    "git 2>errors commit --no-veri&>out -m 'fix: test'",
+    "git commit --no-verify<<<'input' -m 'fix: test'",
+    "git commit -m '2'>log --no-verify",
+    "git commit -m x:\\> --no-verify",
+    "git commit -m x:\\< --no-verify",
+    "git commit -m x:\\\\>&2 --no-verify",
+    "git commit -m x:\\\\\\> --no-verify",
+  ]) {
+    const result = run(payload(command), { cwd: repo });
+    assert.equal(result.exitCode, 2, command);
+    assert.match(result.stderr, /绕过 Git Hook/, command);
+  }
+
+  for (const command of [
+    "git commit -n --verify>log -m 'fix: test'",
+    "git commit -m 'fix: test' > --no-verify 2> '-n'",
+    "git commit -m 2>errors --no-verify",
+    "git commit -m 12>&2 --no-verify",
+    "git commit -m 2<<'END' --no-verify\ninput\nEND",
+    "git commit -m 'fix: test' -- --no-verify>log",
+  ]) {
+    const invocation = extractGitCommitInvocation(command);
+    assert.equal(invocation.noVerify, false, command);
+    assert.equal(run(payload(command), { cwd: repo }).exitCode, 0, command);
+  }
+
+  for (const message of ["'fix: a>b<c'", '"fix: a>b<c"', "fix:\\ a\\>b\\<c"]) {
+    const invocation = extractGitCommitInvocation("git commit -m " + message + ">out");
+    assert.equal(invocation.message, "fix: a>b<c");
+  }
+  const windows = extractGitCommitInvocation("git -C C:\\src\\repo>out commit -m x:\\>");
+  assert.deepEqual(windows.gitDirArgs, ["-C", "C:\\src\\repo"]);
+  assert.equal(windows.message, "x:>");
+  const rootDir = extractGitCommitInvocation("git -C C:\\\\>&2 commit -m x:\\\\\\>");
+  assert.deepEqual(rootDir.gitDirArgs, ["-C", "C:\\"]);
+  assert.equal(rootDir.message, "x:\\>");
+});
+
+test("blocks git commit hook bypass flags while allowing literal arguments and --verify overrides", (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "cew-cq-noverify-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const repo = initRepo(root, "repo");
+  fs.writeFileSync(path.join(repo, "app.js"), "exports.ok = true;\n");
+  git(repo, "add", "app.js");
+
+  for (const blockedCmd of [
+    "git commit --no-verify -m 'feat: skip'",
+    "git commit -n -m 'feat: skip'",
+    "git commit -an -m 'feat: skip'",
+    "git commit -nm 'feat: skip'",
+    "git commit -on -m 'feat: skip'",
+    "git commit -o -n -m 'feat: skip'",
+    "git commit -u -n -m 'feat: skip'",
+    "git commit -S -n -m 'feat: skip'",
+    "git commit --no-verif -m 'feat: skip'",
+    "git -c core.hooksPath=/dev/null commit -m 'feat: skip'",
+    "git -c core.hooksPath commit -m 'feat: skip'",
+    "git -cCore.HooksPath=/dev/null commit -m 'feat: skip'",
+    "git -cCore.HooksPath commit -m 'feat: skip'",
+    "git --config-env=core.hooksPath=EMPTY commit -m 'feat: skip'",
+  ]) {
+    const res = run(payload(blockedCmd), { cwd: repo });
+    assert.equal(res.exitCode, 2, blockedCmd);
+    assert.match(res.stderr, /禁止通过 .* 绕过 Git Hook/, blockedCmd);
+  }
+
+  for (const allowedCmd of [
+    "git commit --no-verify --verify -m 'feat: keep'",
+    "git commit --no-verify --verif -m 'feat: keep'",
+    "git commit --mess -n -m 'feat: body'",
+    "git commit --fil -n -m 'feat: body'",
+    "git commit --cleanup -n -m 'feat: body'",
+    "git commit -uno -m 'feat: ok'",
+    "git commit -Skeyid -m 'feat: ok'",
+    "git commit -m '--no-verify' -m 'feat: body'",
+    "git commit -mn",
+    "git commit -m 'feat: literal' -- --no-verify",
+  ]) {
+    const res = run(payload(allowedCmd), { cwd: repo });
+    assert.equal(res.exitCode, 0, allowedCmd);
+  }
+
+  const agAdapter = require("../../hooks/runtime/antigravity-pre-tool");
+  const prevProfile = process.env.ECC_HOOK_PROFILE;
+  process.env.ECC_HOOK_PROFILE = "standard";
+  try {
+    const agRes = agAdapter.run(JSON.stringify({
+      cwd: repo,
+      toolCall: { name: "run_command", args: { CommandLine: "git commit --no-verify -m 'feat: ag'" } },
+    }));
+    assert.equal(agRes.decision, "deny");
+    assert.match(agRes.reason, /绕过 Git Hook/);
+  } finally {
+    if (prevProfile === undefined) delete process.env.ECC_HOOK_PROFILE;
+    else process.env.ECC_HOOK_PROFILE = prevProfile;
+  }
 });

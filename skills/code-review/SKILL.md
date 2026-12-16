@@ -63,3 +63,5 @@ Do not merge or rerank findings across axes. Include checks not run and remainin
 Fix Critical/Important findings before completion. Recheck affected axes against the same base and updated
 package; rerun both when scope, shared behavior or review assumptions change. Reuse checks whose relevant
 inputs are unchanged. A task's complete acceptance and required verification remain completion gates.
+When the same defect class recurs in a repository, recommend pushing the guardrail down into types, lint
+rules, tests, or CI checks instead of adding more prose rules.
