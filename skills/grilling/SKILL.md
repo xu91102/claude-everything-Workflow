@@ -1,19 +1,15 @@
 ---
 name: grilling
-description: Resolve consequential user decisions one question at a time.
+description: Challenge a plan or clarify consequential user decisions one question at a time.
 ---
 
 # Grilling
 
-Sharpen a plan, design, or task by resolving consequential user decisions without becoming a universal workflow gate.
-
 ## Boundary
 
-- Do not ask for discoverable facts. Inspect files, documentation, logs, history, and tools first.
-- When an uncertainty is empirical (such as third-party API behavior, concurrency edge cases, or runtime performance) rather than a user preference, verify it with a minimal throwaway prototype or empirical probe instead of asking the user to guess.
-- Ask only about a user-owned decision whose alternatives materially change the result.
-- High risk alone does not trigger an interview. If high-risk work has a real unresolved user decision, resolve it and record `resume_target: spec-gate`.
-- Do not generate or approve a Spec, implement code, or own workflow continuation.
+- Check relevant decisions, code, docs, logs and history first. Resolve empirical unknowns with the smallest authorized read-only probe or in-memory prototype. If blocked, report the gap and its impact. Never ask the user to guess technical facts.
+- Ask only about user intent or decisions that materially affect the goal, scope, architecture or acceptance. Handle reversible implementation details yourself. High risk alone does not trigger an interview.
+- Stay read-only. Do not generate or approve a Spec, implement code or own workflow continuation.
 
 ## Existing Confirmed Handoff
 
@@ -23,37 +19,30 @@ Reopen one decision only when its recorded reversal evidence appears or an under
 
 ## Interview Loop
 
-Track the decision tree, resolved branches, delegated defaults, rejected alternatives, and remaining consequential branches.
+Address the most consequential gap. Skip settled points. Ask at most one question per turn and wait for the answer before opening another branch.
 
-Ask one question per turn. Each turn must:
+| Gap | Response |
+| --- | --- |
+| Unclear intent | Ask an open-ended question in the user's words about the pain, motivation or what would count as failure. Give no options, example answers or recommendations. Avoid assuming an experience. If context strongly suggests the goal, first state it in one tentative sentence for correction. |
+| Questionable premise | Point out the specific conflict, blind spot or untested assumption that could change the plan. Distinguish evidence from inference. Check whether the feature is needed and agree on the problem before discussing solutions. |
+| Clear goal, open value | Ask directly for the missing user constraint (such as a budget cap) without suggesting values, ranges or tiers. |
+| Clear goal, finite user choice | Only compare options when real, mutually exclusive alternatives exist. Present two or three viable choices with trade-offs, a recommendation, rationale and reversal evidence. Mark recommendations based on weak evidence as tentative. If only one path is viable, recommend it directly and explain why. |
 
-1. Explain why the decision changes the result.
-2. Present two or three mutually exclusive options.
-3. Give a recommended answer and concise rationale.
-4. State the reversal evidence that would change the recommendation.
+Reassess after each answer or new fact. Prune irrelevant branches and return to open discovery if the goal becomes unclear. For difficult cases, see [interview examples](references/interview-examples.md).
 
-Mark weak-evidence recommendations as tentative. Wait for the user's answer before opening another branch.
-
-After each answer:
-
-- prune irrelevant branches;
-- accept a rejected recommendation without repeated persuasion;
-- when the user says “you decide,” adopt the recommended default and mark it delegated;
-- record reversal evidence for the accepted choice, not only the original recommendation;
-- show the smallest conflict when an answer contradicts a confirmed decision;
-- stop immediately and list unresolved decisions when the user ends the session.
+- Accept the user's choice without repeated persuasion. Record what would reopen the accepted choice, even when it differs from the recommendation.
+- On “you decide,” adopt the recommended default for that choice only and mark it delegated. Keep the prior recommendation unless new evidence invalidates it. If none exists, justify the default you choose. Silence grants nothing.
+- If the user ends the session, stop and list unresolved decisions.
 
 ## Modes
 
 ### Inline uncertainty mode
 
-Use when the central router finds a consequential decision blocking the shortest safe path. Ask only the highest-value unresolved question and stop as soon as the answer is sufficient.
-
-For a low-risk task, return the handoff for direct or narrow-process routing. For high-risk/formal work, preserve its prior classification and use `resume_target: spec-gate`; do not call Spec Gate directly.
+Resolve only the router's blocking decision. As soon as it is settled or delegated, return the handoff without another confirmation.
 
 ### Explicit grilling session
 
-Use when the user says grill me or asks to challenge a plan, design, decision, or idea. Walk the consequential decision tree until branches are resolved or delegated, then use the shared-understanding gate.
+When asked to “grill me” or challenge an idea, follow consequential branches until resolved or delegated. At the shared-understanding gate, briefly summarize the goal, scope, exclusions, decisions, acceptance criteria and remaining risks. Ask for confirmation and wait. Confirmation establishes understanding only. It grants no Spec approval or permission to implement or publish.
 
 ## Handoff
 
@@ -74,10 +63,4 @@ Rejected alternatives:
 Remaining risks:
 ```
 
-Use `resume_target: spec-gate` only when the router already classified the task as high-risk/formal. Do not invent a high-risk classification during handoff formatting.
-
-For an explicit session, ask whether shared understanding has been reached. Do not act, write files, or enter implementation before confirmation. Inline mode may return without an extra confirmation gate when the blocking decision is resolved.
-
-After exit, return to `skills/using-superpowers/SKILL.md` for routing. Inline clarification after
-`BLOCKED_BY_UNRESOLVED_DECISION` returns the resolved decision and updated handoff to the router for a new
-Spec Gate call; it does not resume incomplete drafting or approve the Spec.
+Return to `skills/using-superpowers/SKILL.md` with the router's original classification. Low-risk work returns for direct or narrow routing. Set `resume_target: spec-gate` exactly when classified high-risk/formal. After `BLOCKED_BY_UNRESOLVED_DECISION`, return the resolved decision and updated handoff for a fresh Spec Gate call. Never call Spec Gate directly, resume incomplete drafting or approve the Spec.

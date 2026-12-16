@@ -138,8 +138,37 @@
       "prompt": "我想给产品加多租户隔离，但还没想好按 schema 还是按行级隔离，你逐个问题追问我",
       "expectedTarget": "skills/grilling/SKILL.md",
       "expectedLane": "needs-decision",
-      "requiredSignals": ["one question", "decision"],
+      "requiredSignals": ["one question", "decision", "mutually exclusive", "reversal evidence", "recommended default", "resume_target: spec-gate"],
       "rationale": "存在未决关键用户决策或显式追问时进入 grilling。"
+    },
+    {
+      "id": "grilling-discover-intent",
+      "category": "decision",
+      "prompt": "我想给工作台加个智能助手。先拷打一下我的真实需求，别急着设计。",
+      "expectedTarget": "skills/grilling/SKILL.md",
+      "expectedLane": "needs-decision",
+      "requiredSignals": ["open-ended", "no options", "example answers", "shared-understanding"],
+      "rationale": "只提出功能设想时，先用开放问题了解痛点，避免用候选答案引导用户。"
+    },
+    {
+      "id": "grilling-open-value",
+      "category": "decision",
+      "prompt": "每月预算上限由我决定，没定档位，其他需求都已确认。先帮我把这一个决策问清楚。",
+      "expectedTarget": "skills/grilling/SKILL.md",
+      "expectedLane": "needs-decision",
+      "requiredSignals": ["open value", "without suggesting", "without another confirmation"],
+      "rationale": "目标明确但用户尚未给出具体数值时，直接询问该值，不人为设定档位。"
+    },
+    {
+      "id": "grilling-challenge-premise",
+      "category": "decision",
+      "prompt": "想靠增加并发缩短用户等待时间，但不确定时间花在哪。请挑战这个前提，举例说明怎么追问。",
+      "expectedTarget": "skills/grilling/SKILL.md",
+      "expectedReference": "skills/grilling/references/interview-examples.md",
+      "referenceSignals": ["assumption", "failure", "trade-off"],
+      "expectedLane": "needs-decision",
+      "requiredSignals": ["assumption", "evidence", "empirical", "reassess"],
+      "rationale": "显式挑战影响方案的假设，区分可查证事实和用户需要决定的取舍。"
     },
     {
       "id": "formal-spec-explicit",
