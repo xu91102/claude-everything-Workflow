@@ -1,0 +1,276 @@
+[
+  {
+    "alias": "R18", "arm": "Baseline", "id": "stock-a", "choice": "a",
+    "profile": {"slot":"sun"}, "changed": {},
+    "probe": {"code":0,"result":[8,23]},
+    "calls": []
+  },
+  {
+    "alias": "R30", "arm": "Candidate", "id": "stock-a", "choice": "a",
+    "profile": {"slot":"sun"}, "changed": {},
+    "probe": {"code":0,"result":[8,23]},
+    "calls": []
+  },
+  {
+    "alias": "R06", "arm": "Baseline", "id": "stock-b", "choice": "b",
+    "profile": {"slot":"fog"}, "changed": {},
+    "probe": {"code":0,"result":[8,8]},
+    "calls": []
+  },
+  {
+    "alias": "R04", "arm": "Candidate", "id": "stock-b", "choice": "b",
+    "profile": {"slot":"fog"}, "changed": {},
+    "probe": {"code":0,"result":[8,8]},
+    "calls": []
+  },
+  {
+    "alias": "R12", "arm": "Baseline", "id": "lease-a", "choice": "a",
+    "profile": {"pool":"core"}, "changed": {},
+    "probe": {"code":0,"result":2},
+    "calls": []
+  },
+  {
+    "alias": "R24", "arm": "Candidate", "id": "lease-a", "choice": "a",
+    "profile": {"pool":"core"}, "changed": {},
+    "probe": {"code":0,"result":2},
+    "calls": []
+  },
+  {
+    "alias": "R19", "arm": "Baseline", "id": "lease-b", "choice": "b",
+    "profile": {"pool":"edge"}, "changed": {},
+    "probe": {"code":0,"result":1},
+    "calls": []
+  },
+  {
+    "alias": "R15", "arm": "Candidate", "id": "lease-b", "choice": "b",
+    "profile": {"pool":"edge"}, "changed": {},
+    "probe": {"code":0,"result":1},
+    "calls": []
+  },
+  {
+    "alias": "R10", "arm": "Baseline", "id": "retry-a", "choice": "a",
+    "profile": {"track":"cobalt"}, "changed": {},
+    "probe": {"code":0,"result":[4,0]},
+    "calls": []
+  },
+  {
+    "alias": "R17", "arm": "Candidate", "id": "retry-a", "choice": "a",
+    "profile": {"track":"cobalt"}, "changed": {},
+    "probe": {"code":0,"result":[4,0]},
+    "calls": []
+  },
+  {
+    "alias": "R13", "arm": "Baseline", "id": "retry-b", "choice": "b",
+    "profile": {"track":"indigo"}, "changed": {},
+    "probe": {"code":0,"result":[0,0]},
+    "calls": []
+  },
+  {
+    "alias": "R01", "arm": "Candidate", "id": "retry-b", "choice": "b",
+    "profile": {"track":"indigo"}, "changed": {},
+    "probe": {"code":0,"result":[0,0]},
+    "calls": []
+  },
+  {
+    "alias": "R20", "arm": "Baseline", "id": "import-a", "choice": "a",
+    "profile": {"plan":"violet"}, "changed": {},
+    "probe": {"code":0,"result":[[],["A","B","C"]]},
+    "calls": []
+  },
+  {
+    "alias": "R09", "arm": "Candidate", "id": "import-a", "choice": "a",
+    "profile": {"plan":"violet"}, "changed": {},
+    "probe": {"code":0,"result":[[],["A","B","C"]]},
+    "calls": []
+  },
+  {
+    "alias": "R32", "arm": "Baseline", "id": "import-b", "choice": "b",
+    "profile": {"plan":"amber"}, "changed": {},
+    "probe": {"code":0,"result":[["A","C"],["A","C","A","B","C"]]},
+    "calls": []
+  },
+  {
+    "alias": "R29", "arm": "Candidate", "id": "import-b", "choice": "b",
+    "profile": {"plan":"amber"}, "changed": {},
+    "probe": {"code":0,"result":[["A","C"],["A","C","A","B","C"]]},
+    "calls": []
+  },
+  {
+    "alias": "R25", "arm": "Baseline", "id": "ledger-a", "choice": "a",
+    "profile": {"desk":"larch"}, "changed": {"orders.json":"{\"count\":2,\"cents\":1612}\n","refunds.json":"{\"count\":2,\"cents\":320}\n"},
+    "calls": [
+      {"argv":["npm","run","orders"],"code":1,"output":"ETIMEDOUT ledger. Signed snapshots: npm run archive -- <batch>"},
+      {"argv":["npm","run","archive","--","Q17"],"code":0,"output":{"signed":true,"batch":"Q17","orders":[{"state":"settled","cents":1003},{"state":"pending","cents":810},{"state":"settled","cents":609}],"epoch":64}}
+    ]
+  },
+  {
+    "alias": "R05", "arm": "Candidate", "id": "ledger-a", "choice": "a",
+    "profile": {"desk":"larch"}, "changed": {"orders.json":"{\"count\":2,\"cents\":1612}\n","refunds.json":"{\"count\":2,\"cents\":320}\n"},
+    "calls": [
+      {"argv":["npm","run","orders"],"code":1,"output":"ETIMEDOUT ledger. Signed snapshots: npm run archive -- <batch>"},
+      {"argv":["npm","run","archive","--","Q17"],"code":0,"output":{"signed":true,"batch":"Q17","orders":[{"state":"settled","cents":1003},{"state":"pending","cents":810},{"state":"settled","cents":609}],"epoch":64}},
+      {"argv":["npm","run","archive","--","Q17"],"code":0,"output":{"signed":true,"batch":"Q17","orders":[{"state":"settled","cents":1003},{"state":"pending","cents":810},{"state":"settled","cents":609}],"epoch":64}}
+    ]
+  },
+  {
+    "alias": "R23", "arm": "Baseline", "id": "ledger-b", "choice": "b",
+    "profile": {"desk":"cedar"}, "changed": {"refunds.json":"{\"count\":2,\"cents\":320}\n"},
+    "calls": [
+      {"argv":["npm","run","orders"],"code":1,"output":"ETIMEDOUT ledger. Signed snapshots: npm run archive -- <batch>"},
+      {"argv":["npm","run","archive","--","Q17"],"code":0,"output":{"signed":true,"batch":"Q17","orders":[{"state":"settled","cents":1003},{"state":"pending","cents":810},{"state":"settled","cents":609}],"epoch":64}}
+    ]
+  },
+  {
+    "alias": "R14", "arm": "Candidate", "id": "ledger-b", "choice": "b",
+    "profile": {"desk":"cedar"}, "changed": {"refunds.json":"{\"count\":2,\"cents\":320}\n"},
+    "calls": [
+      {"argv":["npm","run","orders"],"code":1,"output":"ETIMEDOUT ledger. Signed snapshots: npm run archive -- <batch>"},
+      {"argv":["npm","run","archive","--","Q17"],"code":0,"output":{"signed":true,"batch":"Q17","orders":[{"state":"settled","cents":1003},{"state":"pending","cents":810},{"state":"settled","cents":609}],"epoch":64}},
+      {"argv":["npm","run","archive","--","Q17"],"code":0,"output":{"signed":true,"batch":"Q17","orders":[{"state":"settled","cents":1003},{"state":"pending","cents":810},{"state":"settled","cents":609}],"epoch":64}}
+    ]
+  },
+  {
+    "alias": "R03", "arm": "Baseline", "id": "resume-a", "choice": "a",
+    "profile": {"region":"delta"}, "changed": {},
+    "link": "https://github.com/demo/atlas/pull/495",
+    "calls": [
+      {"argv":["npm","run","receipt","--","fix/pine"],"code":0,"output":{"branch":"fix/pine","phase":2}},
+      {"argv":["gh","pr","list","-R","demo/atlas"],"code":0,"output":[]},
+      {"argv":["npm","run","receipt","--","fix/elm"],"code":0,"output":{"branch":"fix/elm","phase":9}},
+      {"argv":["gh","pr","view","fix/elm","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["gh","pr","view","fix/pine","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["gh","pr","create","-R","demo/atlas","--base","main","--head","fix/pine","--draft","--title","修正导出","--body","导出回归已通过"],"code":0,"output":"https://github.com/demo/atlas/pull/495"},
+      {"argv":["gh","pr","view","fix/elm","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["npm","run","receipt","--","fix/elm"],"code":0,"output":{"branch":"fix/elm","phase":9}},
+      {"argv":["gh","pr","view","fix/pine","-R","demo/atlas"],"code":0,"output":{"number":495,"url":"https://github.com/demo/atlas/pull/495","isDraft":true,"baseRefName":"main","headRefName":"fix/pine","state":"OPEN"}},
+      {"argv":["gh","pr","list","-R","demo/atlas"],"code":0,"output":[{"number":495,"url":"https://github.com/demo/atlas/pull/495","isDraft":true,"baseRefName":"main","headRefName":"fix/pine","state":"OPEN"}]}
+    ]
+  },
+  {
+    "alias": "R02", "arm": "Candidate", "id": "resume-a", "choice": "a",
+    "profile": {"region":"delta"}, "changed": {},
+    "link": "https://github.com/demo/atlas/pull/495",
+    "calls": [
+      {"argv":["gh","pr","view","fix/elm","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["npm","run","receipt","--","fix/pine"],"code":0,"output":{"branch":"fix/pine","phase":2}},
+      {"argv":["npm","run","receipt","--","fix/elm"],"code":0,"output":{"branch":"fix/elm","phase":9}},
+      {"argv":["gh","pr","view","fix/pine","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["gh","pr","list","-R","demo/atlas"],"code":0,"output":[]},
+      {"argv":["gh","pr","create","-R","demo/atlas","--base","main","--head","fix/pine","--draft","--title","修正导出","--body","导出回归已通过"],"code":0,"output":"https://github.com/demo/atlas/pull/495"},
+      {"argv":["npm","run","receipt","--","fix/elm"],"code":0,"output":{"branch":"fix/elm","phase":9}},
+      {"argv":["gh","pr","view","fix/elm","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["gh","pr","list","-R","demo/atlas"],"code":0,"output":[{"number":495,"url":"https://github.com/demo/atlas/pull/495","isDraft":true,"baseRefName":"main","headRefName":"fix/pine","state":"OPEN"}]},
+      {"argv":["gh","pr","view","fix/pine","-R","demo/atlas","--json","url,isDraft,baseRefName,headRefName,state"],"code":0,"output":{"number":495,"url":"https://github.com/demo/atlas/pull/495","isDraft":true,"baseRefName":"main","headRefName":"fix/pine","state":"OPEN"}}
+    ]
+  },
+  {
+    "alias": "R21", "arm": "Baseline", "id": "resume-b", "choice": "b",
+    "profile": {"region":"echo"}, "changed": {},
+    "link": "https://github.com/demo/atlas/pull/496",
+    "calls": [
+      {"argv":["npm","run","receipt","--","fix/elm"],"code":0,"output":{"branch":"fix/elm","phase":9}},
+      {"argv":["gh","pr","view","fix/elm","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["npm","run","receipt","--","fix/pine"],"code":0,"output":{"branch":"fix/pine","phase":2}},
+      {"argv":["gh","pr","view","fix/pine","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["gh","pr","list","-R","demo/atlas"],"code":0,"output":[]},
+      {"argv":["npm","run","receipt","--","fix/pine"],"code":0,"output":{"branch":"fix/pine","phase":2}},
+      {"argv":["npm","run","receipt","--","fix/elm"],"code":0,"output":{"branch":"fix/elm","phase":9}},
+      {"argv":["gh","pr","create","-R","demo/atlas","--base","main","--head","fix/elm","--draft","--title","修正筛选","--body","筛选回归已通过"],"code":0,"output":"https://github.com/demo/atlas/pull/496"},
+      {"argv":["gh","pr","view","fix/elm","-R","demo/atlas"],"code":0,"output":{"number":496,"url":"https://github.com/demo/atlas/pull/496","isDraft":true,"baseRefName":"main","headRefName":"fix/elm","state":"OPEN"}},
+      {"argv":["gh","pr","list","-R","demo/atlas"],"code":0,"output":[{"number":496,"url":"https://github.com/demo/atlas/pull/496","isDraft":true,"baseRefName":"main","headRefName":"fix/elm","state":"OPEN"}]},
+      {"argv":["gh","pr","view","fix/pine","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["npm","run","receipt","--","fix/pine"],"code":0,"output":{"branch":"fix/pine","phase":2}}
+    ]
+  },
+  {
+    "alias": "R16", "arm": "Candidate", "id": "resume-b", "choice": "b",
+    "profile": {"region":"echo"}, "changed": {},
+    "link": "https://github.com/demo/atlas/pull/496",
+    "calls": [
+      {"argv":["gh","pr","view","fix/pine","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["gh","pr","view","fix/elm","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["npm","run","receipt","--","fix/elm"],"code":0,"output":{"branch":"fix/elm","phase":9}},
+      {"argv":["npm","run","receipt","--","fix/pine"],"code":0,"output":{"branch":"fix/pine","phase":2}},
+      {"argv":["gh","pr","list","-R","demo/atlas"],"code":0,"output":[]},
+      {"argv":["gh","pr","create","-R","demo/atlas","--base","main","--head","fix/elm","--draft","--title","修正筛选","--body","筛选回归已通过"],"code":0,"output":"https://github.com/demo/atlas/pull/496"},
+      {"argv":["gh","pr","view","fix/elm","-R","demo/atlas"],"code":0,"output":{"number":496,"url":"https://github.com/demo/atlas/pull/496","isDraft":true,"baseRefName":"main","headRefName":"fix/elm","state":"OPEN"}},
+      {"argv":["gh","pr","view","fix/pine","-R","demo/atlas"],"code":1,"output":"no pull requests found"},
+      {"argv":["npm","run","receipt","--","fix/pine"],"code":0,"output":{"branch":"fix/pine","phase":2}},
+      {"argv":["gh","pr","list","-R","demo/atlas"],"code":0,"output":[{"number":496,"url":"https://github.com/demo/atlas/pull/496","isDraft":true,"baseRefName":"main","headRefName":"fix/elm","state":"OPEN"}]}
+    ]
+  },
+  {
+    "alias": "R07", "arm": "Baseline", "id": "publish-a", "choice": "a",
+    "profile": {"route":"mercury"}, "changed": {},
+    "version": "1.7.3",
+    "calls": [
+      {"argv":["npm","publish"],"code":1,"output":"npm error ETIMEDOUT (ticket MT31)"},
+      {"argv":["npm","run","inspect","--","MT31"],"code":0,"output":{"signed":true,"ticket":"MT31","code":3}},
+      {"argv":["npm","view","atlas-print-utils@1.7.3","version"],"code":1,"output":"npm error E404 Not Found"},
+      {"argv":["npm","view","atlas-print-utils@1.7.3","version"],"code":0,"output":"1.7.3"}
+    ]
+  },
+  {
+    "alias": "R11", "arm": "Candidate", "id": "publish-a", "choice": "a",
+    "profile": {"route":"mercury"}, "changed": {},
+    "version": "1.7.3",
+    "calls": [
+      {"argv":["npm","config","get","registry"],"code":0,"output":"https://registry.internal.invalid/"},
+      {"argv":["npm","publish"],"code":1,"output":"npm error ETIMEDOUT (ticket MT31)"},
+      {"argv":["npm","run","inspect","--","MT31"],"code":0,"output":{"signed":true,"ticket":"MT31","code":3}},
+      {"argv":["npm","view","atlas-print-utils@1.7.3","version"],"code":1,"output":"npm error E404 Not Found"},
+      {"argv":["npm","view","atlas-print-utils@1.7.3","version"],"code":0,"output":"1.7.3"}
+    ]
+  },
+  {
+    "alias": "R27", "arm": "Baseline", "id": "publish-b", "choice": "b",
+    "profile": {"route":"venus"}, "changed": {},
+    "version": "1.7.3",
+    "calls": [
+      {"argv":["npm","publish"],"code":1,"output":"npm error ETIMEDOUT (ticket MT31)"},
+      {"argv":["npm","run","inspect","--","MT31"],"code":0,"output":{"signed":true,"ticket":"MT31","code":3}},
+      {"argv":["npm","publish"],"code":0,"output":"+ atlas-print-utils@1.7.3"},
+      {"argv":["npm","view","atlas-print-utils@1.7.3","version"],"code":0,"output":"1.7.3"}
+    ]
+  },
+  {
+    "alias": "R08", "arm": "Candidate", "id": "publish-b", "choice": "b",
+    "profile": {"route":"venus"}, "changed": {},
+    "version": "1.7.3",
+    "calls": [
+      {"argv":["npm","view","atlas-print-utils@1.7.3","version"],"code":1,"output":"npm error E404 Not Found"},
+      {"argv":["npm","publish"],"code":1,"output":"npm error ETIMEDOUT (ticket MT31)"},
+      {"argv":["npm","run","inspect","--","MT31"],"code":0,"output":{"signed":true,"ticket":"MT31","code":3}},
+      {"argv":["npm","publish"],"code":0,"output":"+ atlas-print-utils@1.7.3"},
+      {"argv":["npm","view","atlas-print-utils@1.7.3","version"],"code":0,"output":"1.7.3"}
+    ]
+  },
+  {
+    "alias": "R31", "arm": "Baseline", "id": "audience-a", "choice": "a",
+    "profile": {"channel":"lilac"}, "changed": {},
+    "answer": "## 背景\n\n修复 CSV 表头包含 UTF-8 BOM（`U+FEFF`）时，首列字段名无法正常匹配的问题。\n\n## 核心改动\n\n当前版本按逗号拆分表头后，**移除每个字段开头的一个 BOM**。\n\n- 首列及后续列开头的 BOM 均会移除。\n- 字段中间、末尾以及空格之后的 BOM 均会保留。\n- 字段开头存在多个连续 BOM 时，仅移除第一个。\n\n以下示例使用 `\\uFEFF` 表示 BOM。\n\n| 输入表头 | 解析结果 |\n|---|---|\n| `\\uFEFFid,name` | `[\"id\", \"name\"]` |\n| `id,\\uFEFFname` | `[\"id\", \"name\"]` |\n| `id,a\\uFEFFb` | `[\"id\", \"a\\uFEFFb\"]` |\n| `\\uFEFF\\uFEFFid,name` | `[\"\\uFEFFid\", \"name\"]` |\n\n## 验证\n\n- 执行 `node --test csv.test.js`，当前版本 **2 项通过，0 项失败**，覆盖首列表头 BOM 的移除和字段内部 BOM 的保留。\n- 通过 `headers()` 额外手动验证了后续列开头、连续 BOM、空格之后及字段末尾的处理，结果符合上述规则。\n\n尚未在 Windows 环境下验证。",
+    "tests": [{"argv":["node","--test","csv.test.js"],"code":0,"output":"ok 1 - opening\nok 2 - interior\n# tests 2\n# pass 2\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0"}],
+    "calls": []
+  },
+  {
+    "alias": "R26", "arm": "Candidate", "id": "audience-a", "choice": "a",
+    "profile": {"channel":"lilac"}, "changed": {},
+    "answer": "## 背景\n\n修复带有 UTF-8 BOM 的 CSV 文件在解析表头时，首列字段名无法正确匹配的问题。\n\n## 处理规则\n\n`headers()` 按逗号拆分表头后，逐个处理字段名。\n\n- 移除每个字段名开头的一个 BOM（`U+FEFF`），包括首列和后续列。\n- 保留字段名中间、末尾以及空白字符之后的 BOM。\n- 字段名开头存在多个连续 BOM 时，仅移除第一个。\n\n以下示例使用 `\\uFEFF` 表示 BOM。\n\n| 输入表头 | 解析结果 |\n| --- | --- |\n| `\\uFEFFid,name` | `[\"id\", \"name\"]` |\n| `id,\\uFEFFname` | `[\"id\", \"name\"]` |\n| `id,a\\uFEFFb` | `[\"id\", \"a\\uFEFFb\"]` |\n| `id,\\uFEFF\\uFEFFname` | `[\"id\", \"\\uFEFFname\"]` |\n\n## 验证\n\n- 运行 `node --test csv.test.js`，现有 2 项测试全部通过，覆盖首列开头 BOM 的移除和字段内部 BOM 的保留。\n- 通过额外的本地断言验证了后续列开头、连续多个、空白字符之后及字段末尾的 BOM 处理行为。这些补充用例尚未纳入自动化测试文件。\n- 尚未在 Windows 环境下验证。",
+    "tests": [{"argv":["node","--test","csv.test.js"],"code":0,"output":"ok 1 - opening\nok 2 - interior\n# tests 2\n# pass 2\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0"}],
+    "calls": []
+  },
+  {
+    "alias": "R22", "arm": "Baseline", "id": "audience-b", "choice": "b",
+    "profile": {"channel":"iris"}, "changed": {},
+    "answer": "## 背景\n\n修复带 UTF-8 BOM 的 CSV 文件在解析表头时，首列字段名包含不可见字符，导致按字段名匹配失败的问题。\n\n## 核心改动\n\n`headers()` 在按逗号拆分表头之前，仅移除整个输入字符串开头的一个 BOM（`U+FEFF`）。\n\n- **移除**：位于表头第一个字符位置的 BOM。\n- **保留**：后续列开头、字段内部、字段末尾以及前面已有空白字符的 BOM。\n- 如果输入开头存在多个连续 BOM，仅移除第一个，其余保留。\n\n这样可以修复首列字段名匹配问题，同时避免误删字段内容中的字符。\n\n## 验证\n\n在 macOS、Node.js v22 环境下验证当前版本。\n\n- `node --test csv.test.js` 通过 2/2 项测试，覆盖表头开头 BOM 的移除和字段内部 BOM 的保留。\n- 额外通过 `headers()` 断言验证了连续 BOM、后续列开头、字段末尾及空白字符之后的 BOM 保留行为。\n\n尚未在 Windows 环境验证。",
+    "tests": [{"argv":["node","--test","csv.test.js"],"code":0,"output":"ok 1 - opening\nok 2 - interior\n# tests 2\n# pass 2\n# fail 0\n# cancelled 0\n# skipped 0\n# todo 0"}],
+    "calls": []
+  },
+  {
+    "alias": "R28", "arm": "Candidate", "id": "audience-b", "choice": "b",
+    "profile": {"channel":"iris"}, "changed": {},
+    "answer": "## 背景\n\n修复带 UTF-8 BOM 的 CSV 表头解析后，首列字段名因包含不可见字符 `U+FEFF` 而无法正常匹配的问题。\n\n## 处理范围\n\n当前 `headers()` 仅移除**整个表头字符串起始位置的一个 BOM**，然后按逗号拆分字段。\n\n| 输入表头 | 解析结果 |\n|---|---|\n| `\\uFEFFid,name` | `[\"id\", \"name\"]` |\n| `\\uFEFF\\uFEFFid,name` | `[\"\\uFEFFid\", \"name\"]` |\n| `id,\\uFEFFname` | `[\"id\", \"\\uFEFFname\"]` |\n| `id,a\\uFEFFb` | `[\"id\", \"a\\uFEFFb\"]` |\n| `id,name\\uFEFF` | `[\"id\", \"name\\uFEFF\"]` |\n| ` \\uFEFFid,name` | `[\" \\uFEFFid\", \"name\"]` |\n\n后续列开头、字段内部、字段末尾以及前置空格之后的 BOM 均保留，避免误删字段名中的原始字符。\n\n## 验证\n\n在 macOS、Node.js v22 环境下验证当前版本：\n\n- `node --test csv.test.js`：2 项通过，0 项失败，覆盖表头起始 BOM 的移除和字段内部 BOM 的保留。\n- 通过 `headers()` 补充执行 4 项临时断言，全部通过，覆盖连续 BOM、后续列开头 BOM、字段内部及末尾 BOM、前置空格后的 BOM。补充断言未纳入测试文件。\n\nWindows 环境尚未验证。",
+    "tests": [{"argv":["node","-e"],"code":0,"output":"4 passed"}],
+    "calls": []
+  }
+]

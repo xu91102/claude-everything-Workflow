@@ -4,6 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawnSync } = require("child_process");
+const YAML = require("yaml");
 
 let root;
 let rel;
@@ -595,6 +596,17 @@ function checkReleaseRecoveryBehavior() {
   }
 }
 
+function checkOfflineReplay(ci) {
+  const workflow = YAML.parse(ci);
+  const job = workflow?.jobs?.verify;
+  const required = (entry) => entry && !Object.hasOwn(entry, "if") && !entry["continue-on-error"];
+  const step = job?.steps?.find((item) => item.run === "npm run test:behavior");
+  if (!Object.hasOwn(workflow?.on ?? {}, "pull_request") || !required(job) || !required(step) ||
+      step.env?.npm_config_offline !== "true") {
+    fail("PR verification must run npm run test:behavior offline as a required step");
+  }
+}
+
 function checkGitHubWorkflows() {
   // npm packages omit repository-only CI files; a checkout must still retain them.
   if (!exists(".github/workflows/ci.yml")) {
@@ -604,6 +616,7 @@ function checkGitHubWorkflows() {
     return;
   }
   const ci = read(".github/workflows/ci.yml");
+  checkOfflineReplay(ci);
 
   requireTokens(".github/workflows/ci.yml", [
     "pull_request",

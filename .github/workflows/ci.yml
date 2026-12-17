@@ -23,6 +23,11 @@ jobs:
         with:
           node-version: 20
 
+      - name: Replay behavior regressions offline
+        env:
+          npm_config_offline: "true"
+        run: npm run test:behavior
+
       - name: Install runtime dependencies
         run: npm install --no-package-lock --ignore-scripts
 
@@ -58,6 +63,7 @@ jobs:
           package_dir="$(mktemp -d)"
           npm pack --pack-destination "$package_dir"
           npm install --prefix "$package_dir" --omit=dev --ignore-scripts --no-audit --no-fund --package-lock=false "$package_dir/"*.tgz
+          test ! -e "$package_dir/node_modules/claude-everything-workflow/evals/behavior"
           node "$package_dir/node_modules/claude-everything-workflow/bin/claude-everything-workflow.js" verify
 
   test-macos-installer:

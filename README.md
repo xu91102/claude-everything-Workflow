@@ -170,12 +170,15 @@ npm run verify
 npm run test:manifest
 npm run test:invocation
 npm run test:scenarios
+npm run test:behavior
 npm run test:install-rules
 npm run verify:upstream
 npm run pack:dry-run
 ```
 
 `verify:upstream` checks the recorded capability mapping. `npx claude-everything-workflow verify` validates the published distribution. These checks cannot establish parity with the latest upstream version or prove an agent's effectiveness on real tasks.
+
+`test:behavior` replays reviewed evidence from eight paired scenarios in PR CI. It runs from a source checkout with Node.js alone, without credentials or model calls. See `evals/behavior/README.md` for the cases, expected failures and limits of replay.
 
 `test:scenarios` checks routing fixtures and the evaluator. Use `npm run eval:scenarios -- --dry-run` to preview the selection. Omitting `--dry-run` invokes a model. See the [first-pass comparison](evals/first-pass.md) for a separate exercise measuring generated code, rework and token usage.
 
