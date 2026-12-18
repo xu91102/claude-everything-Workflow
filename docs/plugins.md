@@ -44,7 +44,7 @@ codex plugin add claude-everything-workflow@cew
 使用 Claude Everything Workflow 插件中的 using-superpowers 技能，帮我实现这个改动……
 ```
 
-该入口保留原有工作流，不增加插件专用的上下文加载逻辑。Codex 版提供技能和随包参考文件，不自动注册 Claude 专用 hooks。
+Codex 版提供技能、参考文件和原生 `apply_patch` 异常检查。安装或升级后，在 CLI 的 `/hooks` 或桌面应用的设置中审阅并信任新 Hook。检查范围见 [Hooks 系统](hooks.md)。
 
 更新 GitHub 市场快照，再安装最新快照中的插件，并开启新任务：
 
@@ -66,7 +66,7 @@ npx claude-everything-workflow install --antigravity-only
 或者运行 `npx claude-everything-workflow install`（当本机已存在非符号链接的 `~/.gemini` 时会自动同步 Antigravity；未存在时跳过，可随时用 `--antigravity-only` 显式安装）。安装器会自动生成或同步：
 
 - `plugin.json`：原生插件清单（版本与 `package.json` 保持一致）。
-- `hooks.json` & `hooks/`：注册 Antigravity 原生 `PreToolUse`（`run_command`）提交密钥与质量拦截钩子，沿用 `ECC_HOOK_PROFILE`、`ECC_DISABLED_HOOKS` 控制；不自动启用 Claude Code 专用编辑/观察 hooks。
+- `hooks.json` 与 `hooks/` 注册原生 `PreToolUse` 提交检查和 `PostToolUse` 文件写入、编辑异常检查，沿用 `ECC_HOOK_PROFILE` 和 `ECC_DISABLED_HOOKS` 控制。
 - `rules/AGENTS.md`：唯一的常驻入口规则，指引按需读取 `references/rules/` 下的基础规则与 `common/` 专项规则。
 - `skills/`：同步对外工作流技能（含 `pr` 与 `continuous-learning-v2`）；`explicit-only` 内部技能（如 `implement`）与学习归档 `learn` 放在 `references/skills/` 按需读取，以减少每轮常驻前缀体积；升级时安全清理旧版重复路径及已退役命令生成的旧技能（`to-spec`、`verify`、`learn`），并保留个人文件。Antigravity 学习产物归档路径为 `~/.gemini/config/plugins/claude-everything-workflow/references/skills/learn/<category>/`，升级不会删除旧 `skills/learn/` 下已有的个人学习文件；旧斜杠命令迁移对照见 `README.zh-CN.md`。
 - `references/rules/02-implementation.md`：采用与 Codex 相同的 Git 三方合并机制，升级时保留个人修改。
@@ -82,7 +82,7 @@ Claude 插件根目录的 `.mcp.json` 会注册 `chrome-devtools` MCP，启用�
 | 项目 | 插件安装 | npm 安装 |
 | --- | --- | --- |
 | 文件位置 | 宿主管理的插件目录或缓存 | `~/.claude/`、`~/.codex/`、`~/.gemini/config/plugins/claude-everything-workflow/` |
-| 全局入口配置 | 不覆盖已有入口和设置 | 安装器备份并同步入口，Claude hooks 合并进设置 |
+| 全局入口配置 | 不覆盖已有入口和设置 | 备份并同步入口，合并 Claude 设置和 Codex `hooks.json` |
 | 工作流 | 宿主发现插件技能，保留原有规则查找方式 | 从用户级目录按需加载 |
 | Claude hooks | 插件生命周期内启用基础检查 | 原有安装器配置 |
 | 停用 | 用宿主插件管理功能禁用或卸载 | 按原有全局配置管理 |

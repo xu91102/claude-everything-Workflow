@@ -162,7 +162,62 @@ function collectPatternWarning(filePath, ext, comparison) {
     return `[Hook] 警告: ${filePath} 含禁止模式: ${hits.join('、')}，请按 rules/02-implementation.md 处理`
 }
 
-function checkEditedFile(raw, patterns, size) {
+// Keep the hook dependency-free for plugin installs. Mask examples but preserve line breaks.
+const NON_CODE = /\/\/[^\n]*|\/\*[\s\S]*?\*\/|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`/g
+const FALLBACK = /true|false|null|undefined|\[\s*\]/
+const EMPTY_OR_RETURN = String.raw`\{(?:\s*return\b(?:\s*(?:${FALLBACK.source}))?)?[\s;]*\}`
+const CALLBACK = /(?:async\s*)?(?:function(?:\s+[\w$]+)?\s*\([^()]*\)|(?:[\w$]+|\([^()]*\))\s*=>)/
+const HANDLER = new RegExp([
+    String.raw`(?:^|\})\s*catch\b(?:\s*\([^()]+\))?\s*${EMPTY_OR_RETURN}`,
+    String.raw`\.\s*catch\s*\(\s*${CALLBACK.source}\s*(?:${EMPTY_OR_RETURN}|(?:${FALLBACK.source})\s*\))`
+].join('|'), 'g')
+
+// A closing brace can also end the method before a method named catch.
+// Partial hunks may omit the opening try, so only exclude a recognizable method.
+function precedingBlock(code, close) {
+    if (code[close] !== '}') return ''
+    let depth = 1
+    const limit = Math.max(0, close - 4096)
+    for (let i = close - 1; i >= limit; i--) {
+        if (code[i] === '}') depth++
+        if (code[i] === '{') depth--
+        if (depth) continue
+        const head = code.slice(limit, i).trimEnd()
+        if (head.endsWith(')')) return null
+        return code.slice(i, close)
+    }
+    return ''
+}
+
+function* suspiciousCatches(text) {
+    if (!text.includes('catch')) return
+    const code = text.replace(NON_CODE, token =>
+        (token.startsWith('/') ? ' ' : '#') + token.replace(/[^\n]/g, ''))
+    let number = 1
+    let offset = 0
+    for (const match of code.matchAll(HANDLER)) {
+        const block = precedingBlock(code, match.index)
+        if (block === null) continue
+        const keyword = match[0].indexOf('catch')
+        const start = match.index + keyword
+        number += code.slice(offset, start).split('\n').length - 1
+        offset = start
+        yield { line: block + match[0].slice(keyword), number }
+    }
+}
+
+function exceptionWarning(comparison) {
+    const hit = addedHits(comparison, suspiciousCatches).next().value
+    if (!hit) return null
+    const where = hit.ambiguous ? '本次编辑' : `第 ${hit.number} 行`
+    return `${where} catch 疑似吞错。异常应明确恢复、按契约降级、返回失败或向上抛出。`
+}
+
+function supportsCatchCheck(filePath) {
+    return typeof filePath === 'string' && /^\.(?:[cm]?[jt]s|[jt]sx)$/.test(getExtension(filePath))
+}
+
+function checkEditedFile(raw, patterns, size, exceptions = false) {
     let payload
     try {
         payload = JSON.parse(raw)
@@ -176,7 +231,8 @@ function checkEditedFile(raw, patterns, size) {
     const ext = getExtension(filePath)
     const checkPatterns = patterns && ext && !/^\.(md|json|txt)$/.test(ext)
     const checkSize = size && CODE_EXTENSIONS.has(ext)
-    if (!checkPatterns && !checkSize) return { exitCode: 0 }
+    const checkExceptions = exceptions && supportsCatchCheck(filePath)
+    if (!checkPatterns && !checkSize && !checkExceptions) return { exitCode: 0 }
 
     let content
     try {
@@ -196,7 +252,18 @@ function checkEditedFile(raw, patterns, size) {
         const messages = sizeWarnings(filePath, content, comparison)
         if (messages.length) warnings.push(`[Hook] ${filePath}: ${messages.join(' ')}`)
     }
-    return warnings.length ? { exitCode: 0, stderr: warnings.join('\n') + '\n' } : { exitCode: 0 }
+    const result = { exitCode: 0 }
+    if (checkExceptions) {
+        const message = exceptionWarning(comparison)
+        if (message) {
+            warnings.push(`[Hook] ${filePath}: ${message}`)
+            result.stdout = JSON.stringify({
+                hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: message }
+            })
+        }
+    }
+    if (warnings.length) result.stderr = warnings.join('\n') + '\n'
+    return result
 }
 
 function isSubHookEnabled(hookId) {
@@ -208,7 +275,8 @@ function run(raw) {
     return checkEditedFile(
         raw,
         isSubHookEnabled('post:edit:console-log'),
-        isSubHookEnabled('post:edit:code-size')
+        isSubHookEnabled('post:edit:code-size'),
+        isSubHookEnabled('post:edit:exception-handling')
     )
 }
 
@@ -222,10 +290,10 @@ function runCli(check) {
         const result = check(raw)
         if (result.stderr) process.stderr.write(result.stderr)
         if (result.stdout) process.stdout.write(result.stdout)
-        process.exit(result.exitCode || 0)
+        process.exitCode = result.exitCode || 0
     })
     process.stdin.on('error', () => process.exit(0))
 }
 
-module.exports = { run, checkEditedFile, runCli }
+module.exports = { run, checkEditedFile, runCli, exceptionWarning, supportsCatchCheck }
 if (require.main === module) runCli(run)

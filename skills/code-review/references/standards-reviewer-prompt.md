@@ -10,6 +10,9 @@ Trace a changed path from its caller to the result and side effects. Identify a 
 rely on. Try to break it with a concrete input, failure or ordering of events. Follow the values
 through the code, including what happens when a step fails after earlier steps succeeded.
 Where relevant, check retries, stale concurrent results, cancellation and resource cleanup.
+Follow exceptions and rejected promises to the caller responsible for handling them. Check that
+empty handlers, logging or default returns cannot hide unexpected failures or turn them into
+success. Verify that cleanup preserves the original error. A cleanup-only `try…finally` is valid.
 
 Compare with the base. Distinguish regressions from pre-existing defects that still affect the
 requested behavior. For each defect, cite the changed path, trigger, expected and actual outcome,
