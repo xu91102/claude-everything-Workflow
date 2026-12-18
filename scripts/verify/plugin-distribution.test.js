@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const test = require("node:test");
+const { spawnSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "../..");
 const readJson = (relative) => JSON.parse(fs.readFileSync(path.join(root, relative), "utf8"));
@@ -28,7 +29,22 @@ test("both marketplaces resolve to the same self-contained, versioned workflow p
   assert.equal(mcp.mcpServers["chrome-devtools"].command, "npx");
   assert.ok(mcp.mcpServers["chrome-devtools"].args.includes("--autoConnect"));
   assert.ok(fs.existsSync(path.join(root, codex.skills, "using-superpowers/SKILL.md")));
-  assert.ok(!("hooks" in codex), "Claude hook events must not be advertised as Codex hooks");
+  const codexHooks = readJson(codex.hooks).hooks;
+  assert.deepEqual(Object.keys(codexHooks), ["PostToolUse"]);
+  const [patch] = codexHooks.PostToolUse;
+  assert.equal(patch.matcher, "^apply_patch$");
+  assert.match(patch.hooks[0].command, /PLUGIN_ROOT/);
+  assert.ok(fs.existsSync(path.join(root, "hooks/runtime/post-edit.js")));
+  const handler = patch.hooks[0];
+  const result = spawnSync(process.platform === "win32" ? handler.commandWindows : handler.command, {
+    shell: true, encoding: "utf8", timeout: 5000,
+    env: { ...process.env, PLUGIN_ROOT: root, ECC_HOOK_PROFILE: "strict", ECC_DISABLED_HOOKS: "" },
+    input: JSON.stringify({ tool_name: "apply_patch", tool_input: {
+      command: "*** Begin Patch\n*** Add File: sample.ts\n+save().catch(() => {});\n*** End Patch",
+    } }),
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(JSON.parse(result.stdout).hookSpecificOutput.additionalContext, /疑似吞错/);
   const hooks = readJson(claude.hooks).hooks;
   for (const groups of Object.values(hooks)) {
     for (const group of groups) {

@@ -7,6 +7,7 @@
   "repository": "https://github.com/xu91102/claude-everything-Workflow",
   "license": "MIT",
   "skills": "./skills/",
+  "hooks": "./.codex-plugin/hooks.json",
   "interface": {
     "displayName": "Claude Everything Workflow",
     "logo": "./.codex-plugin/icon.png",

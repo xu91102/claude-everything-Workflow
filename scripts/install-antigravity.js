@@ -216,6 +216,12 @@ function buildHooksConfig() {
   return (
     JSON.stringify(
       {
+        "cew-exception-handling": {
+          PostToolUse: [{
+            matcher: "^(write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content)$",
+            hooks: [{ type: "command", command: "node ./hooks/runtime/post-edit.js antigravity", timeout: 5 }],
+          }],
+        },
         "cew-commit-quality": {
           PreToolUse: [
             {
@@ -511,6 +517,8 @@ function installAntigravity({
     "scripts/learning",
   );
   const hookFiles = [
+    "hooks/check-edited-file.js",
+    "hooks/runtime/post-edit.js",
     "hooks/commit-quality.js",
     "hooks/runtime/hook-flags.js",
     "hooks/runtime/antigravity-pre-tool.js",

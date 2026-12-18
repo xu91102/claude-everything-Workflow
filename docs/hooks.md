@@ -15,13 +15,23 @@
 - 合并时，Hook 只对与单个合入提交路径和内容完全一致的文件消除重复的调试提示和少数明确的测试占位符误报。其他疑似密钥仍会阻止提交，包括同一测试文件里的其他凭据。无法核实来源时保留原检查。
 - 依赖上述测试占位符例外时，请先单独执行 `git add`，再独立执行 `git commit --no-edit` 或 `git commit -m "静态消息"`，可用 `git -C` 指定仓库。复合命令、动态参数或未确认只提交当前暂存区的选项不能使用例外。暂存差异超过扫描缓冲区或扫描超时也会阻止提交。
 - `check-edited-file`（`post:edit:quality`）提供兼容性提示，可通过 `ECC_DISABLED_HOOKS` 单独关闭
-  `post:edit:console-log` 或 `post:edit:code-size`。项目的 lint、类型规则和质量门仍须独立执行。
+  `post:edit:console-log`、`post:edit:code-size` 或 `post:edit:exception-handling`。项目的 lint、类型规则和质量门仍须独立执行。
   - `Edit` / `MultiEdit` 优先使用 `tool_response.originalFile`，缺失时按相反顺序还原能唯一定位的替换。
     对比编辑前后的完整行，保留真实跨行关系。仅在文件行数净增长时提示文件超限。
   - 没有原文且无法定位时，仅比较可用的替换片段，按换行符差估算增长，不猜测行号。
     重复片段、删除拼接或末尾换行变化可能影响判断。`Write` 和仅提供路径的旧调用仍检查整文件。
-  - 此 Hook 以退出码 0 将提示写入 stderr。[Claude Code](https://code.claude.com/docs/en/hooks) 不会将这类输出传给模型。
-    提示数只衡量脚本输出，不能用来推算模型上下文或 token 节省。
+
+## 异常处理检查
+
+三个宿主在 `standard` 和 `strict` 下检查 JS/TS（含 JSX、TSX 和模块扩展名）的 `catch` 和常见 `.catch(...)` 回调。
+空块、只有注释、只有 `return` 或直接返回布尔值、`null`、`undefined`、`[]` 时提示疑似吞错。允许仅清理资源的 `try…finally`。
+每次只提示首处，退出码为 0，不阻止编辑或提交。用 `ECC_DISABLED_HOOKS=post:edit:exception-handling` 单独停用。
+
+- [Claude Code](https://code.claude.com/docs/en/hooks) 通过编辑 Hook 检查最终内容，用 `additionalContext` 提醒模型。
+- [Codex](https://learn.chatgpt.com/docs/hooks) 的原生 `PostToolUse` 逐段比较 `apply_patch` 补丁，使用同一反馈字段。市场插件和 npm 安装器任选其一。后者保留已有 `~/.codex/hooks.json` 个人配置。首次使用或变更后需在 `/hooks` 审阅并信任。
+- [Antigravity](https://antigravity.google/docs/hooks/?tab=cli) 检查 `write_file`、`edit_file` 及旧版写入和替换工具。若宿主提供 `result`，在原结果后追加提示。旧版未提供时仅写 stderr，保留工具输出。
+
+Codex 和 Antigravity 仅分析工具输入中的代码片段。Shell 写文件、缺少上下文的局部替换、超长输入或复杂语法可能漏报。合法降级也可能触发提示，审查时仍需沿调用链确认异常处理方。
 
 ## 权限
 

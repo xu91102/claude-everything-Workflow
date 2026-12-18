@@ -392,6 +392,46 @@ function installRules({
   }
 }
 
+// Both platform installers invoke this CLI after copying the runtime hooks.
+function installCodexHook({ installRoot, backupId, dryRun }) {
+  const root = path.resolve(installRoot);
+  const target = checkedPath(root, "hooks.json");
+  const existing = fs.existsSync(target);
+  let config = {};
+  if (existing) {
+    const text = fs.readFileSync(target, "utf8").replace(/^\uFEFF/, "");
+    try {
+      config = JSON.parse(text);
+    } catch (cause) {
+      throw new Error("Invalid Codex hooks.json syntax", { cause });
+    }
+  }
+  const record = value => value !== null && typeof value === "object" && !Array.isArray(value);
+  if (!record(config) || (config.hooks !== undefined && !record(config.hooks))) {
+    throw new Error("Invalid Codex hooks.json");
+  }
+  config.hooks ??= {};
+  if (config.hooks.PostToolUse === undefined) config.hooks.PostToolUse = [];
+  const groups = config.hooks.PostToolUse;
+  if (!Array.isArray(groups) || groups.some(group => !Array.isArray(group?.hooks))) {
+    throw new Error("Invalid Codex PostToolUse groups");
+  }
+  const matcher = "^apply_patch$";
+  const command = 'node "$HOME/.codex/hooks/runtime/post-edit.js" codex';
+  const script = "require('node:path').join(require('node:os').homedir(), '.codex/hooks/runtime/post-edit.js')";
+  const commandWindows = `node -e "require(${script}).main('codex')"`;
+  if (groups.some(group => group.matcher === matcher &&
+      group.hooks.some(hook => hook?.type === "command" && hook.command === command))) return;
+  groups.push({ matcher, hooks: [{ type: "command", command, commandWindows, timeout: 5 }] });
+  const merged = Buffer.from(JSON.stringify(config, null, 2) + "\n");
+  if (existing) {
+    copyRule({ root, relative: "hooks.json", merged, backupId, dryRun, log: console.log });
+  } else if (!dryRun) {
+    replaceFile(target, merged);
+  }
+  console.log(`${dryRun ? "[dry-run] " : ""}Codex PostToolUse: ${target} (review with /hooks)`);
+}
+
 module.exports = {
   BACKUP_ROOT_NAME,
   checkedPath,
@@ -439,13 +479,15 @@ if (require.main === module) {
       if (!host || !installRoot || positional.length !== 2) {
         throw new Error("Usage: install-rules.js <claude-code|codex|antigravity> <install-root> [--backup-id <id>] [--dry-run]");
       }
+      const id = backupId || defaultBackupId();
       installRules({
         sourceRoot: path.resolve(__dirname, ".."),
         installRoot,
         host,
-        backupId: backupId || defaultBackupId(),
+        backupId: id,
         dryRun,
       });
+      if (host === "codex") installCodexHook({ installRoot, backupId: id, dryRun });
     }
   } catch (error) {
     process.stderr.write(`${error.message}\n`);

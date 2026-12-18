@@ -359,6 +359,20 @@ function checkInstallerLinkedRoots() {
 }
 
 function checkInstallerMergeFailure() {
+  const codexRoot = path.join(tempRoot, "invalid-codex");
+  fs.mkdirSync(codexRoot);
+  const codexFile = path.join(codexRoot, "hooks.json");
+  for (const invalid of ['{"hooks":{"PostToolUse":{}}}', '{"hooks":null}', 'private-invalid-data']) {
+    fs.writeFileSync(codexFile, invalid);
+    const failed = spawnSync(process.execPath, [
+      path.join(sourceRoot, "scripts/install-rules.js"), "codex", codexRoot,
+    ], { encoding: "utf8" });
+    assert.ifError(failed.error);
+    assert.equal(failed.status, 1);
+    assert.match(failed.stderr, /Invalid Codex/);
+    assert.doesNotMatch(failed.stderr, /private-invalid-data/);
+    assert.equal(read(codexFile), invalid);
+  }
   if (process.platform !== "win32") return;
   const profile = path.join(tempRoot, "merge failure profile");
   const settingsPath = path.join(profile, ".claude/settings.json");
@@ -644,7 +658,12 @@ function checkInstallerEntrypoint() {
     },
   }));
   fs.writeFileSync(path.join(profile, ".claude/AGENTS.md"), "My original instructions\n");
+  const codexPath = path.join(profile, ".codex/hooks.json");
+  const personal = { matcher: "^apply_patch$", hooks: [{ type: "command", command: "node team.js" }] };
+  const original = JSON.stringify({ description: "Personal", hooks: { PostToolUse: [personal] } });
+  fs.writeFileSync(codexPath, original);
   run([windows ? "-DryRun" : "--dry-run"]);
+  assert.equal(read(codexPath), original);
   for (const host of [".claude", ".codex"]) {
     for (const cmd of retiredCommands) {
       assert.equal(fs.existsSync(path.join(profile, host, "commands", cmd)), true,
@@ -699,6 +718,22 @@ function checkInstallerEntrypoint() {
   assert.equal(read(path.join(backups, earlier, "AGENTS.md")), "My original instructions\n");
   assert.deepEqual(JSON.parse(read(settingsPath).replace(/^\uFEFF/, "")), installedSettings,
     "reinstallation must preserve user hooks and add each managed hook only once");
+  const codexConfig = JSON.parse(read(codexPath));
+  assert.equal(codexConfig.description, "Personal");
+  assert.equal(codexConfig.hooks.PostToolUse.length, 2);
+  assert.deepEqual(codexConfig.hooks.PostToolUse[0], personal);
+  const [codexHook] = codexConfig.hooks.PostToolUse[1].hooks;
+  assert.equal(codexConfig.hooks.PostToolUse[1].matcher, "^apply_patch$");
+  const codexRun = spawnSync(windows ? codexHook.commandWindows : codexHook.command, {
+    shell: true, cwd: profile, env: { ...env, ECC_DISABLED_HOOKS: "", ECC_HOOK_PROFILE: "standard" },
+    encoding: "utf8", timeout: 5000, input: JSON.stringify({
+      tool_name: "apply_patch", tool_input: {
+        command: "*** Begin Patch\n*** Add File: x.ts\n+try { save() } catch {}\n*** End Patch",
+      },
+    }),
+  });
+  assert.equal(codexRun.status, 0, codexRun.stderr);
+  assert.match(JSON.parse(codexRun.stdout).hookSpecificOutput.additionalContext, /疑似吞错/);
   assert.equal(read(path.join(profile, ".claude/references/rules/common/testing.md")),
     read(path.join(sourceRoot, "rules/common/testing.md")));
   assert.equal(fs.existsSync(path.join(profile, ".claude/rules/common/testing.md")), false);
@@ -856,6 +891,19 @@ function checkInstallerEntrypoint() {
 
   // Antigravity hooks.json and rewritten plugin references.
   const agHooks = JSON.parse(read(path.join(agRoot, "hooks.json")));
+  const [edit] = agHooks["cew-exception-handling"].PostToolUse;
+  for (const name of ["write_file", "edit_file", "write_to_file", "replace_file_content", "multi_replace_file_content"]) {
+    assert.match(name, new RegExp(edit.matcher));
+  }
+  const agRun = spawnSync(edit.hooks[0].command, {
+    shell: true, cwd: agRoot, encoding: "utf8", timeout: 5000,
+    env: { ...env, ECC_DISABLED_HOOKS: "", ECC_HOOK_PROFILE: "standard" },
+    input: JSON.stringify({ result: "Saved", toolCall: {
+      name: "write_file", args: { Path: "test.mjs", Content: "save().catch(() => {});" },
+    } }),
+  });
+  assert.equal(agRun.status, 0, agRun.stderr);
+  assert.match(JSON.parse(agRun.stdout).overwriteResult, /^Saved\n.*疑似吞错/);
   assert.equal(
     agHooks["cew-commit-quality"]?.PreToolUse?.[0]?.matcher,
     "run_command",

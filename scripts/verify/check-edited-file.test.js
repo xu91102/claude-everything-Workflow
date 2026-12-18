@@ -34,7 +34,7 @@ function checkEdits(t, before, changes, includeOriginal = false) {
     return checkEditedFile(JSON.stringify({
       tool_input: { file_path: file, ...edit },
       tool_response: includeOriginal ? { originalFile: before } : undefined,
-    }), true, true).stderr;
+    }), true, true, true).stderr;
   });
 }
 
@@ -342,4 +342,164 @@ test("Write, legacy file_path payloads, wrappers, and ECC_DISABLED_HOOKS remain 
     assert.doesNotMatch(onlySize.stderr, /@ts-ignore/);
     assert.match(onlySize.stderr, /120/);
   });
+});
+
+test("catch warnings reach PostToolUse without forwarding file text or paths", (t) => {
+  withTempDir(t, (dir) => {
+    for (const [ext, snippet] of Object.entries({
+      js: "try { save(); } catch {}",
+      ts: "try { save(); } catch (e: unknown) { /* ignored */ }",
+      tsx: "try { save(); } catch (e) {\n // ignored\n ; }",
+      mjs: "save().catch(() => {});",
+      cjs: "save().catch(function (e) { /* ignored */ });",
+      mts: "save().catch(async err => { return; });",
+      cts: "try { save(); } catch { return true; }",
+      jsx: "save().catch(() => null);",
+    })) {
+      const file = path.join(dir, "private." + ext);
+      fs.writeFileSync(file, "work();\n" + snippet);
+      const result = run(payload({ file_path: file }));
+      assert.equal(result.exitCode, 0);
+      assert.match(result.stderr ?? "", /第 2 行.*疑似吞错/, snippet);
+      const output = JSON.parse(result.stdout).hookSpecificOutput;
+      assert.equal(output.hookEventName, "PostToolUse");
+      assert.match(output.additionalContext, /第 2 行.*疑似吞错/);
+      assert.doesNotMatch(result.stdout, /private|save|ignored/);
+    }
+  });
+});
+
+test("catch warnings compare final handlers after deletion, duplicate and overlapping edits", (t) => {
+  const before = "try { save(); } catch (err) {\n  throw err;\n}";
+  assert.match(checkEdits(t, before, [["throw err;", ""]], true) ?? "", /疑似吞错/);
+  for (const value of ["false", "[]", "undefined", "null"]) {
+    assert.match(checkEdits(t, before, [["throw err;", "return " + value + ";"]]) ?? "", /疑似吞错/);
+  }
+  const empty = "try { read(); } catch {}";
+  assert.equal(checkEdits(t, empty + "\nx();", [["x();", "y();"]]), undefined);
+  const duplicate = checkEdits(t, empty + "\nx();", [["x();", empty]], true);
+  assert.match(duplicate ?? "", /疑似吞错/);
+  assert.doesNotMatch(duplicate, /第 \d+ 行/);
+  const swap = checkEdits(t, empty + "\n" + before, [
+    [empty, "try { read(); } catch { recover(); }"],
+    [before, "try { save(); } catch {}"],
+  ], true);
+  assert.match(swap ?? "", /第 2 行.*疑似吞错/);
+  assert.equal(checkEdits(t, before, [["throw err;", "return;"], ["return;", "recover(err);"]]), undefined);
+});
+
+test("catch checks leave propagation, recovery, examples and other languages alone", (t) => {
+  withTempDir(t, (dir) => {
+    const file = path.join(dir, "safe.ts");
+    fs.writeFileSync(file, [
+      "try { save(); } finally { release(); }",
+      "try { save(); } catch (e) { throw e; }",
+      "try { save(); } catch { return { ok: false }; }",
+      "save().catch(e => recover(e));",
+      "class Pipeline { catch(handler) { return false; } }",
+      "class Pipeline { read() { if (ready) { work(); } } catch(e) { return false; } }",
+      "save().catch(() => { return true && recovered(); });",
+      "// try {} catch {}",
+      "/* save().catch(() => {}); */",
+      'const example = "try {} catch (e) {}";',
+      "const sample = `save().catch(e => {})`;",
+    ].join("\n"));
+    assert.deepEqual(run(payload({ file_path: file })), { exitCode: 0 });
+    const doc = path.join(dir, "example.md");
+    fs.writeFileSync(doc, "try {} catch {}");
+    assert.deepEqual(run(payload({ file_path: doc })), { exitCode: 0 });
+  });
+});
+
+test("catch checks have independent flags and preserve legacy wrapper behavior", (t) => {
+  const previous = process.env.ECC_DISABLED_HOOKS;
+  t.after(() => {
+    if (previous === undefined) delete process.env.ECC_DISABLED_HOOKS;
+    else process.env.ECC_DISABLED_HOOKS = previous;
+  });
+  withTempDir(t, (dir) => {
+    const file = path.join(dir, "edit.ts");
+    fs.writeFileSync(file, "debugger;\ntry { save(); } catch {}");
+    const raw = payload({ file_path: file });
+    process.env.ECC_DISABLED_HOOKS = "post:edit:console-log,post:edit:code-size";
+    assert.match(run(raw).stderr ?? "", /疑似吞错/);
+    process.env.ECC_DISABLED_HOOKS = "post:edit:exception-handling";
+    assert.match(run(raw).stderr, /debugger/);
+    assert.equal(run(raw).stdout, undefined);
+    assert.doesNotMatch(runConsoleLog(raw).stderr, /疑似吞错/);
+    assert.deepEqual(runCodeSize(raw), { exitCode: 0 });
+  });
+});
+
+const { run: runNative } = require("../../hooks/runtime/post-edit");
+
+test("Codex scopes patch feedback to changed JS/TS hunks, including moves and deletion joins", () => {
+  function patch(...lines) {
+    return runNative(JSON.stringify({
+      tool_name: "apply_patch",
+      tool_input: { command: ["*** Begin Patch", ...lines, "*** End Patch"].join("\r\n") },
+    }), "codex");
+  }
+  const unrelated = [
+    "*** Delete File: old.ts",
+    "*** Add File: example.txt", "+try {} catch {}",
+    "*** Update File: legacy.js", "@@", " try {} catch {}", "-old()", "+newCall()",
+    "@@", " try {} catch {", "+  // partial", "@@", " }",
+  ];
+  assert.equal(patch(...unrelated).stdout, "");
+  const result = patch(...unrelated,
+    "*** Update File: private.txt", "*** Move to: private.ts", "@@",
+    " try { save() } catch (err) {", "-  throw err", " }");
+  const context = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.equal(context.hookEventName, "PostToolUse");
+  assert.match(context.additionalContext, /疑似吞错/);
+  assert.doesNotMatch(result.stdout, /private|save|第 \d+ 行/);
+  assert.equal(patch("*** Update File: ok.js", "@@", "-try {} catch {}", "+try {} finally {}").stdout, "");
+});
+
+test("Antigravity appends to the current result and never replaces missing or failed results", () => {
+  const before = "try { work() } catch (err) { throw err }";
+  const after = "try { work() } catch {}";
+  const legacy = { TargetFile: "file.js", TargetContent: before, ReplacementContent: after };
+  const toolCalls = [
+    { name: "write_file", args: { Path: "file.tsx", Content: after } },
+    { name: "edit_file", args: { Path: "file.ts", Target: before, Replacement: after } },
+    { name: "write_to_file", args: { TargetFile: "file.jsx", CodeContent: after } },
+    { name: "replace_file_content", args: legacy },
+    { name: "multi_replace_file_content", args: { TargetFile: "file.cjs", ReplacementChunks: [legacy] } },
+  ];
+  const ag = data => runNative(JSON.stringify(data), "antigravity");
+  for (const toolCall of toolCalls) {
+    const result = ag({ toolCall, result: "prior\noutput" });
+    assert.match(JSON.parse(result.stdout).overwriteResult, /^prior\noutput\n.*疑似吞错/);
+    assert.doesNotMatch(result.stderr, /prior|work|file\./);
+    assert.equal(ag({ toolCall, result: "failed", error: "failure" }).stdout, "{}");
+    assert.equal(ag({ toolCall }).stdout, "{}");
+  }
+  const safe = { name: "edit_file", args: { Path: "file.ts", Target: after, Replacement: before } };
+  assert.equal(ag({ toolCall: safe, result: "ok" }).stdout, "{}");
+  assert.equal(ag({ toolCall: { ...safe, name: "read_file" }, result: "" }).stdout, "{}");
+});
+
+test("native post-edit skips invalid input, minimal profile and disabled checks", (t) => {
+  const original = { ECC_DISABLED_HOOKS: process.env.ECC_DISABLED_HOOKS, ECC_HOOK_PROFILE: process.env.ECC_HOOK_PROFILE };
+  t.after(() => {
+    for (const [key, value] of Object.entries(original)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  });
+  const raw = JSON.stringify({
+    tool_name: "apply_patch",
+    tool_input: { command: "*** Begin Patch\n*** Add File: x.ts\n+try {} catch {}\n*** End Patch" },
+  });
+  assert.equal(runNative("{", "antigravity").stdout, "{}");
+  assert.equal(runNative(raw.replace("apply_patch", "Bash"), "codex").stdout, "");
+  process.env.ECC_HOOK_PROFILE = "minimal";
+  assert.equal(runNative(raw, "codex").stdout, "");
+  process.env.ECC_HOOK_PROFILE = "strict";
+  for (const id of ["post:edit:quality", "post:edit:exception-handling"]) {
+    process.env.ECC_DISABLED_HOOKS = id;
+    assert.equal(runNative(raw, "codex").stdout, "");
+  }
 });
