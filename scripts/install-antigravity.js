@@ -10,6 +10,7 @@ const {
   defaultBackupId,
   finalizeBackups,
   installRules,
+  renderHostAgents,
   replaceFile,
   validateBackupId,
   validateRuleTargets,
@@ -270,13 +271,6 @@ function rewriteRelocatedSkillScript(text) {
   return text.replace(
     /require\(\s*(['"])(\.\.\/(?:(?:\.\.\/)+)scripts\/[^'"]+)\1\s*\)/g,
     (_, quote, target) => `require(${quote}../${target}${quote})`,
-  );
-}
-
-function tailorAntigravityAgents(text) {
-  return text.replace(
-    /（Antigravity `~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/rules\/`[^）]*）/,
-    `（\`${PLUGIN_HOME_REF}/references/rules/\`）`,
   );
 }
 
@@ -583,7 +577,7 @@ function installAntigravity({
   writeManagedFile({
     pluginRoot,
     relative: "rules/AGENTS.md",
-    content: tailorAntigravityAgents(fs.readFileSync(path.join(sourceRoot, "AGENTS.md"), "utf8")),
+    content: renderHostAgents("antigravity", fs.readFileSync(path.join(sourceRoot, "AGENTS.md"), "utf8")),
     backupId,
     dryRun,
     log,

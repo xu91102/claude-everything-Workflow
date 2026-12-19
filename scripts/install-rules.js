@@ -278,6 +278,22 @@ function validateBackupId(backupId) {
   return backupId;
 }
 
+const HOST_AGENTS_FALLBACK = {
+  "claude-code": "（`~/.claude/rules/` 与 `~/.claude/references/rules/`）",
+  codex: "（`~/.codex/rules/`）",
+  antigravity: "（`~/.gemini/config/plugins/claude-everything-workflow/references/rules/`）",
+};
+
+function renderHostAgents(host, text) {
+  const suffix = HOST_AGENTS_FALLBACK[host];
+  if (!suffix) throw new Error(`Invalid host for AGENTS.md: ${host}`);
+  const placeholder = "按当前宿主全局规则目录回退";
+  if (!text.includes(placeholder)) {
+    throw new Error("AGENTS.md missing host fallback placeholder");
+  }
+  return text.replace(placeholder, `按宿主回退${suffix}`);
+}
+
 function getHostRulePolicy(host) {
   if (host === "claude-code") {
     return {
@@ -286,6 +302,7 @@ function getHostRulePolicy(host) {
       promotedRule: "02-implementation.md",
       retireColdFromRules: true,
       retiredDirs: ["rules", "references/rules"],
+      installAgents: true,
     };
   }
   if (host === "codex") {
@@ -295,6 +312,7 @@ function getHostRulePolicy(host) {
       promotedRule: null,
       retireColdFromRules: false,
       retiredDirs: ["rules"],
+      installAgents: true,
     };
   }
   if (host === "antigravity") {
@@ -304,6 +322,7 @@ function getHostRulePolicy(host) {
       promotedRule: null,
       retireColdFromRules: false,
       retiredDirs: ["references/rules"],
+      installAgents: false,
     };
   }
   throw new Error(`Invalid host: ${host}`);
@@ -326,6 +345,10 @@ function validateRuleTargets({ sourceRoot, installRoot, host }) {
   const { rulesRoot, relatives } = collectRuleSources(sourceRoot);
   // Validate all managed destinations before the first write, including upgrade cleanup paths.
   checkedPath(root, BACKUP_ROOT_NAME);
+  const agentsSource = path.join(sourceRoot, "AGENTS.md");
+  if (policy.installAgents && fs.existsSync(agentsSource)) {
+    checkedPath(root, "AGENTS.md");
+  }
   if (policy.mergedRule) {
     checkedPath(root, IMPLEMENTATION_RULE_BASE);
     checkedPath(root, IMPLEMENTATION_RULE_INCOMING);
@@ -390,6 +413,18 @@ function installRules({
       retireRule({ source: null, root, relative: `${dir}/${retired}`, knownHashes, dryRun, log });
     }
   }
+  const agentsSource = path.join(sourceRoot, "AGENTS.md");
+  if (policy.installAgents && fs.existsSync(agentsSource)) {
+    copyRule({
+      source: agentsSource,
+      root,
+      relative: "AGENTS.md",
+      backupId,
+      dryRun,
+      log,
+      transformContent: (_rel, text) => renderHostAgents(host, text),
+    });
+  }
 }
 
 // Both platform installers invoke this CLI after copying the runtime hooks.
@@ -439,6 +474,7 @@ module.exports = {
   replaceFile,
   validateBackupId,
   validateRuleTargets,
+  renderHostAgents,
   installRules,
   finalizeBackups,
 };

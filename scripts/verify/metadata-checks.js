@@ -254,7 +254,7 @@ function checkInstallRuntimePolicy() {
     "Copy-ClaudeSettings",
     "Install-CodexWorkflow",
     "Install-AntigravityWorkflow",
-    "Copy-ConfigFile -Source (Join-Path $RootDir \"AGENTS.md\")",
+    "Install-WorkflowRules",
     "Remove-PackageOnlyPaths",
     "scripts\\install.ps1",
     "scripts\\install-antigravity.js",
@@ -267,7 +267,7 @@ function checkInstallRuntimePolicy() {
     "copy_claude_settings",
     "install_codex()",
     "install_antigravity()",
-    "copy_file \"$ROOT_DIR/AGENTS.md\" \"$dest/AGENTS.md\"",
+    "install_workflow_rules",
     "remove_package_only_paths",
     "scripts/install.sh",
     "scripts/install-antigravity.js",
@@ -276,8 +276,12 @@ function checkInstallRuntimePolicy() {
     "scripts/verify/scenario-checks.js",
     "scripts/verify/scenario-checks.test.js",
   ]);
+  requireTokens("scripts/install-rules.js", [
+    "renderHostAgents",
+  ]);
   requireTokens("scripts/install-antigravity.js", [
     "installRules",
+    "renderHostAgents",
     "finalizeBackups",
     "cleanup-retired-skills.js",
   ]);
