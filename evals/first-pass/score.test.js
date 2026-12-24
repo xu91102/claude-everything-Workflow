@@ -41,6 +41,21 @@ for (const [id, [source, regression]] of Object.entries(fixes)) {
   });
 }
 
+for (const delay of ["await 0; await 0;", "if (n === 2) { await 0; await 0; }"]) {
+  test("search accepts delayed loads: " + delay, async () => {
+    const source = fixes.search[0].replace("++i,r=", "++i;" + delay + "const r=");
+    const result = await score("search", { source, test: fixes.search[1] });
+    assert.equal(result.acceptance, "pass");
+    assert.equal(result.pass, true);
+  });
+}
+
+test("search rejects a stale render after the latest request fails", async () => {
+  const source = fixes.search[0].replace("await load(t)", "await load(t).catch(e=>{i--;throw e})");
+  const result = await score("search", { source });
+  assert.equal(result.acceptance, "failed");
+});
+
 test("recovery checks child exit even when assertions completed successfully", async () => {
   const [source, regression] = fixes.lease;
   for (const late of ["", "Promise.reject(0);", "setTimeout(()=>Promise.reject(false), 1);"]) {

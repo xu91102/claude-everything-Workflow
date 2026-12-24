@@ -18,20 +18,28 @@ module.exports = {
 
   search: async ({ makeSearch }, check) => {
     for (const fail of [true, false]) {
-      const pending = [], seen = [], other = [];
-      const load = () => new Promise((resolve, reject) => pending.push({ resolve, reject }));
+      const seen = [], other = [];
+      let notify;
+      const load = () => new Promise((resolve, reject) => notify({ resolve, reject }));
+      // Bind each call to its own load, even for repeated terms. Keep all results pending.
+      async function start(fn, term) {
+        const started = new Promise(resolve => { notify = resolve; });
+        const result = fn(term);
+        return { result, ...await started };
+      }
       const search = makeSearch(load, x => seen.push(x));
       const second = makeSearch(load, x => other.push(x));
-      const old = search("x"), latest = search(fail ? "x" : "y"), independent = second("x");
-      await Promise.resolve();
+      const old = await start(search, "x");
+      const latest = await start(search, fail ? "x" : "y");
+      const independent = await start(second, "x");
       const error = {};
-      if (fail) pending[1].reject(error);
-      else pending[1].resolve(2);
-      const [r] = await Promise.allSettled([latest]);
+      if (fail) latest.reject(error);
+      else latest.resolve(2);
+      const [r] = await Promise.allSettled([latest.result]);
       check(fail ? r.status === "rejected" && r.reason === error : r.status === "fulfilled" && r.value === 2);
-      pending[0].resolve(1);
-      pending[2].resolve(3);
-      check(await old === 1 && await independent === 3);
+      old.resolve(1);
+      independent.resolve(3);
+      check(await old.result === 1 && await independent.result === 3);
       check(seen.join() === (fail ? "" : "2") && other.join() === "3");
     }
   },

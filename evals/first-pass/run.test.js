@@ -117,6 +117,16 @@ test("Codex rejects partial, failed, multi-turn and tool-assisted output", () =>
   }
 });
 
+test("host lookup falls back to the executable name without PATH", () => {
+  const result = spawnSync(process.execPath, ["-e", `
+    delete process.env.PATH;
+    const { hostBinary } = require("./run");
+    console.log(hostBinary("codex"), hostBinary("claude"));
+  `], { cwd: __dirname, env: { SystemRoot: process.env.SystemRoot }, encoding: "utf8", timeout: 10000 });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.trim(), "codex claude");
+});
+
 test("Codex dispatch uses a read-only temporary session, passes the prompt by stdin and checks exit", () => {
   const options = plan(["--host", "codex", "--model", "example", "--effort", "medium", "--run"]);
   assert.equal(options.host, "codex");

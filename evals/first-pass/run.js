@@ -117,7 +117,7 @@ function hostBinary(host) {
     const npm = "node_modules/@openai/codex/node_modules/@openai/codex-win32-" + process.arch;
     const names = host === "codex" ? ["codex.exe", npm + "/" + vendor + "/bin/codex.exe",
       npm + "/" + vendor + "/codex/codex.exe"] : ["claude.exe", "node_modules/@anthropic-ai/claude-code/bin/claude.exe"];
-    for (const dir of process.env.PATH.split(path.delimiter).filter(path.isAbsolute)) {
+    for (const dir of (process.env.PATH || "").split(path.delimiter).filter(path.isAbsolute)) {
       for (const name of names) {
         const file = path.join(dir, name);
         if (fs.existsSync(file)) return file;

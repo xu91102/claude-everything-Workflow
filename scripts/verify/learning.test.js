@@ -50,6 +50,25 @@ test("review keeps boolean-looking legacy identifiers and domains as strings", (
   assert.equal(Object.hasOwn(record, "attribution"), false);
 });
 
+test("review and promotion agree on boolean-looking attribution text", (t) => {
+  const { cwd, data } = fixture(t);
+  const dir = path.join(data, "projects/example/instincts/personal");
+  fs.mkdirSync(dir, { recursive: true });
+  const content = [
+    "---", "confidence: 0.8", "component: flags", 'trigger: "false"', 'change: "true"',
+    "evidence: report#1,report#2", "verdict: helped", "rollback: revert", "---", "local",
+  ].join("\n");
+  fs.writeFileSync(path.join(dir, "flags.md"), content);
+  const args = ["--project-id", "example"];
+  const review = run(cwd, "scripts/learning/review-confidence.js", [...args, "--json", "--scope", "project"]);
+  assert.equal(review.status, 0, review.stderr);
+  assert.equal(JSON.parse(review.stdout).instincts[0].attribution.verdict, "helped");
+  const preview = run(cwd, "scripts/learning/promote.js", [...args, "--dry-run"]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /flags\.md/);
+  assert.equal(fs.existsSync(path.join(data, "global")), false);
+});
+
 test("review retains counterexamples and promotion filters attribution even at high confidence", (t) => {
   const { cwd, data } = fixture(t);
   const dir = path.join(data, "projects/example/instincts/personal");
