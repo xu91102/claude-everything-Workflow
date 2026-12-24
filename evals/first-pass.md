@@ -35,6 +35,32 @@ npm run --silent eval:compare -- --suite recovery --host codex --base c0f8634 --
 
 `attribution` 按题列出成对样本及含返工平均 token 差（候选减基线）。只有单一输入文件变化、至少两对样本、首轮与最终结果的变化方向一致且没有宿主、解析或参考实现检查失败时，才给出改善、退化或未观察到效果的候选判断。交付通过、独立验收、缺陷检出数和异常退出数相互矛盾时标为 `confounded`。单文件也可能含多项改动，人工复核时无法拆分也标为 `confounded`。这些是样本观察，不代表统计显著。按需使用 [持续学习的评估与推广流程](../skills/continuous-learning-v2/references/learn-operations.md)，脚本不会写入经验库。
 
+### 归因记录
+
+每轮最多记录一条可复用结论。退化（`hurt`）、未见收益（`no observed effect`）和 `confounded` 只作项目反例，不推广。不要自动生成规则或提高置信度。
+
+默认预览，用户确认后才写入项目 `instincts/personal/` 下的 Markdown 文件头。更新时在原有 `---` 之间补充字段，保留 `id` 和 `confidence`。归因必填字段为 `trigger`、`component`、`change`、`evidence`、`verdict` 和 `rollback`，每个字段占一行。`evidence` 只引用脱敏报告和样本对编号，用英文逗号分隔。不同引用少于两条时按 `confounded` 处理。缺用量时可省略 `token_delta`。
+
+```markdown
+---
+id: async-loop-request-limit
+confidence: 0.6
+trigger: 异步循环回归测试
+component: skills/test-driven-development/SKILL.md
+change: 移除模拟请求次数上限
+evidence: run-a#cursor-1,run-a#cursor-2
+verdict: hurt
+token_delta: 120
+rollback: 恢复模拟请求上限
+---
+```
+
+在源码仓库根目录查看当前项目的归因记录。
+
+```sh
+node scripts/learning/review-confidence.js --scope project --json
+```
+
 ## 回归测试能发现哪些缺陷
 
 `--suite recovery` 自动用同一份生成测试检查正确的参考实现，再逐个运行只引入一个已知缺陷的版本。参考实现必须先通过，每个版本都在独立进程执行。评分不使用模型自报结论，不把缺陷或得分传给模型，也不单独触发返工。离线 `--stdin` 走同一评分器。

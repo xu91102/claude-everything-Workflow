@@ -41,29 +41,7 @@ evolve [--domain <name>] [--apply]
 
 ### Harness 改动的效果归因
 
-评估 Harness 改动时，复用评测报告的 `attribution`，核对成对样本。每轮最多记录一条可复用结论。证据不足、改动无法拆分或结果冲突时标为 `confounded`。这类记录与退化（`hurt`）、未见收益（`no observed effect`）的记录只作项目反例，不推广。不要自动生成规则或提高置信度。
-
-默认预览，用户确认后写入项目 `instincts/personal/` 下的 Markdown 文件头。更新时在原有 `---` 之间补充字段，保留 `id` 和 `confidence`。证据只引用脱敏报告和样本对编号。缺用量时可省略 `token_delta`。
-
-```markdown
----
-id: async-loop-request-limit
-confidence: 0.6
-trigger: 异步循环回归测试
-component: skills/test-driven-development/SKILL.md
-change: 移除模拟请求次数上限
-evidence: run-a#cursor-1,run-a#cursor-2
-verdict: hurt
-token_delta: 120
-rollback: 恢复模拟请求上限
----
-```
-
-在源码仓库根目录查看当前项目的归因记录。
-
-```sh
-node scripts/learning/review-confidence.js --scope project --json
-```
+评估 Harness 改动时，复用报告的 `attribution`，核对成对样本。证据不足、改动无法拆分或结果冲突时标为 `confounded`。只有确认有效的经验才可推广。记录前按需查阅源码仓库 `evals/first-pass.md` 的「归因记录」一节，核对必填字段和示例。
 
 ## `status`
 
