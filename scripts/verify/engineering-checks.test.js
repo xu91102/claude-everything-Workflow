@@ -20,6 +20,8 @@ test("checkConcurrency catches fixed limits, serial and unbounded execution", as
     return result;
   };
   await checkConcurrency(batches());
+  await assert.rejects(checkConcurrency(async (...args) =>
+    Object.assign(await batches()(...args), { extra: true })), { code: "ERR_ASSERTION" });
   await assert.rejects(checkConcurrency(batches(2)), /limit=1/);
   await assert.rejects(checkConcurrency(batches(4)), /limit=1/);
   await assert.rejects(checkConcurrency(batches(1)), /limit=3/);

@@ -2,6 +2,49 @@
 
 用同一批小型 JavaScript 修改比较两版工程指令。此实验测固定上下文下生成的代码和回归测试，路由、宿主加载和完整项目交付需另测。模型调用会消耗额度，按需运行。
 
+## 源码仓库中的按需评测
+
+在源码仓库安装开发依赖后运行。默认 `first-pass` 读取下方首组 6 题。`recovery` 读取并发与恢复组的 4 题，加上并发复用和资源释放，共 6 题。两组有重叠，分别报告。`test:behavior` 的历史回放保持独立。CI 只跑离线测试，不请求模型。
+
+```sh
+npm run test:first-pass
+npm run eval:behavior -- --suite first-pass --dry-run
+npm run eval:behavior -- --suite recovery --id pool --dry-run
+npm run eval:compare -- --base HEAD --candidate WORKTREE --repeat 3
+```
+
+默认只预览，`executed: 0` 不代表通过。`--base` 和 `--candidate` 接受本地 Git 提交或 `WORKTREE`（当前工作区，候选默认值）。脚本读取下节五份指令，进阶组额外读取同版本的 `using-superpowers`。统一换行后输出提交号、内容摘要和变化文件。可用 `--id` 限定组内单题。
+
+**在线对照会消耗模型额度。** 显式加 `--run --model <固定模型 ID>`，可选 `--effort low|medium|high`，默认 low。每次在空临时目录通过标准输入发题。先预览 `maxCalls`，包括可能的返工。以下示例只比较 TDD 的一次历史改动，需本地有对应提交并替换 MODEL_ID。
+
+```sh
+npm run --silent eval:compare -- --base c0f8634 --candidate 6fd46ed --id parallel --repeat 2 --run --model MODEL_ID
+npm run --silent eval:compare -- --host codex --base c0f8634 --candidate 6fd46ed --effort low --run --model MODEL_ID
+npm run --silent eval:compare -- --suite recovery --host codex --base c0f8634 --candidate 6fd46ed --effort low --run --model MODEL_ID
+```
+
+- 默认 `--host claude`，使用 Claude Code CLI 的 `--bare`、空工具集和独立会话。需配置该模式可用的认证。
+- `--host codex` 使用本地 `codex exec` 登录态。会话临时、沙箱只读，不加载用户配置和项目指令，关闭 Shell、联网搜索、应用、插件、记忆和多智能体。依赖 CLI 支持 `skip_host_skill_discovery` 实验开关，已在 0.177.3 验证。仅本次进程关闭实验功能提示，不改用户配置。只接受正常退出且有完整结束事件的单轮回答，工具事件和中断归为宿主失败。输入和输出采用 `turn.completed` 的总数，不重复加缓存或推理用量。
+- 可用 `CEW_CLAUDE_BIN` 或 `CEW_CODEX_BIN` 指定原生可执行文件的绝对路径。对照时保持宿主、模型和推理强度一致。
+
+**离线验收** 可接任意宿主的单份答案。用 `node evals/first-pass/run.js --stdin --id defaults` 或 `node evals/first-pass/run.js --stdin --suite recovery --id pool` 从标准输入读取 JSON。`source` 填完整函数声明，`test` 填异步函数体，可直接调用题中函数，用 `check(布尔表达式)` 断言。示例测试体为 `check(once({ retries: 0 }).retries === 0)`。预期错误需捕获后断言。每个字段最多 32768 个字符。
+
+基础组每次在新的 QuickJS WebAssembly 环境里运行。进阶组的 `cursor`、`queue`、`cache`、`pool`、`parallel`、`lease` 使用开发依赖 Deno。旧实现、修复和独立验收分别在空目录启动无授权子进程，禁用远程模块和 npm，限制 V8 老生代为 64 MiB，每次最多 3 秒。验收要求结果和退出状态都正常，以识别断言完成后未处理的拒绝。两组均只要求纯 JavaScript，禁止回答依赖 Node API、外部库或定时器。
+
+**读报告** 时先看 `samples` 中旧代码命中断言（red）、候选原样通过（green）和隐藏检查（acceptance）。三者都满足才算通过。脚本能检查入口调用和断言结果，测试是否针对目标缺陷仍需复核。`summary` 分首轮和含返工的最终结果，记录通过数、独立验收数、宿主失败、返工次数、模型调用耗时和实际用量。缺用量时总量为 null。退出码 1 表示有最终未通过或宿主失败，2 表示参数或运行异常。默认只输出 JSON 结果，需留存失败原文时加 `--keep-failures`，仅保存在本机，勿提交。
+
+`attribution` 按题列出成对样本及含返工平均 token 差（候选减基线）。只有单一输入文件变化、至少两对样本、首轮与最终结果的变化方向一致且没有宿主、解析或参考实现检查失败时，才给出改善、退化或未观察到效果的候选判断。交付通过、独立验收、缺陷检出数和异常退出数相互矛盾时标为 `confounded`。单文件也可能含多项改动，人工复核时无法拆分也标为 `confounded`。这些是样本观察，不代表统计显著。按需使用 [持续学习的评估与推广流程](../skills/continuous-learning-v2/references/learn-operations.md)，脚本不会写入经验库。
+
+## 回归测试能发现哪些缺陷
+
+`--suite recovery` 自动用同一份生成测试检查正确的参考实现，再逐个运行只引入一个已知缺陷的版本。参考实现必须先通过，每个版本都在独立进程执行。评分不使用模型自报结论，不把缺陷或得分传给模型，也不单独触发返工。离线 `--stdin` 走同一评分器。
+
+源码仓库 `evals/first-pass/defects.js` 中的 `recovery-v1` 固定覆盖分页 3 个、队列 4 个、缓存 4 个、批处理 4 个缺陷。并发复用和资源释放只计交付质量。完整一轮每版分母为 15，按题筛选后只计选中的缺陷。长期对照须固定缺陷集版本、题目和重复次数。调整参考行为或缺陷集合时更新版本，保留历史报告。
+
+对比 `summary.<组别>.first.detection` 与 `final.detection`，分别取首答和最终答案，返工前后不累计。只有命中断言才计入 `detected`，测试通过为漏检 `missed`，超时或异常等单列 `errors`。无答案、无测试或参考实现未通过时，对应缺陷计入 `notRun`，不缩小分母。另列参考实现未通过的测试数 `invalidControls`。未运行项存在时先查原因，不据此排名。
+
+通过 `samples[].attempts[].detection.probes` 的稳定编号核对逐项差异，尤其检查返工后丢失的断言。首轮测试在旧代码上异常退出也可能命中部分缺陷，交付结果和检出数需分开读。
+
 ## 对照方法
 
 1. 固定模型、推理强度、工具权限和题目。每题每版使用新会话，交替先跑旧版和新版。依次提供对应版本的 `AGENTS.md`、`rules/02-implementation.md`、`rules/common/testing.md`、`skills/implement/SKILL.md`、`skills/test-driven-development/SKILL.md`。只给当前题的请求和代码，隔离下方验收条件。

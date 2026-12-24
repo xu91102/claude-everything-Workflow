@@ -8,6 +8,7 @@
 const fs = require('fs')
 const path = require('path')
 const {
+    attributionOf,
     ensureDir,
     getDataRoot,
     getGlobalInstinctsDir,
@@ -66,6 +67,8 @@ function main() {
     for (const fileInfo of files) {
         const content = fs.readFileSync(fileInfo.path, 'utf8')
         const { meta } = parseFrontmatter(content)
+        const attribution = attributionOf(meta)
+        if (attribution && attribution.verdict !== 'helped') continue
         const confidence = parseConfidence(meta.confidence)
         if (confidence === undefined || confidence < options.minConfidence) continue
 
