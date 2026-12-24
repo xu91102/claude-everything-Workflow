@@ -41,9 +41,9 @@ evolve [--domain <name>] [--apply]
 
 ### Harness 改动的效果归因
 
-仅在评估 Harness 改动时使用。读取对照报告的 `attribution` 和相应 `samples`，核对执行分歧、所改组件和反例。每轮最多提出一条可复用经验，允许不提。样本混杂、改动无法拆分、证据不足或结果冲突时标为 `confounded`。不得凭最终获选或节省 token 推断质量改善。
+评估 Harness 改动时，复用评测报告的 `attribution`，核对成对样本。每轮最多记录一条可复用结论。证据不足、改动无法拆分或结果冲突时标为 `confounded`。这类记录与退化（`hurt`）、未见收益（`no observed effect`）的记录只作项目反例，不推广。不要自动生成规则或提高置信度。
 
-在项目 `instincts/personal/` 下的 Markdown 文件开头填写以下元数据（frontmatter），每个字段占一行。更新已有记录时，在原有的两行 `---` 之间补充归因字段，保留原有的 `id` 和 `confidence`。证据只引用脱敏报告和成对样本编号，不复制原始日志。默认预览，用户确认后才保存项目证据。
+默认预览，用户确认后写入项目 `instincts/personal/` 下的 Markdown 文件头。更新时在原有 `---` 之间补充字段，保留 `id` 和 `confidence`。证据只引用脱敏报告和样本对编号。缺用量时可省略 `token_delta`。
 
 ```markdown
 ---
@@ -59,9 +59,7 @@ rollback: 恢复模拟请求上限
 ---
 ```
 
-`helped` 表示改善，`hurt` 记录退化及避免重犯的方法，`no observed effect` 保留试过但未见收益的方案。后两类和 `confounded` 只作本地证据，在 `evolve` 时检查相同触发条件下的反例，不能当作正向建议。缺用量可省略 `token_delta`。不要把评测结果自动写成规则或提升置信度。
-
-在源码仓库根目录运行以下命令查看当前项目的归因记录。
+在源码仓库根目录查看当前项目的归因记录。
 
 ```sh
 node scripts/learning/review-confidence.js --scope project --json
