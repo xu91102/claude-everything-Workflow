@@ -8,8 +8,8 @@
 
 ```sh
 npm run test:first-pass
-npm run eval:behavior -- --suite first-pass --dry-run
-npm run eval:behavior -- --suite recovery --id pool --dry-run
+npm run eval:first-pass -- --suite first-pass --dry-run
+npm run eval:first-pass -- --suite recovery --id pool --dry-run
 npm run eval:compare -- --base HEAD --candidate WORKTREE --repeat 3
 ```
 
