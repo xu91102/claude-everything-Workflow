@@ -28,7 +28,7 @@ function plan(args) {
     base: { type: "string" }, candidate: { type: "string", default: "WORKTREE" },
     id: { type: "string" }, repeat: { type: "string", default: "1" },
     run: { type: "boolean" }, "dry-run": { type: "boolean" }, compare: { type: "boolean" },
-    stdin: { type: "boolean" }, "keep-failures": { type: "boolean" },
+    stdin: { type: "boolean" }, "keep-failures": { type: "boolean" }, "allow-identical": { type: "boolean" },
     model: { type: "string" }, effort: { type: "string", default: "low" },
     host: { type: "string", default: "claude" },
     suite: { type: "string", default: "first-pass" },
@@ -56,10 +56,14 @@ function plan(args) {
   const arms = v.base !== undefined ? { base: snapshot(v.base, files) } : {};
   arms.candidate = snapshot(v.candidate, files);
   const changed = files.filter((_, i) => arms.base && arms.base.contents[i] !== arms.candidate.contents[i]);
+  if (v.base !== undefined && v.run && changed.length === 0 && !v["allow-identical"]) {
+    throw Error("No watched instruction files changed between base and candidate; pass --allow-identical for an A/A run");
+  }
   const ids = v.id ? [v.id] : suites[v.suite];
   const mapArms = fn => Object.fromEntries(Object.entries(arms).map(([key, arm]) => [key, fn(arm)]));
   return {
-    run: !!v.run, suite: v.suite, ids, repeat: Number(v.repeat), changed, host: v.host, model: v.model, effort: v.effort,
+    run: !!v.run, suite: v.suite, ids, repeat: Number(v.repeat), watchedFiles: files, changed,
+    host: v.host, model: v.model, effort: v.effort,
     keepFailures: !!v["keep-failures"], snapshots: mapArms(({ revision, digest }) => ({ revision, digest })),
     contexts: mapArms(arm => arm.context),
   };
@@ -125,6 +129,15 @@ function hostBinary(host) {
     }
   }
   return host;
+}
+
+function hostVersion(host, spawn = spawnSync) {
+  const result = spawn(hostBinary(host), ["--version"], {
+    encoding: "utf8", windowsHide: true, timeout: 5000, killSignal: "SIGKILL",
+  });
+  if (result.error || result.status !== 0) return null;
+  const line = (result.stdout || result.stderr || "").split(/\r?\n/).map(s => s.trim()).find(Boolean);
+  return line || null;
 }
 
 function callHost(prompt, { host, model, effort }, spawn = spawnSync) {
@@ -214,8 +227,9 @@ async function main() {
   }
   const { contexts, ...meta } = options;
   const maxCalls = 2 * meta.repeat * meta.ids.length * Object.keys(contexts).length;
+  const version = options.run ? hostVersion(options.host) : null;
   const report = options.run ? await evaluate(options, prompt => callHost(prompt, options)) : { executed: 0 };
-  process.stdout.write(JSON.stringify({ ...meta, maxCalls, ...report }, null, 2) + "\n");
+  process.stdout.write(JSON.stringify({ ...meta, hostVersion: version, maxCalls, ...report }, null, 2) + "\n");
   if (report.samples?.some(s => !s.attempts.at(-1).pass)) process.exitCode = 1;
 }
 
@@ -224,4 +238,4 @@ if (require.main === module) main().catch(err => {
   process.exitCode = 2;
 });
 
-module.exports = { evaluate, parseClaude, parseCodex, plan, callHost, hostBinary };
+module.exports = { evaluate, parseClaude, parseCodex, plan, callHost, hostBinary, hostVersion };

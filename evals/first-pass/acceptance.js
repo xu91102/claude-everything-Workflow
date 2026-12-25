@@ -1,6 +1,6 @@
 "use strict";
 
-// Serialized into a fresh QuickJS runtime. Only public entry points are in scope.
+// Serialized into an isolated Deno runtime. Only public entry points are in scope.
 module.exports = {
   defaults: async ({ once, scheduled, preview }, check) => {
     for (const retries of [0, 3, undefined, null]) {
