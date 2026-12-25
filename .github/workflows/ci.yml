@@ -49,6 +49,9 @@ jobs:
       - name: Test continuous learning behavior
         run: npm run test:learning
 
+      - name: Test first-pass scoring offline
+        run: npm run test:first-pass
+
       - name: Test plugin distribution
         run: npm run test:plugins
 
@@ -64,6 +67,7 @@ jobs:
           npm pack --pack-destination "$package_dir"
           npm install --prefix "$package_dir" --omit=dev --ignore-scripts --no-audit --no-fund --package-lock=false "$package_dir/"*.tgz
           test ! -e "$package_dir/node_modules/claude-everything-workflow/evals/behavior"
+          test ! -e "$package_dir/node_modules/claude-everything-workflow/evals/first-pass"
           node "$package_dir/node_modules/claude-everything-workflow/bin/claude-everything-workflow.js" verify
 
   test-macos-installer:

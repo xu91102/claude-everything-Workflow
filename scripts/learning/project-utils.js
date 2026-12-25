@@ -178,7 +178,7 @@ function scanInstincts(basePath, scope) {
     return files
 }
 
-function parseFrontmatter(content) {
+function parseFrontmatter(content, { parseBooleans = true } = {}) {
     const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
     if (!match) return { meta: {}, body: content }
 
@@ -194,8 +194,8 @@ function parseFrontmatter(content) {
         ) {
             value = value.slice(1, -1)
         }
-        if (value === 'true') value = true
-        else if (value === 'false') value = false
+        if (parseBooleans && value === 'true') value = true
+        else if (parseBooleans && value === 'false') value = false
         else if (/^-?\d+\.?\d*$/.test(String(value))) value = parseFloat(value)
         meta[key] = value
     }
@@ -203,7 +203,20 @@ function parseFrontmatter(content) {
     return { meta, body: content.slice(match[0].length) }
 }
 
+// Legacy instincts have no verdict. Incomplete attributions stay local.
+function attributionOf(meta) {
+    if (!Object.hasOwn(meta, 'verdict')) return undefined
+    const { trigger, component, change, evidence, rollback, token_delta } = meta
+    const fields = { trigger, component, change, evidence, rollback }
+    const complete = Object.values(fields).every(v => typeof v === 'string' && v.trim()) &&
+        new Set(evidence.split(',').map(ref => ref.trim()).filter(Boolean)).size >= 2
+    const verdicts = ['helped', 'hurt', 'no observed effect', 'confounded']
+    const verdict = complete && verdicts.includes(meta.verdict) ? meta.verdict : 'confounded'
+    return { ...fields, verdict, token_delta: Number.isFinite(token_delta) ? token_delta : null }
+}
+
 module.exports = {
+    attributionOf,
     ensureDir,
     expandHome,
     getDataRoot,

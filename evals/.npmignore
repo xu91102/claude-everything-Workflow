@@ -1,2 +1,3 @@
 # Offline replay fixtures and tests belong to the source checkout only.
 /behavior/
+/first-pass/

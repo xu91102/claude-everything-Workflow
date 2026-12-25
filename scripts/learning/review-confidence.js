@@ -17,6 +17,9 @@ const fs = require('fs')
 const path = require('path')
 const os = require('os')
 const {
+    attributionOf,
+    parseFrontmatter,
+    scanInstincts,
     getDataRoot,
     getGlobalInstinctsDir,
     getProjectContext,
@@ -123,59 +126,8 @@ function loadStaleDays(cliValue) {
     return cliValue
 }
 
-// --- YAML Frontmatter 解析 ---
-
-function parseFrontmatter(content) {
-    const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
-    if (!match) return { meta: {}, body: content }
-
-    const meta = {}
-    match[1].split(/\r?\n/).forEach(line => {
-        const colonIndex = line.indexOf(':')
-        if (colonIndex <= 0) return
-
-        const key = line.slice(0, colonIndex).trim()
-        let value = line.slice(colonIndex + 1).trim()
-
-        // 移除引号
-        if (
-            (value.startsWith('"') && value.endsWith('"')) ||
-            (value.startsWith("'") && value.endsWith("'"))
-        ) {
-            value = value.slice(1, -1)
-        }
-
-        // 解析数字
-        if (/^-?\d+\.?\d*$/.test(value)) {
-            value = parseFloat(value)
-        }
-
-        meta[key] = value
-    })
-
-    return { meta, body: content.slice(match[0].length) }
-}
-
-// --- 文件扫描 ---
-
 function scanInstinctsDir(basePath, scope = 'legacy', projectId = null) {
-    const files = []
-    for (const dir of ['personal', 'inherited']) {
-        const dirPath = path.join(basePath, dir)
-        if (!fs.existsSync(dirPath)) continue
-
-        for (const entry of fs.readdirSync(dirPath)) {
-            if (entry.endsWith('.md')) {
-                files.push({
-                    path: path.join(dirPath, entry),
-                    category: dir,
-                    scope,
-                    projectId
-                })
-            }
-        }
-    }
-    return files
+    return scanInstincts(basePath, scope).map(file => ({ ...file, projectId }))
 }
 
 function collectInstinctFiles(options) {
@@ -257,7 +209,7 @@ function getFileModifiedDate(filePath) {
  */
 function analyzeInstinct(fileInfo, staleDays) {
     const content = fs.readFileSync(fileInfo.path, 'utf8')
-    const { meta } = parseFrontmatter(content)
+    const { meta } = parseFrontmatter(content, { parseBooleans: false })
 
     const confidence = typeof meta.confidence === 'number'
         ? meta.confidence
@@ -265,6 +217,7 @@ function analyzeInstinct(fileInfo, staleDays) {
 
     const daysSince = daysSinceLastObserved(meta.lastObserved, fileInfo.path)
     const status = classifyStatus(confidence, daysSince, staleDays)
+    const attribution = attributionOf(meta)
 
     return {
         id: meta.id || path.basename(fileInfo.path, '.md'),
@@ -277,7 +230,10 @@ function analyzeInstinct(fileInfo, staleDays) {
         lastObserved: meta.lastObserved || 'N/A',
         daysSinceObserved: daysSince,
         status,
-        suggestion: getSuggestion(status, confidence, daysSince)
+        attribution,
+        suggestion: attribution && attribution.verdict !== 'helped'
+            ? attribution.verdict + '，保留项目证据，不推广'
+            : (attribution ? 'helped，' : '') + getSuggestion(status, confidence, daysSince)
     }
 }
 

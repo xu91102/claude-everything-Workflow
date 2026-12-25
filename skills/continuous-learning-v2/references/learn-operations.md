@@ -39,6 +39,10 @@ evolve [--domain <name>] [--apply]
 
 不保存琐碎修复、一次性故障、重复内容或无法形成触发条件的抽象建议。
 
+### Harness 改动的效果归因
+
+评估 Harness 改动时，复用报告的 `attribution`，核对成对样本。证据不足、改动无法拆分或结果冲突时标为 `confounded`。只有确认有效的经验才可推广。记录前按需查阅源码仓库 `evals/first-pass.md` 的「归因记录」一节，核对必填字段和示例。
+
 ## `status`
 
 显示 project/global/legacy instincts 的数量、置信度、证据数量、最后观察时间和待审查状态。
@@ -61,6 +65,7 @@ evolve [--domain <name>] [--apply]
 调用 `scripts/learning/promote.js`。
 
 - 默认等同 `--dry-run`，只展示达到阈值的 project instinct；默认阈值为 `0.7`。
+- 带 `verdict` 的记录还须为 `helped`，上述必填字段齐全且 `evidence` 中至少有两个不同的逗号分隔引用。未知或不完整的归因按 `confounded` 处理。无 `verdict` 的旧记录沿用原条件。
 - 已存在的 global instinct 不覆盖。
 - `--apply` 写入前必须展示候选结果并获得用户确认。
 

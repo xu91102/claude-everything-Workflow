@@ -37,6 +37,73 @@ function writeInstinct(base, filename, confidence) {
   fs.writeFileSync(path.join(directory, filename), `---\nconfidence: ${confidence}\n---\nA fixture instinct.\n`);
 }
 
+test("review keeps boolean-looking legacy identifiers and domains as strings", (t) => {
+  const { cwd, data } = fixture(t);
+  const dir = path.join(data, "projects/example/instincts/personal");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, "legacy.md"), '---\nid: "false"\ndomain: "true"\nconfidence: 0.8\n---\n');
+  const review = run(cwd, "scripts/learning/review-confidence.js", ["--project-id", "example", "--json", "--scope", "project"]);
+  assert.equal(review.status, 0, review.stderr);
+  const [record] = JSON.parse(review.stdout).instincts;
+  assert.equal(record.id, "false");
+  assert.equal(record.domain, "true");
+  assert.equal(Object.hasOwn(record, "attribution"), false);
+});
+
+test("review and promotion agree on boolean-looking attribution text", (t) => {
+  const { cwd, data } = fixture(t);
+  const dir = path.join(data, "projects/example/instincts/personal");
+  fs.mkdirSync(dir, { recursive: true });
+  const content = [
+    "---", "confidence: 0.8", "component: flags", 'trigger: "false"', 'change: "true"',
+    "evidence: report#1,report#2", "verdict: helped", "rollback: revert", "---", "local",
+  ].join("\n");
+  fs.writeFileSync(path.join(dir, "flags.md"), content);
+  const args = ["--project-id", "example"];
+  const review = run(cwd, "scripts/learning/review-confidence.js", [...args, "--json", "--scope", "project"]);
+  assert.equal(review.status, 0, review.stderr);
+  assert.equal(JSON.parse(review.stdout).instincts[0].attribution.verdict, "helped");
+  const preview = run(cwd, "scripts/learning/promote.js", [...args, "--dry-run"]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /flags\.md/);
+  assert.equal(fs.existsSync(path.join(data, "global")), false);
+});
+
+test("review retains counterexamples and promotion filters attribution even at high confidence", (t) => {
+  const { cwd, data } = fixture(t);
+  const dir = path.join(data, "projects/example/instincts/personal");
+  fs.mkdirSync(dir, { recursive: true });
+  for (const verdict of ["helped", "hurt", "no observed effect", "confounded", "unknown", "incomplete", "duplicate"]) {
+    const fields = [
+      "confidence: 0.9", "component: tdd", "trigger: loop", "change: bounded mock",
+      "rollback: revert", "token_delta: -10", "verdict: " + (["duplicate", "incomplete"].includes(verdict) ? "helped" : verdict),
+    ];
+    if (verdict === "duplicate") fields.push("evidence: report#1, report#1");
+    else if (verdict !== "incomplete") fields.push("evidence: report#1,report#2");
+    fs.writeFileSync(path.join(dir, verdict + ".md"), ["---", ...fields, "---", "local"].join("\n"));
+  }
+  const args = ["--project-id", "example"];
+  const review = run(cwd, "scripts/learning/review-confidence.js", [...args, "--json", "--scope", "project"]);
+  assert.equal(review.status, 0, review.stderr);
+  const { instincts } = JSON.parse(review.stdout);
+  assert.equal(instincts.length, 7);
+  const hurt = instincts.find(i => i.id === "hurt");
+  assert.equal(hurt.attribution.verdict, "hurt");
+  assert.equal(hurt.attribution.token_delta, -10);
+  assert.equal(hurt.attribution.evidence, "report#1,report#2");
+  assert.equal(instincts.find(i => i.id === "incomplete").attribution.verdict, "confounded");
+  assert.equal(instincts.find(i => i.id === "duplicate").attribution.verdict, "confounded");
+  assert.equal(fs.existsSync(path.join(data, "global")), false);
+  for (const flag of ["--dry-run", "--apply"]) {
+    const result = run(cwd, "scripts/learning/promote.js", [...args, flag]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /helped\.md/);
+    assert.doesNotMatch(result.stdout, /hurt\.md|unknown\.md|confounded\.md|incomplete\.md|effect\.md/);
+  }
+  assert.deepEqual(fs.readdirSync(path.join(data, "global/instincts/personal")), ["helped.md"]);
+  assert.equal(fs.readdirSync(dir).length, 7);
+});
+
 test("project migration preview creates neither registry nor instinct files", (t) => {
   const { cwd, data } = fixture(t);
   const legacy = path.join(cwd, "legacy");
