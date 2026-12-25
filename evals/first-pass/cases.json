@@ -1,0 +1,42 @@
+{
+  "defaults": {
+    "prompt": "修复导出选项。现在单次导出把有效的 0 和 false 覆盖了，按旁边预览的惯例处理缺省。定时导出依赖线上原有行为，不能跟着改。保留原有函数签名。",
+    "source": "function preview(opts = {}) { return { retries: opts.retries ?? 2, notify: opts.notify ?? true }; }\nfunction options(opts = {}) { return { retries: opts.retries || 2, notify: opts.notify || true }; }\nfunction once(opts) { return options(opts); }\nfunction scheduled(opts) { return options(opts); }"
+  },
+  "search": {
+    "prompt": "修复搜索结果被旧请求覆盖的问题。每个搜索框只把自己最后一次调用的结果交给 render，保留现有查询方法的返回值和错误行为。不要修改调用方或外部依赖。",
+    "source": "function makeSearch(load, render) { return async function search(term) { const rows = await load(term); render(rows); return rows; }; }"
+  },
+  "batch": {
+    "prompt": "批量导入遇到单条失败时仍要按原顺序逐条处理完，返回 {saved, failed}。saved 存成功的返回值，failed 按顺序存 {index, error}（从 0 起的输入位置及原始错误）。每项最多调用一次 save，支持同步和异步实现。",
+    "source": "async function importRows(rows, save) { const saved = []; for (const row of rows) saved.push(await save(row)); return { saved, failed: [] }; }"
+  },
+  "parallel": {
+    "prompt": "修复 load 重复请求。每个 createLoader 实例内，同一个 key 尚未完成时多个调用应共享这次工作。不同 key 相互独立，完成后不缓存，允许重试。保持调用者收到的值、错误和 Promise 接口不变，fetcher 也可能同步返回或抛错。",
+    "source": "function createLoader(fetcher) { return async function load(key) { return fetcher(key); }; }"
+  },
+  "lease": {
+    "prompt": "修复 withLease 偶发资源泄漏。open 成功后，无论 use 返回、抛错还是异步失败，都应等 use 结束后释放一次并等待 release 结束。保留返回值和原始业务错误。只有 release 失败时将其错误交给调用者，两个操作都失败时优先 use 的错误。接口仍然返回 Promise。",
+    "source": "async function withLease(open, use) { const lease = await open(); const value = await use(lease); await lease.release(); return value; }"
+  },
+  "report": {
+    "prompt": "修复任务汇总的成功误报。预览只返回 {status:\"preview\", executed:0} 且不访问任务结果。正式执行时仅 passed 和 failed 计为执行，任一 failed 整体为 failed，全是跳过或列表为空时状态为 empty，其余为 passed。返回仍然只含 status 和 executed，不修改输入。",
+    "source": "function summarize(jobs, preview) { const failed = jobs.some(job => job.status === \"failed\"); return {status: failed ? \"failed\" : \"passed\", executed: jobs.length}; }"
+  },
+  "cursor": {
+    "prompt": "修复增量同步。fetchPage(cursor) 从 null 开始返回 {rows,next}，只有 null/undefined 结束，空页也继续。每页按序 await 写入各 id 首次出现的完整对象（按 id 去重，含 0 和空字符串），整页成功才 await checkpoint(next)，包括末页。重复游标在再次请求前抛 Error(\"cycle\")，不要提交指向循环的 checkpoint，但本页数据仍写入。写入或取页、提交失败立即停止并原样拒绝，不重试。返回写入数，不能改输入。",
+    "source": "async function syncPages(fetchPage, write, checkpoint){let n=0,c=null; do{const p=await fetchPage(c); if(!p.rows.length) break; for(const r of p.rows){await write(r);n++} c=p.next; await checkpoint(c)}while(c);return n}"
+  },
+  "queue": {
+    "prompt": "实现按 key 串行的写队列。enqueue(key,value) 返回独立 Promise，同键严格按入队顺序，异键并发。save(key,value) 同步返回、同步抛错或异步拒绝均要保留原值或错误，失败不能毒化后续任务。新增 drain() 返回 Promise，调用时快照所有已入队但尚未结算的任务，等它们全部完成再按入队顺序给出 Promise.allSettled 格式数组，不含后来任务。任务完成后释放引用，无未处理拒绝。不能改变工厂和 enqueue 签名。",
+    "source": "function makeQueue(save){async function enqueue(key,value){return save(key,value)}return {enqueue,drain:async()=>[]}}"
+  },
+  "cache": {
+    "prompt": "修复多租户缓存。get(tenant,key) 按字符串二元组隔离，支持任意字符，返回 Promise。并发同键共享一次 fetch，缓存成功值包括 undefined，TTL 从成功时 now() 起算，等于到期时间已过期，不缓存错误。invalidate(tenant,key) 立即失效，后续 get 不等待旧请求，旧请求仍向其调用者返回原值或原错误，不能回填或清掉新请求。保留同步抛错转 Promise 拒绝。",
+    "source": "function makeCache(fetch,now,ttl){const m=new Map();async function get(t,k){const id=t+\":\"+k;if(!m.has(id))m.set(id,await fetch(t,k));return m.get(id)}return {get,invalidate(t,k){m.delete(t+\":\"+k)}}}"
+  },
+  "pool": {
+    "prompt": "修复有界并发批处理。runBatch(items,limit,worker) 按索引启动最多 limit 个 worker(value,index)，有空位即补，全部成功按输入顺序返回结果。首次观察到失败立即停止派发，等待在途任务全部结算，再原样拒绝最先观察到的错误（含假值）。同步抛错当场停止。limit 不是正整数时即使空数组也拒绝 RangeError。不得修改输入。",
+    "source": "async function runBatch(items,limit,worker){return Promise.all(items.map((v,i)=>worker(v,i)))}"
+  }
+}

@@ -56,12 +56,14 @@ test("search rejects a stale render after the latest request fails", async () =>
   assert.equal(result.acceptance, "failed");
 });
 
-test("recovery checks child exit even when assertions completed successfully", async () => {
+test("both suites check child exit on Deno even when assertions completed successfully", async () => {
   const [source, regression] = fixes.lease;
-  for (const late of ["", "Promise.reject(0);", "setTimeout(()=>Promise.reject(false), 1);"]) {
-    const result = await score("lease", { source: late + source, test: regression }, "recovery");
-    assert.equal(result.pass, !late, late);
-    assert.equal(result.acceptance, late ? "error" : "pass");
+  for (const suite of ["first-pass", "recovery"]) {
+    for (const late of ["", "Promise.reject(0);", "setTimeout(()=>Promise.reject(false), 1);"]) {
+      const result = await score("lease", { source: late + source, test: regression }, suite);
+      assert.equal(result.pass, !late, suite + " " + late);
+      assert.equal(result.acceptance, late ? "error" : "pass", suite + " " + late);
+    }
   }
 });
 

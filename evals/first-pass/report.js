@@ -42,10 +42,22 @@ function summarize(samples) {
   };
 }
 
+const MIN_PAIRS_FOR_VERDICT = 5;
+const COUNT_KEY = {
+  helped: "helped",
+  hurt: "hurt",
+  "no observed effect": "noObservedEffect",
+  confounded: "confounded",
+};
+
 // Each cue is local to one exercise. A win on one case cannot cancel a regression on another.
+// Raw deltas follow (candidate - base): positive *Detected means candidate caught more defects;
+// negative *Errors means candidate had fewer probe errors.
 function attribute(id, changed, samples) {
   const evidence = [];
   const directions = new Set();
+  const counts = { helped: 0, hurt: 0, noObservedEffect: 0, confounded: 0 };
+  const deltas = { firstPass: 0, finalPass: 0, firstAcceptance: 0, finalAcceptance: 0 };
   let tokenDelta = 0;
   for (let i = 0; i < samples.length; i += 2) {
     const pair = samples.slice(i, i + 2);
@@ -54,27 +66,48 @@ function attribute(id, changed, samples) {
     const incomplete = pair.some(s => s.attempts.some(a =>
       a.hostError || a.error || (a.detection && a.detection.control !== "pass")));
     for (const index of [0, -1]) {
+      const prefix = index === 0 ? "first" : "final";
       const a = base.at(index), b = candidate.at(index);
-      diff.push(Number(!!b.pass) - Number(!!a.pass),
-        Number(b.acceptance === "pass") - Number(a.acceptance === "pass"));
+      const dPass = Number(!!b.pass) - Number(!!a.pass);
+      const dAcceptance = Number(b.acceptance === "pass") - Number(a.acceptance === "pass");
+      deltas[prefix + "Pass"] += dPass;
+      deltas[prefix + "Acceptance"] += dAcceptance;
+      diff.push(dPass, dAcceptance);
       if (a.detection && b.detection) {
         const left = defectSummary([a]), right = defectSummary([b]);
-        diff.push(Math.sign(right.detected - left.detected), Math.sign(left.errors - right.errors));
+        const dDetected = right.detected - left.detected;
+        const dErrors = right.errors - left.errors;
+        deltas[prefix + "Detected"] = (deltas[prefix + "Detected"] ?? 0) + dDetected;
+        deltas[prefix + "Errors"] = (deltas[prefix + "Errors"] ?? 0) + dErrors;
+        diff.push(Math.sign(dDetected), Math.sign(-dErrors));
       }
     }
     const signs = new Set(diff.filter(Boolean));
     const direction = incomplete || signs.size > 1 ? "confounded" :
       signs.has(1) ? "helped" : signs.has(-1) ? "hurt" : "no observed effect";
     directions.add(direction);
+    counts[COUNT_KEY[direction]]++;
     evidence.push({ pair: id + "-" + pair[0].repeat, direction });
     if (total(base) == null || total(candidate) == null) tokenDelta = null;
     else if (tokenDelta != null) tokenDelta += total(candidate) - total(base);
   }
-  const isolated = changed.length === 1 && evidence.length >= 2 && directions.size === 1;
+  let verdict;
+  if (changed.length !== 1 || counts.confounded > 0 || directions.size > 1) {
+    verdict = "confounded";
+  } else if (evidence.length < MIN_PAIRS_FOR_VERDICT) {
+    verdict = "insufficient-samples";
+  } else {
+    verdict = evidence[0].direction;
+  }
   return {
-    trigger: id, component: changed.length === 1 ? changed[0] : null,
-    verdict: isolated ? evidence[0].direction : "confounded",
-    token_delta: tokenDelta == null ? null : tokenDelta / evidence.length,
+    trigger: id,
+    component: changed.length === 1 ? changed[0] : null,
+    verdict,
+    pairs: evidence.length,
+    minPairs: MIN_PAIRS_FOR_VERDICT,
+    counts,
+    deltas,
+    token_delta: tokenDelta == null || !evidence.length ? null : tokenDelta / evidence.length,
     evidence,
   };
 }
@@ -83,7 +116,19 @@ function reportFor({ contexts, ids, changed }, samples) {
   const summary = Object.fromEntries(Object.keys(contexts).map(arm =>
     [arm, summarize(samples.filter(s => s.arm === arm))]));
   const attribution = contexts.base ? ids.map(id => attribute(id, changed, samples.filter(s => s.id === id))) : [];
-  return { summary, attribution, samples };
+  let paired;
+  if (contexts.base) {
+    const counts = { helped: 0, hurt: 0, noObservedEffect: 0, confounded: 0 };
+    const deltas = { firstPass: 0, finalPass: 0, firstAcceptance: 0, finalAcceptance: 0 };
+    let pairs = 0;
+    for (const item of attribution) {
+      pairs += item.pairs;
+      for (const [k, v] of Object.entries(item.counts)) counts[k] += v;
+      for (const [k, v] of Object.entries(item.deltas)) deltas[k] = (deltas[k] ?? 0) + v;
+    }
+    paired = { pairs, counts, deltas };
+  }
+  return { summary, attribution, ...(paired ? { paired } : {}), samples };
 }
 
-module.exports = { reportFor };
+module.exports = { MIN_PAIRS_FOR_VERDICT, reportFor };

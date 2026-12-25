@@ -1,24 +1,15 @@
 "use strict";
 
-const fs = require("node:fs");
-const path = require("node:path");
-const { getQuickJS } = require("quickjs-emscripten");
+const cases = require("./cases.json");
 const acceptance = require("./acceptance");
 const recovery = require("./recovery");
 const defects = require("./defects");
 const { isolated } = require("./isolated");
 
-const text = fs.readFileSync(path.join(__dirname, "../first-pass.md"), "utf8").replaceAll("\r\n", "\n");
 const suites = {
   "first-pass": Object.keys(acceptance),
   recovery: [...Object.keys(recovery), "parallel", "lease"],
 };
-const sections = [text.split("## 题目\n")[1].split("## 独立验收")[0],
-  text.split("## 并发与恢复\n")[1].split("### 独立验收要点")[0]];
-const cases = Object.fromEntries(sections.flatMap(section => Array.from(
-  section.matchAll(/^### .+?（(\w+)）\n+([\s\S]*?)\n+```js\n([\s\S]*?)\n```/gm),
-  ([, id, prompt, source]) => [id, { prompt, source }],
-)));
 const checks = { ...acceptance, ...recovery };
 if (Object.keys(cases).join() !== Object.keys(checks).join()) throw Error("First-pass catalog mismatch");
 
@@ -53,63 +44,20 @@ async function judge(names, source, test, independent) {
   }
 }
 
-async function run(id, suite, source, test) {
+async function run(id, source, test) {
   const names = Array.from(cases[id].source.matchAll(/^\s*(?:async )?function (\w+)/gm), m => m[1]);
   const args = [names, source, test].map(v => JSON.stringify(v) ?? "null");
   const code = "(" + judge + ")(" + args.join(",") + "," + (test == null ? checks[id] : "null") + ")";
-  if (suite === "recovery") return isolated(code);
-  const vm = (await getQuickJS()).newContext();
-  const deadline = Date.now() + 500;
-  vm.runtime.setMemoryLimit(16 * 1024 * 1024);
-  vm.runtime.setMaxStackSize(256 * 1024);
-  vm.runtime.setInterruptHandler(() => Date.now() >= deadline);
-  try {
-    // QuickJS has no event loop. Resume a pending release only after all ready jobs drain.
-    const turns = id === "lease" && test == null;
-    const setup = turns ? "let resume; const turn = () => new Promise(r => { resume = r; });\n" : "";
-    const result = vm.evalCode(setup + code);
-    if (result.error) {
-      result.error.dispose();
-      return "error";
-    }
-    try {
-      for (;;) {
-        const jobs = vm.runtime.executePendingJobs(10000);
-        if (jobs.error) {
-          jobs.error.dispose();
-          return "error";
-        }
-        if (Date.now() >= deadline || vm.runtime.hasPendingJob()) return "timeout";
-        if (!turns) break;
-        const tick = vm.evalCode("resume ? (resume(), resume = undefined, 1) : 0");
-        if (tick.error) {
-          tick.error.dispose();
-          return "error";
-        }
-        if (!tick.value.consume(v => vm.getNumber(v))) break;
-      }
-      const state = vm.getPromiseState(result.value);
-      if (state.type === "pending") return "pending";
-      if (state.type === "rejected") {
-        state.error.dispose();
-        return "error";
-      }
-      return state.value.consume(handle => vm.getString(handle));
-    } finally {
-      result.value.dispose();
-    }
-  } finally {
-    vm.dispose();
-  }
+  return isolated(code);
 }
 
 async function probeDefects(id, suite, test) {
   if (suite !== "recovery" || !Object.hasOwn(defects, id)) return {};
   const { source, mutations } = defects[id];
-  const control = test ? await run(id, suite, source, test) : "missing";
+  const control = test ? await run(id, source, test) : "missing";
   const probes = {};
   for (const [name, [from, to]] of Object.entries(mutations)) {
-    probes[name] = control === "pass" ? await run(id, suite, source.replace(from, to), test) : "notRun";
+    probes[name] = control === "pass" ? await run(id, source.replace(from, to), test) : "notRun";
   }
   return { detection: { control, probes } };
 }
@@ -119,9 +67,9 @@ async function score(id, answer, suite = "first-pass") {
   const valid = x => typeof x === "string" && x.trim() && x.length <= 32768;
   const detection = await probeDefects(id, suite, valid(answer?.test) ? answer.test : null);
   if (!valid(answer?.source)) return { pass: false, error: "invalid-source", ...detection };
-  const accepted = await run(id, suite, answer.source);
-  const red = valid(answer.test) ? await run(id, suite, cases[id].source, answer.test) : "invalid";
-  const green = valid(answer.test) ? await run(id, suite, answer.source, answer.test) : "invalid";
+  const accepted = await run(id, answer.source);
+  const red = valid(answer.test) ? await run(id, cases[id].source, answer.test) : "invalid";
+  const green = valid(answer.test) ? await run(id, answer.source, answer.test) : "invalid";
   const pass = red === "assertion" && green === "pass" && accepted === "pass";
   return { red, green, acceptance: accepted, pass, ...detection };
 }

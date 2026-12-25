@@ -7,10 +7,15 @@ const { randomUUID } = require("node:crypto");
 const { spawnSync } = require("node:child_process");
 const { checkConcurrency } = require("../pool-check");
 
+let denoExe;
+function binary() {
+  return denoExe || (denoExe = require("deno/install_api.cjs").runInstall());
+}
+
 // A separate event loop lets a late, unhandled rejection fail an otherwise successful check.
 // No permissions, inherited credentials, module downloads or repository working directory.
 function isolated(code) {
-  const exe = require("deno/install_api.cjs").runInstall();
+  const exe = binary();
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "cew-recovery-"));
   const tag = randomUUID();
   const input = [

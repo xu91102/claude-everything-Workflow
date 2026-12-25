@@ -68,6 +68,7 @@ jobs:
           npm install --prefix "$package_dir" --omit=dev --ignore-scripts --no-audit --no-fund --package-lock=false "$package_dir/"*.tgz
           test ! -e "$package_dir/node_modules/claude-everything-workflow/evals/behavior"
           test ! -e "$package_dir/node_modules/claude-everything-workflow/evals/first-pass"
+          test ! -e "$package_dir/node_modules/claude-everything-workflow/evals/first-pass.md"
           node "$package_dir/node_modules/claude-everything-workflow/bin/claude-everything-workflow.js" verify
 
   test-macos-installer:

@@ -5,8 +5,8 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 const { test } = require("node:test");
 const { cases } = require("./score");
-const { reportFor } = require("./report");
-const { evaluate, plan, parseClaude, parseCodex, callHost } = require("./run");
+const { reportFor, MIN_PAIRS_FOR_VERDICT } = require("./report");
+const { evaluate, plan, parseClaude, parseCodex, callHost, hostVersion } = require("./run");
 
 const good = {
   source: cases.defaults.source.replace("once(opts) { return options", "once(opts) { return preview"),
@@ -51,14 +51,26 @@ test("same exercise, alternating arms, hidden checks, at most one retry", async 
   assert.equal(report.summary.base.final.tokens, 52);
   assert.equal(report.summary.base.reworks, 2);
   assert.equal(report.attribution[0].token_delta, -13);
-  assert.equal(report.attribution[0].verdict, "helped");
+  assert.equal(report.attribution[0].verdict, "insufficient-samples");
+  assert.equal(report.attribution[0].pairs, 2);
+  assert.equal(report.attribution[0].minPairs, MIN_PAIRS_FOR_VERDICT);
+  assert.deepEqual(report.attribution[0].counts, { helped: 2, hurt: 0, noObservedEffect: 0, confounded: 0 });
+  assert.deepEqual(report.attribution[0].deltas, { firstPass: 2, finalPass: 0, firstAcceptance: 2, finalAcceptance: 0 });
+  assert.deepEqual(report.paired, {
+    pairs: 2,
+    counts: { helped: 2, hurt: 0, noObservedEffect: 0, confounded: 0 },
+    deltas: { firstPass: 2, finalPass: 0, firstAcceptance: 2, finalAcceptance: 0 },
+  });
   assert.equal(report.attribution[0].evidence.length, 2);
 });
 
 test("negative and ambiguous evidence is retained without claiming causality", async () => {
-  for (const [overrides, verdict] of [
-    [{}, "hurt"], [{ changed: ["tdd", "rules"] }, "confounded"], [{ repeat: 1 }, "confounded"],
-    [{ same: true }, "no observed effect"], [{ unstable: true }, "confounded"],
+  for (const [overrides, verdict, counts] of [
+    [{}, "insufficient-samples", { helped: 0, hurt: 2, noObservedEffect: 0, confounded: 0 }],
+    [{ changed: ["tdd", "rules"] }, "confounded", { helped: 0, hurt: 2, noObservedEffect: 0, confounded: 0 }],
+    [{ repeat: 1 }, "insufficient-samples", { helped: 0, hurt: 1, noObservedEffect: 0, confounded: 0 }],
+    [{ same: true }, "insufficient-samples", { helped: 0, hurt: 0, noObservedEffect: 2, confounded: 0 }],
+    [{ unstable: true }, "confounded", { helped: 0, hurt: 1, noObservedEffect: 1, confounded: 0 }],
   ]) {
     let i = 0;
     const report = await evaluate({ ...experiment, ...overrides }, prompt => {
@@ -67,7 +79,57 @@ test("negative and ambiguous evidence is retained without claiming causality", a
       return reply(before || overrides.same || (overrides.unstable && i === 1) ? good : bad);
     });
     assert.equal(report.attribution[0].verdict, verdict);
+    assert.deepEqual(report.attribution[0].counts, counts);
   }
+});
+
+test("reportFor requires minimum pairs for causal verdicts and aggregates paired deltas across cases", () => {
+  const attempt = (pass, detected = 0, errors = 0, control = "pass") => ({
+    pass, acceptance: pass ? "pass" : "failed", elapsedMs: 1,
+    usage: { input: 10, output: 2 },
+    detection: { control, probes: { a: detected ? "assertion" : errors ? "error" : "pass" } },
+  });
+  const makeSamples = (id, count, pairFn) => Array.from({ length: count }, (_, idx) => {
+    const [baseAttempt, candAttempt] = pairFn(idx + 1);
+    return [
+      { id, repeat: idx + 1, arm: "base", attempts: [baseAttempt] },
+      { id, repeat: idx + 1, arm: "candidate", attempts: [candAttempt] },
+    ];
+  }).flat();
+
+  for (const [label, changed, pairFn, expected] of [
+    ["helped at min pairs", ["tdd"], () => [attempt(false, 0), attempt(true, 1)], "helped"],
+    ["hurt at min pairs", ["tdd"], () => [attempt(true, 1), attempt(false, 0)], "hurt"],
+    ["no observed effect at min pairs", ["tdd"], () => [attempt(true, 1), attempt(true, 1)], "no observed effect"],
+    ["insufficient at 4 pairs", ["tdd"], () => [attempt(false, 0), attempt(true, 1)], "insufficient-samples"],
+    ["multi-file changed is confounded", ["tdd", "rules"], () => [attempt(false, 0), attempt(true, 1)], "confounded"],
+    ["mixed helped and hurt is confounded", ["tdd"], r => r === 1 ? [attempt(true), attempt(false)] : [attempt(false), attempt(true)], "confounded"],
+    ["mixed helped and flat is confounded", ["tdd"], r => r === 1 ? [attempt(true), attempt(true)] : [attempt(false), attempt(true)], "confounded"],
+    ["invalid control is confounded", ["tdd"], r => r === 1 ? [attempt(false, 0, 0, "error"), attempt(true, 1)] : [attempt(false, 0), attempt(true, 1)], "confounded"],
+  ]) {
+    const n = label.includes("4 pairs") ? 4 : MIN_PAIRS_FOR_VERDICT;
+    const report = reportFor({ ...experiment, ids: ["pool"], changed }, makeSamples("pool", n, pairFn));
+    assert.equal(report.attribution[0].verdict, expected, label);
+    assert.equal(report.attribution[0].pairs, n, label);
+  }
+
+  const combined = reportFor({ ...experiment, ids: ["pool", "cursor"], changed: ["tdd"] }, [
+    ...makeSamples("pool", 2, () => [attempt(false, 0, 1), attempt(true, 1, 0)]),
+    ...makeSamples("cursor", 1, () => [attempt(true, 1, 0), attempt(true, 0, 0)]),
+  ]);
+  assert.deepEqual(combined.paired, {
+    pairs: 3,
+    counts: { helped: 2, hurt: 1, noObservedEffect: 0, confounded: 0 },
+    deltas: {
+      firstPass: 2, finalPass: 2, firstAcceptance: 2, finalAcceptance: 2,
+      firstDetected: 1, finalDetected: 1, firstErrors: -2, finalErrors: -2,
+    },
+  });
+  const singleArm = reportFor({ contexts: { candidate: "AFTER" }, ids: ["pool"], changed: [] }, [
+    { id: "pool", repeat: 1, arm: "candidate", attempts: [attempt(true, 1)] },
+  ]);
+  assert.equal(Object.hasOwn(singleArm, "paired"), false);
+  assert.deepEqual(singleArm.attribution, []);
 });
 
 test("host failures are never retries or quality evidence, missing usage is not zero", async () => {
@@ -211,12 +273,25 @@ test("recovery uses its own six cases and places only the router after AGENTS", 
   assert.doesNotMatch(plan([]).contexts.candidate, /name: using-superpowers/);
 });
 
+test("hostVersion reads the first non-empty line and returns null on failure", () => {
+  assert.equal(hostVersion("codex", () => ({ status: 0, stdout: "\n  codex-cli 0.177.3 \r\nextra\n" })), "codex-cli 0.177.3");
+  assert.equal(hostVersion("claude", () => ({ status: 0, stdout: "", stderr: "1.2.3\n" })), "1.2.3");
+  assert.equal(hostVersion("codex", () => ({ status: 1, stdout: "bad" })), null);
+  assert.equal(hostVersion("codex", () => ({ error: new Error("ENOENT") })), null);
+});
+
 test("preview plans never call a host and reject invalid scopes", () => {
   const p = plan(["--base", "HEAD", "--candidate", "HEAD", "--repeat", "2"]);
   assert.deepEqual(p.changed, []);
+  assert.equal(p.watchedFiles.length, 5);
   assert.equal(p.ids.length, 6);
   assert.equal(p.run, false);
   assert.equal(p.host, "claude");
+  assert.throws(() => plan(["--base", "HEAD", "--candidate", "HEAD", "--run", "--model", "example"]),
+    /No watched instruction files changed/);
+  const aa = plan(["--base", "HEAD", "--candidate", "HEAD", "--run", "--model", "example", "--allow-identical"]);
+  assert.deepEqual(aa.changed, []);
+  assert.equal(aa.watchedFiles.length, 5);
   for (const args of [["--repeat","0"],["--id","toString"],["--base","--help"],["--run"],["--run","--dry-run"]]) {
     assert.throws(() => plan(args));
   }

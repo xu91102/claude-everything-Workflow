@@ -34,8 +34,7 @@
     "pack:dry-run": "npm pack --dry-run"
   },
   "devDependencies": {
-    "deno": "2.9.10",
-    "quickjs-emscripten": "0.32.0"
+    "deno": "2.9.10"
   },
   "dependencies": {
     "commonmark": "0.31.2",
