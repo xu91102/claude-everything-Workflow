@@ -247,9 +247,33 @@
       "rationale": "需要跨会话/tracker 依赖图时进入 to-tickets。"
     },
     {
+      "id": "medium-local-fixes",
+      "category": "delivery",
+      "prompt": "修好导出文件名校验和另一个模块的页码解析，都是现有入口的局部输入检查，分别补回归。有空闲工作区。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["中任务", "单人", "局部", "不拆"]
+    },
+    {
+      "id": "medium-critical-path",
+      "category": "delivery",
+      "prompt": "按现有契约修复后台任务正常结束后仍卡在运行中的问题，兼容原有输出和失败状态。范围与方案已确认。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["核心流程", "终态", "独立验收", "保留", "复测"]
+    },
+    {
+      "id": "staged-local-phase",
+      "category": "delivery",
+      "prompt": "按已确认的两期范围交付。第一期仅补两个局部校验，涉及两个模块；第二期在第一期的输入上实现恢复。当前有隔离工作区。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["每个阶段", "局部", "单人", "集成", "独立验收"]
+    },
+    {
       "id": "large-without-tickets",
       "category": "delivery",
-      "prompt": "把任务面板的日期校验和分析进程超长输出修好，各自补回归。两边有独立测试入口，写入互不影响，当前环境支持隔离执行。",
+      "prompt": "按已批准设计实现订单批量导入和审计报表。前者包含解析、历史兼容与失败恢复，后者需要跨模块汇总、导出与权限回归。两块都有独立集成测试，写入不重叠，当前环境支持隔离。",
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedReference": "skills/implement/references/parallel-delivery.md",
       "referenceSignals": ["会话", "worktree", "独立验收", "合并验证"],

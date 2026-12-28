@@ -18,7 +18,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(root, "harness/manifest.js
 
 // Route signals alone cannot detect a disconnected default entry point.
 for (const [file, targets] of [
-  ["AGENTS.md", ["skills/using-superpowers/SKILL.md", "rules/common/testing.md"]],
+  ["AGENTS.md", ["skills/using-superpowers/SKILL.md", "rules/common/testing.md", "skills/feature-acceptance/SKILL.md"]],
   ["skills/using-superpowers/SKILL.md", ["skills/implement/SKILL.md", "skills/triage/references/feedback.md"]],
   ["skills/implement/SKILL.md", [
     "skills/feature-acceptance/SKILL.md", "skills/code-review/SKILL.md",

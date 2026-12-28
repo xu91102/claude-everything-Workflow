@@ -118,7 +118,10 @@ Once the host loads the [CEW entry point](AGENTS.md), rules and skills, describe
 | Example request | Default behavior |
 | --- | --- |
 | “Fix due dates. Keep leap days and clearing a date working.” | Keep one behavior together across entry points and tests. For a low-risk fix, reproduce the failure, fix it and check the normal path. |
-| “Fix invalid due dates and stalled analysis runs.” | For independent outcomes across domains or a delivery that requires stages, identify acceptance criteria and dependencies. Delegate in parallel when the host allows it, worktrees are isolated and writes cannot overlap. Otherwise work in dependency order. |
+| “Fix due dates and the startup argument parser.” | One implementer handles several local fixes and verifies each outcome, even if spare worktrees are available. |
+| “Deliver imports and audit reports in stages.” | Split work that requires staged delivery or multiple substantial integrations. Keep local fixes within each stage together. Delegate substantial work in parallel only when writes are disjoint, isolation is available and the expected benefit outweighs coordination costs. |
+
+Changes to core completion or recovery paths, such as stalled jobs, and other high-risk behavior require independent acceptance at any size.
 
 After integration on a large task, run the real workflow. Have a non-implementer verify behavior independently, then request independent review. Return defects for repair, add regression protection and repeat affected checks and review on the new version. Report evidence and gaps. Mark a required independent check `BLOCKED` if no independent executor is available.
 

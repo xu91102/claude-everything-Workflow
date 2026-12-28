@@ -16,9 +16,8 @@ disable-model-invocation: true
 
 ## 实施与验收
 
-1. 按 `rules/02-implementation.md` 追调用方，用测试或反例护住易误改行为，不写逐文件计划。
-2. 按 `test-driven-development` 最小实现：预期 RED 继续 GREEN，意外失败交 `systematic-debugging`。
-3. 行为改动从项目真实入口运行，观察结果和副作用；纯文档或静态配置按项目校验器检查，按 `rules/common/testing.md` 核验。失败保留证据，交回实现者返修并复测原反例与正常对照。受阻或达到调试停止条件时如实报告，不把未验证项算通过。
-4. 大任务由主 Agent 在所有结果集成后依次调用 `skills/feature-acceptance/SKILL.md` 做独立验收（纯静态交付由独立执行者核验产物和校验结果）、`skills/code-review/SKILL.md` 做独立审查。串行实施也一样。验收者、审查者都不能参与实现。独立门禁不可用时标 BLOCKED，不以自验替代。验收或审查发现需改动时回到第 2 步，按新版本复测受影响路径并复审。ticket 按专属流程完成独立审查和验证才可 resolve。小任务按项目、风险及提交要求验收和审查。
-5. 遇到用户纠正、复发或真实验收与审查缺陷，按 `skills/continuous-learning-v2/references/learn-operations.md` 复盘防复发。在范围内优先用设计或回归检查消除错误路径。发现可照搬的旧写法时按 `skills/codebase-design/references/legacy-patterns.md` 只读检查相关调用，范围外清理只建议。防护改变候选时重走相关验证和审查，不自动保存经验。
-6. 汇总目标、实际执行证据、返修结果、未运行项和风险。复用同版本已完成的门禁。无额外授权不提交、不推送、不建 PR、不合并。
+1. 按 `rules/02-implementation.md` 追调用方。先定位相关片段，复用已读规则、基点和测试结果。子 Agent 只接收目标、约束、必要路径与证据索引，不复制整段会话。
+2. 按 `test-driven-development` 最小实现。共享转换链分支分别验证。目标分支按调用方既有契约确定校验、规范化和限额的先后，非目标分支用相同边界输入对比基线结果和副作用。预期 RED 继续 GREEN，意外失败按 `systematic-debugging` 排查。
+3. 按 `rules/common/testing.md` 从真实入口验收。小中任务默认单人完成，核心流程或高风险行为另按 `skills/feature-acceptance/SKILL.md` 独立验收。大任务即使串行，也要在集成后先独立验收，再按 `skills/code-review/SKILL.md` 独立审查。静态交付核验产物和校验结果。验收者和审查者不参与实现，必需的独立门禁无法运行时标 BLOCKED。ticket 仍须独立审查和验证才可 resolve。推送或创建 PR 前必须独立审查。
+4. 验收或审查发现问题，交回反例返修。按 `skills/continuous-learning-v2/references/learn-operations.md` 防复发，发现可照搬的坏示例时按 `skills/codebase-design/references/legacy-patterns.md` 只查相关调用。范围外仅建议，不自动保存。新版本复测原反例、正常对照和受影响路径，重新执行受影响的独立门禁。无新证据不循环重试。
+5. 汇总结果、证据和缺口。同一候选、范围和环境已有合格证据时复用，不重复派发。不得以自测代替独立执行。无额外授权不提交、不推送、不建 PR、不合并。

@@ -9,7 +9,7 @@ description: Route engineering delivery, large tasks, debugging and review.
 
 ## 选路原则与路由
 
-只读当前阶段所需 Skill。显式请求专职能力按描述命中（`handoff`、`triage` 仅限明确请求）。用户提供多条反馈时，就地按 `skills/triage/references/feedback.md` 去重并区分已选目标与待选问题；不给未选问题开工，不扩大数据来源。
+只读当前阶段所需 Skill。显式请求专职能力按描述命中（`handoff`、`triage` 仅限明确请求）。需要从多条反馈发现需求时，就地按 `skills/triage/references/feedback.md` 去重并区分已选目标与待选问题；不给未选问题开工，不扩大数据来源。
 
 ```text
 工程任务到达
@@ -25,7 +25,7 @@ description: Route engineering delivery, large tasks, debugging and review.
 
 ## 交付收尾
 
-- 小任务不拆。局部小改、同一行为的多个入口和配套测试即使跨文件也直接交付；风险独立判断，一行权限变更仍须先过 Spec。大任务按结果拆解，仅在跨领域且有多个独立交付结果或必须分阶段交付时使用。主 Agent 在会话中列出结果、验收点和依赖，复用已批准的票，不为分工另行建票或等待批准。
-- 从已授权范围中选择就绪项。有共享测试入口时先看能否沿用项目约定分别新增测试，不强拆共享逻辑。至少两项无未完成依赖、无写入重叠（含测试、数据及外部状态），且宿主允许委派和隔离时，默认按 `skills/implement/references/parallel-delivery.md` 并行分派。否则说明原因，依赖优先串行。每轮验证后重查剩余项。显式限制、正式 Spec 和 tracker 门禁始终有效。
+- 小任务不拆，同一行为的多个入口和测试算一项。中任务如多处局部修复或一条调用链的调整，也由单人实施、逐项验证。跨模块、条目数或可用工作区本身不升级。风险另判，权限变更仍先过 Spec，卡住、终态错误、失败恢复等核心流程按测试规则独立验收。
+- 大任务按结果拆解，仅限必须分阶段交付或多块复杂工作各需独立集成验证。列验收点和依赖，不为分工建票。每个阶段单独判断，阶段内局部改动由单人实施。仅当至少两块复杂工作各自需要独立集成、均已就绪且可安全隔离、写入互斥（含测试、数据和外部状态）、宿主允许且预计能抵消委派与集成开销时，按 `skills/implement/references/parallel-delivery.md` 并行。否则按依赖串行，验证后再看剩余项。显式要求与已批准的多票流程按各自门禁执行。
 - 处理 `grilling` / `spec-gate` 返回结果（含高风险 `resume_target: spec-gate`）或跨会话交接时，按需读 [references/process-outcomes.md](references/process-outcomes.md)。
 - 交付授权不扩大范围或授权 commit/push/PR；完成前按 `rules/common/testing.md` 报告验证证据。
