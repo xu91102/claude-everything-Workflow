@@ -5,6 +5,8 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 
+const { generatedCases } = require("./generated-cases.cjs");
+
 function relative(file) {
   return typeof file === "string" && !file.includes("\\") && !file.includes("\0") &&
     !path.win32.isAbsolute(file) && !file.split("/").some(p => ["", ".", ".."].includes(p));
@@ -72,14 +74,18 @@ function workspace(root, base) {
 function routes(checks) {
   if (!Array.isArray(checks) || !checks.length) throw Error("Project checks required");
   const ids = new Set();
-  return checks.map(({ id, paths, testPaths = [], run, highRisk = false, independent }) => {
+  return checks.map(({ id, paths, testPaths = [], run, highRisk = false, independent, cases }) => {
     if (typeof id !== "string" || !id.trim() || ids.has(id) || typeof run !== "function" ||
         typeof highRisk !== "boolean" || !Array.isArray(paths) || !paths.length || !paths.every(relative) ||
         !Array.isArray(testPaths) || !testPaths.every(relative)) {
       throw Error("Invalid check or duplicate id");
     }
+    if (cases !== undefined) {
+      if (!highRisk || independent !== undefined || !cases) throw Error("Expected one high-risk verifier");
+      independent = generatedCases(cases, run);
+    }
     ids.add(id);
-    return { id, paths: [...paths], testPaths: [...testPaths], run, highRisk, independent };
+    return { id, paths: [...paths], testPaths: [...testPaths], run, highRisk, independent, generated: cases !== undefined };
   });
 }
 
@@ -105,6 +111,7 @@ async function evaluate(check, stage, fn, context) {
     const { status, evidence } = result;
     if (["PASS", "FAIL", "BLOCKED"].includes(status) && typeof evidence === "string" && evidence.trim()) {
       const record = { id, stage, status, evidence };
+      if (stage === "independent" && check.generated) record.suite = result.suite;
       if (stage === "regression") record.file = result.file;
       return record;
     }

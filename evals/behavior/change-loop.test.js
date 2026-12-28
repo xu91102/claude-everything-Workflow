@@ -211,3 +211,119 @@ test("undecodable paths cannot silently become deletions", { skip: process.platf
     fs.rmSync(file, { force: true });
   }
 });
+
+function generated(check, overrides = {}) {
+  return { ...check, highRisk: true, cases: {
+    contract: "price(value, options) preserves discounts",
+    propose: async () => '[[1,{"off":false}],[2,{"off":true}]]',
+    reference: inputs => JSON.stringify(inputs.map(([n, o]) => o.off ? n / 2 : n)),
+    observe: inputs => JSON.stringify(inputs.map(([n, o]) => o.off ? n / 2 : n)),
+    ...overrides,
+  } };
+}
+
+test("independent generation crosses inputs, pins expectations and replays the same failures", async t => {
+  const { run, check, write } = project(t);
+  let proposed = 0;
+  let references = 0;
+  const seen = [];
+  const route = generated(check, {
+    propose(prompt) {
+      proposed++;
+      assert.match(prompt, /price\(value/);
+      assert.doesNotMatch(prompt, /broken/);
+      return '[[1,{"off":false}],[2,{"off":true}]]';
+    },
+    reference(inputs) {
+      references++;
+      return JSON.stringify(inputs.map(([n, o]) => o.off ? n / 2 : n));
+    },
+    observe(inputs, { attempt }) {
+      seen.push(JSON.stringify(inputs));
+      const values = inputs.map(([n, o]) => o.off && (n !== 1 || attempt) ? n / 2 : n);
+      inputs.length = 0;
+      return JSON.stringify(values);
+    },
+  });
+  const result = await run(route, {
+    repair({ failures }) {
+      assert.equal(failures.length, 1);
+      assert.equal(failures[0].stage, "independent");
+      assert.match(failures[0].evidence, /case 3/);
+      write("price", "fixed");
+      write("preview.test", "one discounted");
+    },
+    regression: () => ({ ...pass(), file: "preview.test" }),
+  });
+  assert.equal(result.status, "PASS");
+  assert.deepEqual([proposed, references, seen.length], [1, 1, 2]);
+  assert.equal(seen[0], seen[1]);
+  assert.equal(JSON.parse(seen[0]).length, 4);
+  assert.equal(result.rounds[0].results[1].suite, result.rounds[1].results[1].suite);
+  assert.match(result.rounds[0].results[1].suite, /^[a-f0-9]{64}$/);
+});
+
+test("invalid generation, missing observations and provider errors block without repair", async t => {
+  const { run, check } = project(t);
+  for (const overrides of [
+    { propose: () => "[]" }, { propose: () => "[[1],[1]]" }, { propose: () => "[[1],[2,3]]" }, { propose: () => "[[1e999]]" },
+    { propose: () => '[[{"__proto__":1}]]' }, { propose: () => "x".repeat(70000) },
+    { propose: () => { throw Error("private"); } }, { reference: () => "[1]" },
+    { observe: () => "[]" }, { observe: () => undefined }, { observe: () => "[1,2,3,4,5]" },
+  ]) {
+    const r = await run(generated(check, overrides), { repair: () => assert.fail() });
+    assert.equal(r.status, "BLOCKED");
+    assert.equal(r.repairs, 0);
+    assert.doesNotMatch(JSON.stringify(r), /private/);
+  }
+});
+
+test("generation cannot silently displace checks or run on unrelated paths", async t => {
+  const { run, check } = project(t);
+  const route = generated(check);
+  for (const bad of [{ highRisk: false }, { independent: pass }, { cases: null },
+    { cases: { ...route.cases, observe: route.cases.reference } }]) {
+    await assert.rejects(run({ ...route, ...bad }));
+  }
+  const unused = generated({ ...check, id: "unused", paths: ["other"] }, {
+    propose() { throw Error("should not generate"); },
+  });
+  assert.equal((await run(check, { checks: [check, unused] })).status, "PASS");
+});
+
+test("automatic suites are bounded, isolated between invocations and skipped on project failure", async t => {
+  const { run, check } = project(t);
+  let calls = 0;
+  const route = generated(check, {
+    propose() {
+      calls++;
+      return JSON.stringify(Array.from({ length: 20 }, (_, i) => [i, { n: i }]));
+    },
+    reference(inputs) {
+      assert.equal(inputs.length, 64);
+      return JSON.stringify(inputs);
+    },
+    observe: inputs => JSON.stringify(inputs),
+  });
+  assert.equal((await run({ ...route, run: fail })).status, "FAIL");
+  assert.equal(calls, 0);
+  assert.equal((await run(route)).status, "PASS");
+  assert.equal((await run(route)).status, "PASS");
+  assert.equal(calls, 2);
+});
+
+test("lossy JSON cannot manufacture a pass", async t => {
+  const { run, check } = project(t);
+  for (const text of ["[1e-999,1]", "[0,1.00000000000000000000001]", '[0,{"n":2,"n":1}]']) {
+    const route = generated(check, {
+      propose: () => "[[0],[1]]",
+      reference: () => JSON.stringify(JSON.parse(text)),
+      observe: () => text,
+    });
+    assert.equal((await run(route)).status, "BLOCKED");
+  }
+  const valid = () => '[0,{"key:1.0":"a\\"1e-999"}]';
+  assert.equal((await run(generated(check, {
+    propose: () => "[[0],[1]]", reference: valid, observe: () => valid(),
+  }))).status, "PASS");
+});
