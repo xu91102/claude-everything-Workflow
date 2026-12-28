@@ -19,6 +19,11 @@ function main() {
     return;
   }
 
+  if (command === "accept") {
+    require("../skills/feature-acceptance/scripts/accept.cjs").main(args);
+    return;
+  }
+
   if (command === "verify") {
     runNodeScript("scripts/verify-harness.js", args);
     return;
@@ -106,6 +111,7 @@ function printHelp() {
 Usage:
   cew install [--claude-only|--codex-only|--antigravity-only] [--dry-run]
   cew verify
+  cew accept [--run] [--base ref] [--high-risk]
 
 Examples:
   npx claude-everything-workflow install

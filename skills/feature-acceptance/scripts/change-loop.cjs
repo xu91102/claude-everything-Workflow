@@ -67,7 +67,7 @@ function workspace(root, base) {
       }
       return before;
     }
-    return { files, hashes, revision, tests };
+    return { files, hashes, revision, tests, git, pinned };
   };
 }
 
@@ -153,10 +153,21 @@ async function inspect(selected, snapshot, context, failures, regression) {
 
 // The trusted host supplies all executable callbacks. No command strings, discovery
 // of executable configuration, implicit installation, or authority to write by default.
-async function verifyChange({ root, checks, base = "HEAD", repair, regression, maxRepairs = 1 }) {
+function verifyChange(options) {
+  return runLoop(options);
+}
+
+async function verifyProject(options) {
+  const { projectRoute } = require("./project-route.cjs");
+  const plans = [];
+  const route = projectRoute(options, plans);
+  return { ...await runLoop(options, route), plans };
+}
+
+async function runLoop({ root, checks, base = "HEAD", repair, regression, maxRepairs = 1 }, route) {
   if (![0, 1, 2].includes(maxRepairs)) throw Error("Expected 0 to 2 repairs");
   if (repair !== undefined && typeof repair !== "function") throw Error("Invalid repair callback");
-  const catalog = routes(checks);
+  const catalog = route ? [] : routes(checks);
   const selected = new Set();
   const failures = new Map();
   const rounds = [];
@@ -167,7 +178,15 @@ async function verifyChange({ root, checks, base = "HEAD", repair, regression, m
     const read = workspace(root, base);
     let snapshot = read();
     while (snapshot.files.length) {
-      select(catalog, snapshot.files, selected);
+      if (route) {
+        const check = route(snapshot);
+        if (!check) return end("NOT RUN", "Plan only");
+        catalog[0] = check;
+        selected.clear();
+        selected.add(check);
+      } else {
+        select(catalog, snapshot.files, selected);
+      }
       const context = { root, revision: snapshot.revision, files: Object.freeze([...snapshot.files]), attempt: repairs };
       const results = await inspect(selected, snapshot, context, failures, regression);
       const failed = results.filter(r => r.status === "FAIL");
@@ -193,4 +212,4 @@ async function verifyChange({ root, checks, base = "HEAD", repair, regression, m
   }
 }
 
-module.exports = { verifyChange };
+module.exports = { verifyChange, verifyProject };

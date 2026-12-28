@@ -20,7 +20,7 @@
     "verify": "node scripts/verify-harness.js",
     "test:manifest": "node scripts/verify/skill-manifest-checks.test.js",
     "test:invocation": "node scripts/verify/skill-invocation.test.js",
-    "test:scenarios": "node scripts/verify/scenario-checks.test.js && node --test scripts/verify/engineering-checks.test.js evals/behavior/change-loop.test.js",
+    "test:scenarios": "node scripts/verify/scenario-checks.test.js && node --test scripts/verify/engineering-checks.test.js evals/behavior/change-loop.test.js evals/behavior/auto-accept.test.js",
     "test:behavior": "node --test evals/behavior/replay.test.js",
     "test:first-pass": "node --test evals/first-pass/score.test.js evals/first-pass/run.test.js evals/first-pass/recovery.test.js",
     "test:install-rules": "node scripts/verify/install-rules.test.js",
