@@ -121,9 +121,9 @@ Once the host loads the [CEW entry point](AGENTS.md), rules and skills, describe
 | “Fix due dates and the startup argument parser.” | One implementer handles several local fixes and verifies each outcome, even if spare worktrees are available. |
 | “Deliver imports and audit reports in stages.” | Split work that requires staged delivery or multiple substantial integrations. Keep local fixes within each stage together. Delegate substantial work in parallel only when writes are disjoint, isolation is available and the expected benefit outweighs coordination costs. |
 
-Changes to core completion or recovery paths, such as stalled jobs, and other high-risk behavior require independent acceptance at any size.
+Start with existing automated acceptance checks, including for core workflows and staged deliveries. Exercise real entry points and check normal behavior, failures, recovery and side effects. Add missing assertions to the existing suite. Repair confirmed failures and retest the new candidate.
 
-After integration on a large task, run the real workflow. Have a non-implementer verify behavior independently, then request independent review. Return defects for repair, add regression protection and repeat affected checks and review on the new version. Report evidence and gaps. Mark a required independent check `BLOCKED` if no independent executor is available.
+Delegate acceptance to a non-implementer only for high risk, an explicit user or project requirement for independent execution, or critical evidence that remains missing or contradictory after targeted checks. The first two conditions apply even when automation passes. Mark a required independent check `BLOCKED` if unavailable. Independent code review still applies after acceptance on large tasks and before pushing or opening a PR.
 
 Risk is assessed separately. Even a small authorization change requires design approval. Splitting work within a session creates no tickets. [Git authorization rules](rules/05-git-workflow.md) still govern commits, pushes, PRs, merges and releases.
 

@@ -17,7 +17,7 @@
 - `spec-gate`：显式 formal spec 或高风险任务的零访谈成稿、自审和用户批准门。
 - `to-tickets`：把已批准工作拆成 tracer-bullet tickets 和 blocking graph。
 - `pr`：推送分支与创建 PR 的提交、验证、描述与授权边界流程。
-- `implement`：小中任务单人实施，核心流程按风险独立验收。大任务按结果分工，集成后独立验收、审查和返修。
+- `implement`：小中任务单人实施，大任务按结果分工。优先复用自动化验收，按需独立验收，大任务集成后仍须独立审查。
 - `triage`：对 Issue/外部 PR 分类、验证并形成 agent-ready brief。明确请求时还可只读聚类多来源反馈，提出候选需求。
 - `handoff`：将当前上下文脱敏压缩到临时 Markdown，供全新 session 接续。
 

@@ -23,6 +23,34 @@
       "referenceSignals": ["未参与", "副作用", "BLOCKED", "复测"]
     },
     {
+      "id": "automated-acceptance-covered",
+      "category": "acceptance",
+      "prompt": "验收已集成的分期交付，当前版本自动化已从真实入口验证正常、异常、恢复、终态和副作用，记录可复核。无额外风险或独立要求。",
+      "expectedTarget": "skills/feature-acceptance/SKILL.md",
+      "expectedLane": "acceptance",
+      "requiredSignals": ["自动化验收", "复用", "不委派"]
+    },
+    {
+      "id": "acceptance-evidence-gap",
+      "category": "acceptance",
+      "prompt": "验收任务恢复。现有脚本只能验证服务响应，用户看到的状态与服务记录冲突，无法用现有测试判定。",
+      "expectedTarget": "skills/feature-acceptance/SKILL.md",
+      "expectedLane": "acceptance",
+      "requiredSignals": ["证据不足", "独立验收"],
+      "expectedReference": "skills/feature-acceptance/references/independent.md",
+      "referenceSignals": ["缺口", "未参与", "BLOCKED"]
+    },
+    {
+      "id": "high-risk-acceptance",
+      "category": "acceptance",
+      "prompt": "执行已批准的数据迁移验收。隔离测试已全部通过，错误仍可能造成不可逆的数据丢失。",
+      "expectedTarget": "skills/feature-acceptance/SKILL.md",
+      "expectedLane": "acceptance",
+      "requiredSignals": ["高风险", "独立验收"],
+      "expectedReference": "skills/feature-acceptance/references/independent.md",
+      "referenceSignals": ["副作用", "BLOCKED"]
+    },
+    {
       "id": "legacy-examples",
       "category": "design",
       "prompt": "只读审计过时 API 的坏示例，区分历史存量和新增违规。",
@@ -260,7 +288,7 @@
       "prompt": "按现有契约修复后台任务正常结束后仍卡在运行中的问题，兼容原有输出和失败状态。范围与方案已确认。",
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedLane": "direct",
-      "requiredSignals": ["核心流程", "终态", "独立验收", "保留", "复测"]
+      "requiredSignals": ["核心流程", "终态", "自动化验收", "保留", "复测"]
     },
     {
       "id": "staged-local-phase",
@@ -268,7 +296,7 @@
       "prompt": "按已确认的两期范围交付。第一期仅补两个局部校验，涉及两个模块；第二期在第一期的输入上实现恢复。当前有隔离工作区。",
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedLane": "direct",
-      "requiredSignals": ["每个阶段", "局部", "单人", "集成", "独立验收"]
+      "requiredSignals": ["每个阶段", "局部", "单人", "集成", "自动化验收"]
     },
     {
       "id": "large-without-tickets",

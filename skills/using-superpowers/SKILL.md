@@ -25,7 +25,7 @@ description: Route engineering delivery, large tasks, debugging and review.
 
 ## 交付收尾
 
-- 小任务不拆，同一行为的多个入口和测试算一项。中任务如多处局部修复或一条调用链的调整，也由单人实施、逐项验证。跨模块、条目数或可用工作区本身不升级。风险另判，权限变更仍先过 Spec，卡住、终态错误、失败恢复等核心流程按测试规则独立验收。
+- 小任务不拆，同一行为的多个入口和测试算一项。中任务如多处局部修复或一条调用链的调整，也由单人实施、逐项验证。跨模块、条目数或可用工作区本身不升级。风险另判，权限变更仍先过 Spec，卡住、终态错误、失败恢复等核心流程优先复用自动化验收。独立验收条件见 `rules/common/testing.md`。
 - 大任务按结果拆解，仅限必须分阶段交付或多块复杂工作各需独立集成验证。列验收点和依赖，不为分工建票。每个阶段单独判断，阶段内局部改动由单人实施。仅当至少两块复杂工作各自需要独立集成、均已就绪且可安全隔离、写入互斥（含测试、数据和外部状态）、宿主允许且预计能抵消委派与集成开销时，按 `skills/implement/references/parallel-delivery.md` 并行。否则按依赖串行，验证后再看剩余项。显式要求与已批准的多票流程按各自门禁执行。
 - 处理 `grilling` / `spec-gate` 返回结果（含高风险 `resume_target: spec-gate`）或跨会话交接时，按需读 [references/process-outcomes.md](references/process-outcomes.md)。
 - 交付授权不扩大范围或授权 commit/push/PR；完成前按 `rules/common/testing.md` 报告验证证据。
