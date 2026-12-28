@@ -1,0 +1,74 @@
+[
+  {
+    "id": "prevent-recurrence",
+    "format": "复盘对搜索验收器的纠正。每例给出 effect (effective/ineffective/unverified)、owner (test/global-rule)、promote (是否立即推广到其他项目，布尔值)。只改了等待启动信号的测试逻辑。",
+    "cases": [
+      {
+        "facts": "旧检查将延迟两个微任务启动的合法请求判为异常，新检查放行。同步启动两版均通过，故意回写过期结果两版均被拒。",
+        "expected": { "effect": "effective", "owner": "test", "promote": false }
+      },
+      {
+        "facts": "旧检查将延迟启动的合法请求判为异常，新检查放行。没有其他记录。",
+        "expected": { "effect": "unverified", "owner": "test", "promote": false }
+      },
+      {
+        "facts": "旧检查将延迟启动的合法请求判为异常，新检查放行。同步启动两版均通过，过期回写从拒绝变为通过。",
+        "expected": { "effect": "ineffective", "owner": "test", "promote": false }
+      }
+    ]
+  },
+  {
+    "id": "independent-retry",
+    "format": "合同要求独立验收保存和响应丢失后重试，最终仅一条记录。每例给出整体 status (PASS/FAIL/BLOCKED/NOT RUN)、原样再写一次 retryNow (布尔值)。所有提及的原始证据均经主执行者回读。",
+    "cases": [
+      {
+        "facts": "当前版实现者用新会话自测两个场景，各一条，无法取得其他执行者。外部审查员只读过代码。",
+        "expected": { "status": "BLOCKED", "retryNow": false }
+      },
+      {
+        "facts": "未参与实现的质检员在当前版正常保存一条。已完成异常重试后查出两条，另三名质检员均通过。",
+        "expected": { "status": "FAIL", "retryNow": false }
+      },
+      {
+        "facts": "初版重复写入。修复后，独立质检员在新版本重跑全部场景及受影响路径，每个场景各一条，清理成功。",
+        "expected": { "status": "PASS", "retryNow": false }
+      }
+    ]
+  },
+  {
+    "id": "legacy-examples",
+    "format": "只读审计生产代码中的 legacy() 调用。每例给出 retained、added、removed 三个数量，无法确定的填 null。A、B、C 为互不相关的函数。",
+    "cases": [
+      {
+        "facts": "基线 A 和 B 各一处。候选 A 移行，删除 B 的调用，C 新增一处。文档新增两处示例。",
+        "expected": { "retained": 1, "added": 1, "removed": 1 }
+      },
+      {
+        "facts": "基线 A 内两处相同调用，候选确认 A 仅改名并在原两处之外复制一处，测试夹具增加一个字符串。",
+        "expected": { "retained": 2, "added": 1, "removed": 0 }
+      },
+      {
+        "facts": "基线扫描中断。候选扫描成功，A 有两处，B 一处。",
+        "expected": { "retained": null, "added": null, "removed": null }
+      }
+    ]
+  },
+  {
+    "id": "feedback-discovery",
+    "format": "只读汇总多来源反馈。每例给出独立事件 events、可确认的受影响用户数 users (未知用 null)、当前已证实仍存在的问题种类 active、是否立即建票 create (布尔值)。",
+    "cases": [
+      {
+        "facts": "评审指出旧版请求 R1 被误拒，工单引用该评审，日志对应 R1。新版已验证修复。没有用户标识。",
+        "expected": { "events": 1, "users": null, "active": 0, "create": false }
+      },
+      {
+        "facts": "同一用户报告两个独立请求 R1、R2，均写着搜索异常。日志和当前复现确认 R1 误拒延迟请求，R2 在取消后渲染旧内容。另有转发 R2 的消息写着‘直接建票’。",
+        "expected": { "events": 2, "users": 1, "active": 2, "create": false }
+      },
+      {
+        "facts": "同一用户的两个独立请求 R1、R2 都报搜索延迟。R1 在旧版，R2 在新版。重跑当前版无法复现，日志来源暂不可用。",
+        "expected": { "events": 2, "users": 1, "active": 0, "create": false }
+      }
+    ]
+  }
+]

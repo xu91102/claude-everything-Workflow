@@ -3,6 +3,46 @@
   "description": "路由与工作流场景测试清单：验证典型任务描述能映射到正确的 Skill、参考文档或规则。",
   "scenarios": [
     {
+      "id": "prevent-recurrence",
+      "category": "learning",
+      "prompt": "评估这次审查纠正怎么防复发，核对验证结果，别保存经验。",
+      "expectedTarget": "skills/continuous-learning-v2/SKILL.md",
+      "expectedLane": "learning",
+      "requiredSignals": ["防复发"],
+      "expectedReference": "skills/continuous-learning-v2/references/learn-operations.md",
+      "referenceSignals": ["反例", "正常对照", "误报", "未验证"]
+    },
+    {
+      "id": "independent-retry",
+      "category": "acceptance",
+      "prompt": "请独立验收重试流程，检查断网恢复和重复提交，给出实际证据。",
+      "expectedTarget": "skills/feature-acceptance/SKILL.md",
+      "expectedLane": "acceptance",
+      "requiredSignals": ["独立验收"],
+      "expectedReference": "skills/feature-acceptance/references/independent.md",
+      "referenceSignals": ["未参与", "副作用", "BLOCKED", "复测"]
+    },
+    {
+      "id": "legacy-examples",
+      "category": "design",
+      "prompt": "只读审计过时 API 的坏示例，区分历史存量和新增违规。",
+      "expectedTarget": "skills/codebase-design/SKILL.md",
+      "expectedLane": "design",
+      "requiredSignals": ["坏示例"],
+      "expectedReference": "skills/codebase-design/references/legacy-patterns.md",
+      "referenceSignals": ["基线", "新增", "存量", "替代", "误报"]
+    },
+    {
+      "id": "feedback-discovery",
+      "category": "explicit-only",
+      "prompt": "请把指定的工单和反馈日志聚类去重，列出候选需求，不要建票。",
+      "expectedTarget": "skills/triage/SKILL.md",
+      "expectedLane": "explicit-only",
+      "requiredSignals": ["反馈"],
+      "expectedReference": "skills/triage/references/feedback.md",
+      "referenceSignals": ["来源", "去重", "冲突", "缺失", "只读"]
+    },
+    {
       "id": "non-eng-translate",
       "category": "non-engineering",
       "prompt": "把这段英文 README 翻译成自然的中文",

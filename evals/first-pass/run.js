@@ -238,4 +238,4 @@ if (require.main === module) main().catch(err => {
   process.exitCode = 2;
 });
 
-module.exports = { evaluate, parseClaude, parseCodex, plan, callHost, hostBinary, hostVersion };
+module.exports = { snapshot, evaluate, parseClaude, parseCodex, plan, callHost, hostBinary, hostVersion };

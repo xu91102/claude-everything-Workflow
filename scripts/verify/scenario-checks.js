@@ -11,6 +11,7 @@ const laneTargets = new Map([
   ["debugging", ["systematic-debugging"]],
   ["review", ["code-review"]],
   ["acceptance", ["feature-acceptance"]],
+  ["learning", ["continuous-learning-v2"]],
   ["needs-decision", ["grilling"]],
   ["formal-spec", ["spec-gate"]],
   ["tickets", ["to-tickets"]],

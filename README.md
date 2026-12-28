@@ -180,6 +180,8 @@ npm run pack:dry-run
 
 `test:behavior` replays reviewed evidence from eight paired scenarios in PR CI. It runs from a source checkout with Node.js alone, without credentials or model calls. See `evals/behavior/README.md` for the cases, expected failures and limits of replay.
 
+Use `npm run eval:workflows -- --base HEAD` to preview a comparison of recurrence prevention, independent acceptance, legacy code audits and feedback clustering. See `evals/behavior/README.md` in the source checkout for scoring and optional model calls.
+
 `test:scenarios` checks routing fixtures and the evaluator. Use `npm run eval:scenarios -- --dry-run` to preview the selection. Omitting `--dry-run` invokes a model. See `evals/first-pass.md` in a source checkout for a separate exercise measuring generated code, rework and token usage.
 
 For contributions, describe the problem and expected behavior, keep the change focused, and include the checks you actually ran. See the [Git rules](rules/05-git-workflow.md).

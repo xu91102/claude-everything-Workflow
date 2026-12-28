@@ -180,6 +180,8 @@ npm run pack:dry-run
 
 `test:behavior` 在 PR 的 CI 中离线回放 8 道题的正反例及已评阅的执行证据。从源码目录运行，只需要 Node.js，无需认证或模型调用。题目、预期失败和回放范围见 `evals/behavior/README.md`。
 
+`npm run eval:workflows -- --base HEAD` 预览防复发、独立验收、坏示例审计和反馈聚类的对照。题目、按需模型调用和计分方式见源码仓库 `evals/behavior/README.md`。
+
 `test:scenarios` 检查路由题库和评测脚本。`npm run eval:scenarios -- --dry-run` 仅预览，去掉 `--dry-run` 会调用模型。比较两版指令生成的代码、返工次数和 token 用量，见源码仓库 `evals/first-pass.md`。
 
 提交贡献时说明问题与预期行为，保持改动范围集中，并列出实际运行的检查。具体要求见 [Git 规则](rules/05-git-workflow.md)。
