@@ -1,7 +1,7 @@
 {
   "version": 1,
   "algorithm": "sha256-lf",
-  "source": "common/: origin/main history through a4f938bc70f3f85e4dcfad4d2534f522b823ea20; top-level rules: first-parent main history through 7326e4b; 02-implementation.md also includes v0.2.9, v0.2.24 (fc349e6), and v0.2.25-v0.2.27 (db99905)",
+  "source": "common/: origin/main history through a4f938bc70f3f85e4dcfad4d2534f522b823ea20; common/testing.md also includes 0.2.30 (18745f2); top-level rules: first-parent main history through 7326e4b; 02-implementation.md also includes v0.2.9, v0.2.24 (fc349e6), and v0.2.25-v0.2.27 (db99905)",
   "files": {
     "02-implementation.md": [
       "cd5662294fde605a492bae6d036de053751cd159790a1e50872d370c2ed6848f",
@@ -89,6 +89,7 @@
       "97793f06260126c099640ea2bcefe9452c985753385f3e0cbfa205112a796432"
     ],
     "common/testing.md": [
+      "fe30ac7899dc874822d0cb1ccd89947b9bafeb0d5ef545778fdcd2b2e12df1be",
       "5e8226b3bb360f107b68e99ead86799f3b3180635ab2c114dd32021feecbe4c9",
       "660ec721b0a9d2a8b8c7806039454f6e30e509c57c2329b3f705627b81ed06f3",
       "6cd550064aee456c58d2424c38f7c63f90afe8f89114bfc3ccfb1c4dd07ccfc6",

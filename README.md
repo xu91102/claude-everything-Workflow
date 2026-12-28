@@ -113,20 +113,16 @@ Requires Node.js 20.19+, Chrome 144+, and remote debugging enabled at `chrome://
 
 ## How it works
 
-Start with a normal task request. The workflow router selects relevant skills; you do not need to memorize every skill name.
+Once the host loads the [CEW entry point](AGENTS.md), rules and skills, describe the outcome you want. The [router](skills/using-superpowers/SKILL.md) looks at outcomes and dependencies. Questions stay read-only.
 
-```text
-Request → inspect context → select the relevant workflow
-        → investigate / implement → review → verify → report evidence
-```
+| Example request | Default behavior |
+| --- | --- |
+| “Fix due dates. Keep leap days and clearing a date working.” | Keep one behavior together across entry points and tests. For a low-risk fix, reproduce the failure, fix it and check the normal path. |
+| “Fix invalid due dates and stalled analysis runs.” | For independent outcomes across domains or a delivery that requires stages, identify acceptance criteria and dependencies. Delegate in parallel when the host allows it, worktrees are isolated and writes cannot overlap. Otherwise work in dependency order. |
 
-For example:
+After integration on a large task, run the real workflow. Have a non-implementer verify behavior independently, then request independent review. Return defects for repair, add regression protection and repeat affected checks and review on the new version. Report evidence and gaps. Mark a required independent check `BLOCKED` if no independent executor is available.
 
-> Find why this request intermittently fails. Trace the actual call chain, test the competing explanations, and fix the confirmed cause. Report the verification results and anything still unverified.
-
-Clear, low-risk work can take a short route. Unresolved user decisions, formal specifications, and work with costly-to-reverse consequences receive additional attention. Multi-session tickets and parallel agents are available for work that benefits from them. Exact routing and approval boundaries live in the [router](skills/using-superpowers/SKILL.md) and [project rules](AGENTS.md).
-
-No separate slash commands are needed: ask in ordinary language (for example, "prepare a pull request" or "review this change") and the router loads the relevant skill, such as `pr`, `code-review`, or `spec-gate`.
+Risk is assessed separately. Even a small authorization change requires design approval. Splitting work within a session creates no tickets. [Git authorization rules](rules/05-git-workflow.md) still govern commits, pushes, PRs, merges and releases.
 
 ## Design principles
 

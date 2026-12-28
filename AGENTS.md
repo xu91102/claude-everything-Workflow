@@ -11,13 +11,14 @@
 
 - 提问、探讨方案或改动边界未明确前，只做只读调查与回答，不改文件、不建分支、不执行外部写操作；仅在明确要求动手后实施。
 - 改行为先看调用方和同类实现，明确目标、应保留的行为和最可能的失败方式。复用证据，不另写计划。
-- 明确、低风险的 1–2 文件小修按核心红线和 `rules/common/testing.md` 直接实施验证。涉及共享逻辑、持久化、权限、公共契约、跨模块或其他高风险改动，需决策、正式 Spec、多票或显式流程时，按需读 `using-superpowers` 或对应 Skill。多份独立材料同轮并发读取。
-- 本地开发与提交以新鲜测试/验证为准，不强制触发 `code-review`；提交/创建 PR 前必须先通过 `code-review` 独立审查（禁自审），审核通过后才允许提交 PR，未经审查通过或用户单独授权严禁合并 PR（`gh pr merge`）。
+- 开发或修复先简述目标、保留行为和可验证结果，已明确就继续。单一结果的小任务不拆、不建票，低风险直接按 `rules/common/testing.md` 验证。高风险、决策、Spec、跨模块、多条反馈或多票按 `skills/using-superpowers/SKILL.md` 路由。
+- 跨领域且有多个独立交付结果，或必须分阶段交付时，默认按大任务处理。动手前先过路由的决策与审批门，再按 `skills/implement/SKILL.md` 实施。主 Agent 按依赖排序，宿主允许、无冲突且能隔离时主动分派子 Agent 并行实施，否则串行，集成后自动安排独立验收、返修和独立审查。无需用户点名。多份独立材料同轮并发读取。
+- 低风险小修在本地验证后可交付。仅本地提交按项目规则执行。推送或创建 PR 前必须通过 `code-review` 独立审查（禁自审）。合并 PR 还须用户单独授权。
 - 禁止硬编码密钥/token/密码、SQL 拼接、未校验外部输入、明文存储密码、绕过验证或 Hook，以及提交调试残留、依赖目录或敏感配置。
 
 ## 规则按需加载
 
-- 按需读取，不默认全量加载 `rules/` 或 `rules/common/`；先查项目根 `rules/`，否则按宿主回退（Antigravity `~/.gemini/config/plugins/claude-everything-workflow/references/rules/`、Codex `~/.codex/rules/`、Claude `~/.claude/rules/` 与 `~/.claude/references/rules/`），个人修改优先。
+- `skills/` 先查项目，再查当前宿主的 CEW 安装目录。按需读取，不默认全量加载 `rules/` 或 `rules/common/`；先查项目根 `rules/`，否则按宿主回退（Antigravity `~/.gemini/config/plugins/claude-everything-workflow/references/rules/`、Codex `~/.codex/rules/`、Claude `~/.claude/rules/` 与 `~/.claude/references/rules/`），个人修改优先。
 - `01-base.md`：执行原则、第一性原则与流程边界
 - `02-implementation.md`：架构兼容、错误处理、代码规模与安全禁止项
 - `05-git-workflow.md`：Worktree 分支开发、提交格式、PR 契约与外部写操作边界

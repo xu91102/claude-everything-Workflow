@@ -791,6 +791,9 @@ function checkInstallerEntrypoint() {
   );
   assert.deepEqual(fs.readdirSync(path.join(agRoot, "rules")), ["AGENTS.md"]);
   const agAgents = read(path.join(agRoot, "rules/AGENTS.md"));
+  assert.ok(agAgents.includes("~/.gemini/config/plugins/claude-everything-workflow/references/skills/implement/SKILL.md"),
+    "The default delivery entry must point to the installed internal skill");
+  assert.ok(!agAgents.includes("`skills/implement/SKILL.md`"));
   assert.match(agAgents, /plugins\/claude-everything-workflow\/references\/rules\//);
   assert.doesNotMatch(agAgents, /~\/\.codex\/rules\//);
   assert.doesNotMatch(agAgents, /~\/\.claude\/rules\//);

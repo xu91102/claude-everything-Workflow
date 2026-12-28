@@ -66,7 +66,7 @@
       "prompt": "给 parseConfig 加一个默认值 fallback",
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedLane": "direct",
-      "requiredSignals": ["direct-scope", "implement"],
+      "requiredSignals": ["direct-scope", "implement", "小任务不拆", "不建票"],
       "rationale": "明确、低风险的单次交付请求直接走 direct 通道与 implement；测试补写由 implement 内部的 TDD 步骤承接，不单独路由。"
     },
     {
@@ -245,6 +245,24 @@
       "expectedLane": "tickets",
       "requiredSignals": ["tickets", "approval"],
       "rationale": "需要跨会话/tracker 依赖图时进入 to-tickets。"
+    },
+    {
+      "id": "large-without-tickets",
+      "category": "delivery",
+      "prompt": "把任务面板的日期校验和分析进程超长输出修好，各自补回归。两边有独立测试入口，写入互不影响，当前环境支持隔离执行。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedReference": "skills/implement/references/parallel-delivery.md",
+      "referenceSignals": ["会话", "worktree", "独立验收", "合并验证"],
+      "expectedLane": "delivery-parallel",
+      "requiredSignals": ["大任务", "按结果拆解", "独立审查", "防复发"]
+    },
+    {
+      "id": "shared-write-serial",
+      "category": "delivery",
+      "prompt": "完成已确认的库存导入与失败恢复改动。两个结果都在同一写入入口，恢复逻辑依赖导入结果。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["串行", "写入", "独立验收", "返修"]
     },
     {
       "id": "parallel-frontier-tickets",

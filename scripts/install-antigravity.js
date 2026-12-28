@@ -583,7 +583,10 @@ function installAntigravity({
   writeManagedFile({
     pluginRoot,
     relative: "rules/AGENTS.md",
-    content: tailorAntigravityAgents(fs.readFileSync(path.join(sourceRoot, "AGENTS.md"), "utf8")),
+    content: rewriteAntigravityReferences(
+      tailorAntigravityAgents(fs.readFileSync(path.join(sourceRoot, "AGENTS.md"), "utf8")),
+      relocatedSkillNames,
+    ),
     backupId,
     dryRun,
     log,

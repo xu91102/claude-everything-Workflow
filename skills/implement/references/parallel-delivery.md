@@ -3,6 +3,17 @@
 仅当 router 为已授权范围选择 `implement` 的并行模式时读取；单张 ticket 的交付步骤见
 [ticket-delivery.md](ticket-delivery.md)，共用的隔离、审查和验证见 `skills/implement/SKILL.md`。
 
+## 会话内大任务（无需 tracker）
+
+主 Agent 协调就绪项并负责集成。下列步骤适用于路由已判定可以并行的会话任务。已有正式票另走下方 frontier 流程，不能用会话项绕过审批。
+
+1. 记录共同基点、干净的集成 worktree 及每项独立的 worktree 和分支。可复用本任务的干净工作区作为集成目标。可用宿主明确分配给本任务、已核对基点且干净的独立 worktree，不占用其他工作区。不能安全隔离时退回串行，不丢弃已有差异。
+2. 同一轮向每个就绪项分派一个独立实现者。明确要求子 Agent 在指定目录工作，传入可解析的项目规则路径。只给该项目标、保留行为、验收点、依赖结果、允许写入范围、基点与绝对工作区路径。要求执行下方 Dispatch 中的测试、禁写与回传约束。实现者只做本项实现与自测，不再分派或自行收尾。若实际写入冲突、阻塞或需新决策，暂停相关项。
+3. 核对每项差异、任务新增文件和自测证据，沿用下方 Integrate and Resolve 第 2、3 步逐项应用到集成区并验证。仅会话任务遇索引只读时，可对干净且同基点的目标先用 git apply --check 核对完整补丁，再 git apply，不修改索引。失败保留原差异交回返修。如后续项依赖未提交的集成差异，直接在集成区串行实施，不从旧基点分派。
+4. 主 Agent 对最终工作区做合并验证，按 `skills/implement/SKILL.md` 在该版本完成独立验收与审查。无票不执行 claim 或 resolve。
+
+## Tracker tickets
+
 Run several independent frontier tickets in parallel without reintroducing a long implementation plan.
 Each fresh subagent receives one approved ticket, discovers current code details itself, and returns evidence
 for review. The controller owns ticket selection, worktree isolation, review, tracker mutations and user
@@ -75,7 +86,8 @@ let a parallel worker decide it unilaterally.
 3. Confirm every applied tracked and task-owned untracked file is present in the integration worktree, run
    `git diff --check`, and run the ticket's integration-sensitive verification. An apply conflict or
    regression keeps that ticket `in-progress`; do not resolve it or silently discard its worker diff.
-4. After every selected ticket is integrated, use `skills/code-review/SKILL.md` against the complete
+4. After every selected ticket is integrated, run the independent acceptance required by
+   `skills/implement/SKILL.md` on the integrated candidate, then use `skills/code-review/SKILL.md` against the complete
    integration worktree package from the common base. Include its tracked, staged, unstaged and
    task-owned untracked files, and give every selected ticket body as the combined Spec source. Then run
    the combined verification required by the selected tickets. Do not resolve any selected ticket until

@@ -1,6 +1,6 @@
 ---
 name: continuous-learning-v2
-description: "明确请求评估纠正与防复发、管理观察 Hook、instinct 评估、迁移和演化。"
+description: "交付纠正与防复发复盘，按请求管理观察 Hook、instinct 评估、迁移和演化。"
 version: 2.1.0
 ---
 
@@ -10,7 +10,7 @@ version: 2.1.0
 
 ## 何时使用
 
-- 明确要求复盘用户纠正、审查或验收失败时，按 [防复发评估](references/learn-operations.md) 的 `eval` 和 `evolve` 给出项目内建议。普通纠错直接处理，不自动采集或保存。
+- 交付中出现可复用的纠正、审查或验收缺陷时自动按 [防复发评估](references/learn-operations.md) 在当前任务内复盘。显式学习管理请求才进入持久化流程，普通纠错不自动采集或保存。
 - 配置或排查学习系统的自动观察 Hook。
 - 查看、审查、迁移 project/global instincts。
 - 判断 project instinct 是否应推广到 global。

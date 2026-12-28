@@ -48,7 +48,7 @@ When the user explicitly requests an architecture-health audit, inspect high-chu
 shallow modules, pass-through layers, or leaked ordering/error invariants and report evidence-backed
 deepening candidates without modifying files.
 
-明确要求审计坏示例、废弃接口或新增违规时，按 [存量与增量审计](references/legacy-patterns.md) 比较基线与候选版本。
+交付复盘发现可复用的坏示例，或明确要求审计废弃接口或新增违规时，按 [存量与增量审计](references/legacy-patterns.md) 对比相关调用。
 
 ## Context & Rules Audit
 
