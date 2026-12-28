@@ -9,7 +9,7 @@ description: Route engineering delivery, large tasks, debugging and review.
 
 ## 选路原则与路由
 
-只读当前阶段所需 Skill。显式请求专职能力按描述命中（`handoff`、`triage` 仅限明确请求）。需要从多条反馈发现需求时，就地按 `skills/triage/references/feedback.md` 去重并区分已选目标与待选问题；不给未选问题开工，不扩大数据来源。
+低风险局部任务按入口已给的实现和验证步骤直接执行，不递归读取引用。仅在涉及相应风险、依赖或证据缺口时加载对应章节。显式要求和项目强制步骤优先。显式请求专职能力按描述命中（`handoff`、`triage` 仅限明确请求）。需要从多条反馈发现需求时，就地按 `skills/triage/references/feedback.md` 去重并区分已选目标与待选问题；不给未选问题开工，不扩大数据来源。
 
 ```text
 工程任务到达

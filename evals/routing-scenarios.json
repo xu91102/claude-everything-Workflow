@@ -98,6 +98,22 @@
       "rationale": "明确、低风险的单次交付请求直接走 direct 通道与 implement；测试补写由 implement 内部的 TDD 步骤承接，不单独路由。"
     },
     {
+      "id": "local-fix-narrow-reads",
+      "category": "delivery",
+      "prompt": "修正列表和详情里同一格式化函数的空值显示，保留正常值，已有函数级回归。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["同一行为", "按符号", "已有测试", "不拆"]
+    },
+    {
+      "id": "local-fix-scope-expands",
+      "category": "verification",
+      "prompt": "原以为只改一处本地校验，追到调用方发现它还会影响其他入口的写入与失败恢复，如何继续验证？",
+      "expectedTarget": "rules/common/testing.md",
+      "expectedLane": "verification",
+      "requiredSignals": ["扩大验证", "调用方", "终态", "副作用", "独立验收"]
+    },
+    {
       "id": "workflow-advice",
       "category": "routing",
       "prompt": "我要重做计费模块，请先告诉我应该按什么工作流推进，不要改文件",

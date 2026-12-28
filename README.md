@@ -117,7 +117,7 @@ Once the host loads the [CEW entry point](AGENTS.md), rules and skills, describe
 
 | Example request | Default behavior |
 | --- | --- |
-| “Fix due dates. Keep leap days and clearing a date working.” | Keep one behavior together across entry points and tests. For a low-risk fix, reproduce the failure, fix it and check the normal path. |
+| “Fix due dates. Keep leap days and clearing a date working.” | Keep one behavior together across entry points and tests. For low-risk fixes, go straight to the relevant symbols, callers and tests. Reproduce the failure, fix it and check normal behavior and side effects. Load further guidance as the scope expands. |
 | “Fix due dates and the startup argument parser.” | One implementer handles several local fixes and verifies each outcome, even if spare worktrees are available. |
 | “Deliver imports and audit reports in stages.” | Split work that requires staged delivery or multiple substantial integrations. Keep local fixes within each stage together. Delegate substantial work in parallel only when writes are disjoint, isolation is available and the expected benefit outweighs coordination costs. |
 

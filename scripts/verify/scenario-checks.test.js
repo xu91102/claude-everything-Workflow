@@ -32,6 +32,17 @@ for (const [file, targets] of [
   }
 }
 
+// The resident path must still cover the test cycle before any optional rule load.
+const entry = context.read("AGENTS.md");
+const isolation = entry.split("\n").find(line => line.includes("rules/05-git-workflow.md"));
+assert.ok(isolation && ["新功能", "受保护分支", "覆盖风险"].every(term => isolation.includes(term)),
+  "The default path must check worktree isolation before local edits");
+const localFix = entry.split("\n").find(line => line.includes("低风险局部"));
+assert.ok(localFix, "Missing local fix path in AGENTS.md");
+for (const step of ["按符号", "公开接口", "先复现", "正常对照", "副作用", "退出码"]) {
+  assert.ok(localFix.includes(step), `Local fixes must cover ${step} in the resident instructions`);
+}
+
 function checkMutation(id, changes, read = context.read) {
   const scenarios = data.scenarios.map((s) => (s.id === id ? { ...s, ...changes } : s));
   return validateScenarios({ ...data, scenarios }, { exists: context.exists, read, manifest });
