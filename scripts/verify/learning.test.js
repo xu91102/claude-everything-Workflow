@@ -69,6 +69,36 @@ test("review and promotion agree on boolean-looking attribution text", (t) => {
   assert.equal(fs.existsSync(path.join(data, "global")), false);
 });
 
+test("review and preview retain quoted numeric attribution text without accepting untyped numbers", (t) => {
+  const { cwd, data } = fixture(t);
+  const dir = path.join(data, "projects/example/instincts/personal");
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [name, trigger] of [["quoted", '"429"'], ["bare", "429"]]) {
+    const content = [
+      "---", 'confidence: "0.8"', "component: http", "trigger: " + trigger,
+      "change: '001'", "rollback: revert", "evidence: report#1,report#2",
+      'token_delta: "-10"', "verdict: helped", "---", "local",
+    ].join("\n");
+    fs.writeFileSync(path.join(dir, name + ".md"), content);
+  }
+  const args = ["--project-id", "example"];
+  const review = run(cwd, "scripts/learning/review-confidence.js", [...args, "--json", "--scope", "project"]);
+  assert.equal(review.status, 0, review.stderr);
+  const { instincts } = JSON.parse(review.stdout);
+  const quoted = instincts.find(i => i.id === "quoted");
+  assert.equal(quoted.attribution.trigger, "429");
+  assert.equal(quoted.attribution.change, "001");
+  assert.equal(quoted.attribution.verdict, "helped");
+  assert.equal(quoted.attribution.token_delta, -10);
+  assert.equal(quoted.confidence, 0.8);
+  assert.equal(instincts.find(i => i.id === "bare").attribution.verdict, "confounded");
+  const preview = run(cwd, "scripts/learning/promote.js", [...args, "--dry-run"]);
+  assert.equal(preview.status, 0, preview.stderr);
+  assert.match(preview.stdout, /quoted\.md/);
+  assert.doesNotMatch(preview.stdout, /bare\.md/);
+  assert.equal(fs.existsSync(path.join(data, "global")), false);
+});
+
 test("review retains counterexamples and promotion filters attribution even at high confidence", (t) => {
   const { cwd, data } = fixture(t);
   const dir = path.join(data, "projects/example/instincts/personal");

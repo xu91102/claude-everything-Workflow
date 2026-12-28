@@ -9,16 +9,20 @@
 
 ## 工程入口与红线
 
-- 提问、探讨方案或改动边界未明确前，只做只读调查与回答，不改文件、不建分支、不执行外部写操作；仅在明确要求动手后实施。
-- 改行为先看调用方和同类实现，明确目标、应保留的行为和最可能的失败方式。复用证据，不另写计划。
-- 明确、低风险的 1–2 文件小修按核心红线和 `rules/common/testing.md` 直接实施验证。涉及共享逻辑、持久化、权限、公共契约、跨模块或其他高风险改动，需决策、正式 Spec、多票或显式流程时，按需读 `using-superpowers` 或对应 Skill。多份独立材料同轮并发读取。
-- 本地开发与提交以新鲜测试/验证为准，不强制触发 `code-review`；提交/创建 PR 前必须先通过 `code-review` 独立审查（禁自审），审核通过后才允许提交 PR，未经审查通过或用户单独授权严禁合并 PR（`gh pr merge`）。
+- 提问、探讨或范围未定时只读，不写文件、不建分支、不执行外部写操作。明确授权后才实施。
+- 写前查分支和已有改动。新功能、受保护分支、并行写入或有覆盖风险时先按 `rules/05-git-workflow.md` 隔离。
+- 小任务（一个行为，可含多入口）和中任务（多处局部改动）单人实施，不拆、不建票。
+- 范围明确的低风险局部改动，除强制要求外不预读流程文件。按符号只取实现、调用方、同类用法和测试片段，独立查询并发。局部校验直接测所属模块公开接口，能验证结果就不跨层启动服务或搭模拟环境。行为变更先复现失败，再最小修改，复测原例、正常对照和副作用，核对退出码。静态改动校验产物。
+- 影响扩大、验证不足或推送前补查 `rules/common/testing.md`。共享处理链先锁定非目标分支的原有顺序和输出，勿统一改写。各分支用同一组合边界输入对照基线，核实限额针对原值还是生效值。
+- 决策、Spec、高风险、核心流程、多条反馈、已有票或大任务按 `skills/using-superpowers/SKILL.md` 选路，授权后按 `skills/implement/SKILL.md` 实施。仅须分期或多块复杂工作需独立集成才拆解。阶段内局部改动仍由一人实施。大任务集成验收后独立审查。
+- 先复用自动化验收，核心流程检查异常、恢复和终态。高风险、用户或项目要求独立执行或补测后关键证据仍缺失或冲突时，按 `skills/feature-acceptance/SKILL.md` 委派独立验收。必需验收受阻标 BLOCKED，失败先返修复测。
+- 推送或创建 PR 前必须通过 `code-review` 独立审查（禁自审）。合并 PR 须用户单独授权。
 - 禁止硬编码密钥/token/密码、SQL 拼接、未校验外部输入、明文存储密码、绕过验证或 Hook，以及提交调试残留、依赖目录或敏感配置。
 
 ## 规则按需加载
 
-- 按需读取，不默认全量加载 `rules/` 或 `rules/common/`；先查项目根 `rules/`，否则按宿主回退（Antigravity `~/.gemini/config/plugins/claude-everything-workflow/references/rules/`、Codex `~/.codex/rules/`、Claude `~/.claude/rules/` 与 `~/.claude/references/rules/`），个人修改优先。
-- `01-base.md`：执行原则、第一性原则与流程边界
-- `02-implementation.md`：架构兼容、错误处理、代码规模与安全禁止项
-- `05-git-workflow.md`：Worktree 分支开发、提交格式、PR 契约与外部写操作边界
-- `common/testing.md`：测试、验证分层与完成声明证据
+- `skills/` 先查项目，再查当前宿主的 CEW 安装目录。按需读取，不默认全量加载 `rules/` 或 `rules/common/`；先查项目根 `rules/`，否则按宿主回退（Antigravity `~/.gemini/config/plugins/claude-everything-workflow/references/rules/`、Codex `~/.codex/rules/`、Claude `~/.claude/rules/` 与 `~/.claude/references/rules/`），个人修改优先。
+- `01-base.md`：执行原则与流程边界
+- `02-implementation.md`：兼容、错误处理与安全
+- `05-git-workflow.md`：隔离、提交与 PR 授权
+- `common/testing.md`：测试和交付证据

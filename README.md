@@ -113,20 +113,19 @@ Requires Node.js 20.19+, Chrome 144+, and remote debugging enabled at `chrome://
 
 ## How it works
 
-Start with a normal task request. The workflow router selects relevant skills; you do not need to memorize every skill name.
+Once the host loads the [CEW entry point](AGENTS.md), rules and skills, describe the outcome you want. The [router](skills/using-superpowers/SKILL.md) looks at outcomes and dependencies. Questions stay read-only.
 
-```text
-Request → inspect context → select the relevant workflow
-        → investigate / implement → review → verify → report evidence
-```
+| Example request | Default behavior |
+| --- | --- |
+| “Fix due dates. Keep leap days and clearing a date working.” | Keep one behavior together across entry points and tests. For low-risk fixes, go straight to the relevant symbols, callers and tests. Reproduce the failure, fix it and check normal behavior and side effects. Load further guidance as the scope expands. |
+| “Fix due dates and the startup argument parser.” | One implementer handles several local fixes and verifies each outcome, even if spare worktrees are available. |
+| “Deliver imports and audit reports in stages.” | Split work that requires staged delivery or multiple substantial integrations. Keep local fixes within each stage together. Delegate substantial work in parallel only when writes are disjoint, isolation is available and the expected benefit outweighs coordination costs. |
 
-For example:
+Start with existing automated acceptance checks, including for core workflows and staged deliveries. Exercise real entry points and check normal behavior, failures, recovery and side effects. Add missing assertions to the existing suite. Repair confirmed failures and retest the new candidate.
 
-> Find why this request intermittently fails. Trace the actual call chain, test the competing explanations, and fix the confirmed cause. Report the verification results and anything still unverified.
+Delegate acceptance to a non-implementer only for high risk, an explicit user or project requirement for independent execution, or critical evidence that remains missing or contradictory after targeted checks. The first two conditions apply even when automation passes. Mark a required independent check `BLOCKED` if unavailable. Independent code review still applies after acceptance on large tasks and before pushing or opening a PR.
 
-Clear, low-risk work can take a short route. Unresolved user decisions, formal specifications, and work with costly-to-reverse consequences receive additional attention. Multi-session tickets and parallel agents are available for work that benefits from them. Exact routing and approval boundaries live in the [router](skills/using-superpowers/SKILL.md) and [project rules](AGENTS.md).
-
-No separate slash commands are needed: ask in ordinary language (for example, "prepare a pull request" or "review this change") and the router loads the relevant skill, such as `pr`, `code-review`, or `spec-gate`.
+Risk is assessed separately. Even a small authorization change requires design approval. Splitting work within a session creates no tickets. [Git authorization rules](rules/05-git-workflow.md) still govern commits, pushes, PRs, merges and releases.
 
 ## Design principles
 
@@ -179,6 +178,8 @@ npm run pack:dry-run
 `verify:upstream` checks the recorded capability mapping. `npx claude-everything-workflow verify` validates the published distribution. These checks cannot establish parity with the latest upstream version or prove an agent's effectiveness on real tasks.
 
 `test:behavior` replays reviewed evidence from eight paired scenarios in PR CI. It runs from a source checkout with Node.js alone, without credentials or model calls. See `evals/behavior/README.md` for the cases, expected failures and limits of replay.
+
+Use `npm run eval:workflows -- --base HEAD` to preview a comparison of recurrence prevention, independent acceptance, legacy code audits and feedback clustering. See `evals/behavior/README.md` in the source checkout for scoring and optional model calls.
 
 `test:scenarios` checks routing fixtures and the evaluator. Use `npm run eval:scenarios -- --dry-run` to preview the selection. Omitting `--dry-run` invokes a model. See `evals/first-pass.md` in a source checkout for a separate exercise measuring generated code, rework and token usage.
 

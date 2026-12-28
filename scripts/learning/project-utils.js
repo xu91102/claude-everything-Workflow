@@ -178,6 +178,8 @@ function scanInstincts(basePath, scope) {
     return files
 }
 
+const ATTRIBUTION_TEXT = new Set(['trigger', 'component', 'change', 'evidence', 'rollback'])
+
 function parseFrontmatter(content, { parseBooleans = true } = {}) {
     const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---/)
     if (!match) return { meta: {}, body: content }
@@ -193,6 +195,11 @@ function parseFrontmatter(content, { parseBooleans = true } = {}) {
             (value.startsWith("'") && value.endsWith("'"))
         ) {
             value = value.slice(1, -1)
+            // A quoted status code or version is text. Keep numeric confidence and token_delta parsing.
+            if (ATTRIBUTION_TEXT.has(key)) {
+                meta[key] = value
+                continue
+            }
         }
         if (parseBooleans && value === 'true') value = true
         else if (parseBooleans && value === 'false') value = false

@@ -16,6 +16,33 @@ assert.deepEqual(context.errors, [], `scenario checks failed:\n${context.errors.
 const data = JSON.parse(fs.readFileSync(path.join(root, SCENARIOS_PATH), "utf8"));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "harness/manifest.json"), "utf8"));
 
+// Route signals alone cannot detect a disconnected default entry point.
+for (const [file, targets] of [
+  ["AGENTS.md", ["skills/using-superpowers/SKILL.md", "rules/common/testing.md", "skills/feature-acceptance/SKILL.md"]],
+  ["skills/using-superpowers/SKILL.md", ["skills/implement/SKILL.md", "skills/triage/references/feedback.md"]],
+  ["skills/implement/SKILL.md", [
+    "skills/feature-acceptance/SKILL.md", "skills/code-review/SKILL.md",
+    "skills/continuous-learning-v2/references/learn-operations.md",
+    "skills/codebase-design/references/legacy-patterns.md",
+  ]],
+  ["rules/common/testing.md", ["skills/feature-acceptance/SKILL.md"]],
+]) {
+  for (const target of targets) {
+    assert.ok(context.exists(target) && context.read(file).includes(target), `${file} must route to ${target}`);
+  }
+}
+
+// The resident path must still cover the test cycle before any optional rule load.
+const entry = context.read("AGENTS.md");
+const isolation = entry.split("\n").find(line => line.includes("rules/05-git-workflow.md"));
+assert.ok(isolation && ["新功能", "受保护分支", "覆盖风险"].every(term => isolation.includes(term)),
+  "The default path must check worktree isolation before local edits");
+const localFix = entry.split("\n").find(line => line.includes("低风险局部"));
+assert.ok(localFix, "Missing local fix path in AGENTS.md");
+for (const step of ["按符号", "公开接口", "先复现", "正常对照", "副作用", "退出码"]) {
+  assert.ok(localFix.includes(step), `Local fixes must cover ${step} in the resident instructions`);
+}
+
 function checkMutation(id, changes, read = context.read) {
   const scenarios = data.scenarios.map((s) => (s.id === id ? { ...s, ...changes } : s));
   return validateScenarios({ ...data, scenarios }, { exists: context.exists, read, manifest });

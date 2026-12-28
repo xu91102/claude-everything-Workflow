@@ -47,9 +47,10 @@ Reassess if the scope grows or verification exposes a gap. Review never replaces
 The implementing agent must never review its own diff (no self-review mode is offered).
 Load `references/standards-reviewer-prompt.md` and `references/spec-reviewer-prompt.md` only for the
 reviewer(s) that need them (`independent` receives both; `dual` passes each prompt only to its respective
-subagent). Repository standards override smell heuristics. Each independent context receives only the
-frozen package, relevant rules, confirmed scope and verification evidence. Reviewers are read-only and
-must not influence each other.
+subagent). Repository standards override smell heuristics. Start with a fresh context, without inherited
+conversation history. Pass the original requirements, base and paths to the frozen package, rules and
+evidence. Inspect the full diff, then follow relevant callers, contracts and tests as needed. Reviewers are read-only
+and must not influence each other.
 
 Lack of agent capacity is never a reason to fall back to self-review. If parallelism is unavailable during
 `dual` review, run dual axes sequentially in fresh isolated contexts. If no independent context is

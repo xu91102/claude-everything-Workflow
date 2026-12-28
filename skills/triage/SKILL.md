@@ -1,6 +1,6 @@
 ---
 name: triage
-description: "Explicit issue/PR triage: verify evidence, write agent brief."
+description: "Explicit issue/PR triage or read-only feedback clustering."
 ---
 
 # Triage
@@ -8,6 +8,8 @@ description: "Explicit issue/PR triage: verify evidence, write agent brief."
 Read tracker operations and role mapping from `docs/agent-workflow/project-context.md` when present,
 or use confirmed repository/session settings. A missing file does not block read-only assessment;
 confirm missing target, label mappings and permissions before external changes. Do not require a setup Skill.
+
+仅在明确请求反馈聚类或需求发现时，按 [多来源反馈](references/feedback.md) 输出只读候选清单后停止。单条 Issue/PR 仍按下文分诊。
 
 ## Roles
 

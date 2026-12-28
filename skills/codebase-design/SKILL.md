@@ -1,6 +1,6 @@
 ---
 name: codebase-design
-description: Design deep modules/seams or run read-only architecture audit.
+description: "Design deep modules/seams or audit architecture and legacy patterns."
 ---
 
 # Codebase Design
@@ -47,6 +47,8 @@ Read `references/deepening.md` when merging shallow modules or changing dependen
 When the user explicitly requests an architecture-health audit, inspect high-churn subsystems for
 shallow modules, pass-through layers, or leaked ordering/error invariants and report evidence-backed
 deepening candidates without modifying files.
+
+交付复盘发现可复用的坏示例，或明确要求审计废弃接口或新增违规时，按 [存量与增量审计](references/legacy-patterns.md) 对比相关调用。
 
 ## Context & Rules Audit
 

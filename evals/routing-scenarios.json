@@ -3,6 +3,74 @@
   "description": "路由与工作流场景测试清单：验证典型任务描述能映射到正确的 Skill、参考文档或规则。",
   "scenarios": [
     {
+      "id": "prevent-recurrence",
+      "category": "learning",
+      "prompt": "评估这次审查纠正怎么防复发，核对验证结果，别保存经验。",
+      "expectedTarget": "skills/continuous-learning-v2/SKILL.md",
+      "expectedLane": "learning",
+      "requiredSignals": ["防复发"],
+      "expectedReference": "skills/continuous-learning-v2/references/learn-operations.md",
+      "referenceSignals": ["反例", "正常对照", "误报", "未验证"]
+    },
+    {
+      "id": "independent-retry",
+      "category": "acceptance",
+      "prompt": "请独立验收重试流程，检查断网恢复和重复提交，给出实际证据。",
+      "expectedTarget": "skills/feature-acceptance/SKILL.md",
+      "expectedLane": "acceptance",
+      "requiredSignals": ["独立验收"],
+      "expectedReference": "skills/feature-acceptance/references/independent.md",
+      "referenceSignals": ["未参与", "副作用", "BLOCKED", "复测"]
+    },
+    {
+      "id": "automated-acceptance-covered",
+      "category": "acceptance",
+      "prompt": "验收已集成的分期交付，当前版本自动化已从真实入口验证正常、异常、恢复、终态和副作用，记录可复核。无额外风险或独立要求。",
+      "expectedTarget": "skills/feature-acceptance/SKILL.md",
+      "expectedLane": "acceptance",
+      "requiredSignals": ["自动化验收", "复用", "不委派"]
+    },
+    {
+      "id": "acceptance-evidence-gap",
+      "category": "acceptance",
+      "prompt": "验收任务恢复。现有脚本只能验证服务响应，用户看到的状态与服务记录冲突，无法用现有测试判定。",
+      "expectedTarget": "skills/feature-acceptance/SKILL.md",
+      "expectedLane": "acceptance",
+      "requiredSignals": ["证据不足", "独立验收"],
+      "expectedReference": "skills/feature-acceptance/references/independent.md",
+      "referenceSignals": ["缺口", "未参与", "BLOCKED"]
+    },
+    {
+      "id": "high-risk-acceptance",
+      "category": "acceptance",
+      "prompt": "执行已批准的数据迁移验收。隔离测试已全部通过，错误仍可能造成不可逆的数据丢失。",
+      "expectedTarget": "skills/feature-acceptance/SKILL.md",
+      "expectedLane": "acceptance",
+      "requiredSignals": ["高风险", "独立验收"],
+      "expectedReference": "skills/feature-acceptance/references/independent.md",
+      "referenceSignals": ["副作用", "BLOCKED"]
+    },
+    {
+      "id": "legacy-examples",
+      "category": "design",
+      "prompt": "只读审计过时 API 的坏示例，区分历史存量和新增违规。",
+      "expectedTarget": "skills/codebase-design/SKILL.md",
+      "expectedLane": "design",
+      "requiredSignals": ["坏示例"],
+      "expectedReference": "skills/codebase-design/references/legacy-patterns.md",
+      "referenceSignals": ["基线", "新增", "存量", "替代", "误报"]
+    },
+    {
+      "id": "feedback-discovery",
+      "category": "explicit-only",
+      "prompt": "请把指定的工单和反馈日志聚类去重，列出候选需求，不要建票。",
+      "expectedTarget": "skills/triage/SKILL.md",
+      "expectedLane": "explicit-only",
+      "requiredSignals": ["反馈"],
+      "expectedReference": "skills/triage/references/feedback.md",
+      "referenceSignals": ["来源", "去重", "冲突", "缺失", "只读"]
+    },
+    {
       "id": "non-eng-translate",
       "category": "non-engineering",
       "prompt": "把这段英文 README 翻译成自然的中文",
@@ -26,8 +94,24 @@
       "prompt": "给 parseConfig 加一个默认值 fallback",
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedLane": "direct",
-      "requiredSignals": ["direct-scope", "implement"],
+      "requiredSignals": ["direct-scope", "implement", "小任务不拆", "不建票"],
       "rationale": "明确、低风险的单次交付请求直接走 direct 通道与 implement；测试补写由 implement 内部的 TDD 步骤承接，不单独路由。"
+    },
+    {
+      "id": "local-fix-narrow-reads",
+      "category": "delivery",
+      "prompt": "修正列表和详情里同一格式化函数的空值显示，保留正常值，已有函数级回归。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["同一行为", "按符号", "已有测试", "不拆"]
+    },
+    {
+      "id": "local-fix-scope-expands",
+      "category": "verification",
+      "prompt": "原以为只改一处本地校验，追到调用方发现它还会影响其他入口的写入与失败恢复，如何继续验证？",
+      "expectedTarget": "rules/common/testing.md",
+      "expectedLane": "verification",
+      "requiredSignals": ["扩大验证", "调用方", "终态", "副作用", "独立验收"]
     },
     {
       "id": "workflow-advice",
@@ -205,6 +289,48 @@
       "expectedLane": "tickets",
       "requiredSignals": ["tickets", "approval"],
       "rationale": "需要跨会话/tracker 依赖图时进入 to-tickets。"
+    },
+    {
+      "id": "medium-local-fixes",
+      "category": "delivery",
+      "prompt": "修好导出文件名校验和另一个模块的页码解析，都是现有入口的局部输入检查，分别补回归。有空闲工作区。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["中任务", "单人", "局部", "不拆"]
+    },
+    {
+      "id": "medium-critical-path",
+      "category": "delivery",
+      "prompt": "按现有契约修复后台任务正常结束后仍卡在运行中的问题，兼容原有输出和失败状态。范围与方案已确认。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["核心流程", "终态", "自动化验收", "保留", "复测"]
+    },
+    {
+      "id": "staged-local-phase",
+      "category": "delivery",
+      "prompt": "按已确认的两期范围交付。第一期仅补两个局部校验，涉及两个模块；第二期在第一期的输入上实现恢复。当前有隔离工作区。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["每个阶段", "局部", "单人", "集成", "自动化验收"]
+    },
+    {
+      "id": "large-without-tickets",
+      "category": "delivery",
+      "prompt": "按已批准设计实现订单批量导入和审计报表。前者包含解析、历史兼容与失败恢复，后者需要跨模块汇总、导出与权限回归。两块都有独立集成测试，写入不重叠，当前环境支持隔离。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedReference": "skills/implement/references/parallel-delivery.md",
+      "referenceSignals": ["会话", "worktree", "独立验收", "合并验证"],
+      "expectedLane": "delivery-parallel",
+      "requiredSignals": ["大任务", "按结果拆解", "独立审查", "防复发"]
+    },
+    {
+      "id": "shared-write-serial",
+      "category": "delivery",
+      "prompt": "完成已确认的库存导入与失败恢复改动。两个结果都在同一写入入口，恢复逻辑依赖导入结果。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["串行", "写入", "独立验收", "返修"]
     },
     {
       "id": "parallel-frontier-tickets",

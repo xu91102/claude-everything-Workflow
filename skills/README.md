@@ -17,13 +17,13 @@
 - `spec-gate`：显式 formal spec 或高风险任务的零访谈成稿、自审和用户批准门。
 - `to-tickets`：把已批准工作拆成 tracer-bullet tickets 和 blocking graph。
 - `pr`：推送分支与创建 PR 的提交、验证、描述与授权边界流程。
-- `implement`：执行用户授权的低风险 direct scope、已批准 Spec scope 或 frontier ticket；支持串行交付与安全并行多票（`references/parallel-delivery.md`）。
-- `triage`：对 Issue/外部 PR 分类、验证并形成 agent-ready brief。
+- `implement`：小中任务单人实施，大任务按结果分工。优先复用自动化验收，按需独立验收，大任务集成后仍须独立审查。
+- `triage`：对 Issue/外部 PR 分类、验证并形成 agent-ready brief。明确请求时还可只读聚类多来源反馈，提出候选需求。
 - `handoff`：将当前上下文脱敏压缩到临时 Markdown，供全新 session 接续。
 
 ## 旁路设计能力
 
-- `codebase-design`：deep module、interface、seam、adapter、leverage、locality 设计及只读架构审计。
+- `codebase-design`：deep module、interface、seam、adapter、leverage、locality 设计及只读架构审计。审计坏示例并区分存量和新增。
 
 ## Engineering / 开发实践
 
@@ -31,11 +31,11 @@
 - `test-driven-development`：行为变化的 Red Test Gate。
 - `systematic-debugging`：区分普通明确失败与疑难故障；预期 TDD RED 留在实现循环。
 - `resolving-merge-conflicts`：按双方原始意图逐 hunk 解决 merge/rebase 冲突。
-- `feature-acceptance`：建立/维护项目验收工具、功能地图与可重跑 Playwright E2E（`references/e2e-testing.md`）；按用户或项目验收合同执行真实流程并复核证据。
+- `feature-acceptance`：建立/维护项目验收工具、功能地图与可重跑 Playwright E2E（`references/e2e-testing.md`）；按用户或项目验收合同执行真实流程并复核证据。高风险验收独立执行并复测异常路径。
 
 ## Harness / 上下文与编排
 
-- `continuous-learning-v2`：学习系统的观察 Hook、project/global instinct、学习评估和演化。
+- `continuous-learning-v2`：学习系统的观察 Hook、project/global instinct、学习评估和演化。复盘纠正并验证防复发措施。
 
 ## Learn / 学习沉淀
 
