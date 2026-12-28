@@ -1,0 +1,189 @@
+"use strict";
+
+const fs = require("node:fs");
+const path = require("node:path");
+const { execFileSync } = require("node:child_process");
+const { createHash } = require("node:crypto");
+
+function relative(file) {
+  return typeof file === "string" && !file.includes("\\") && !file.includes("\0") &&
+    !path.win32.isAbsolute(file) && !file.split("/").some(p => ["", ".", ".."].includes(p));
+}
+
+function fileHash(root, file) {
+  if (!relative(file)) throw Error("Unsupported filename");
+  const full = path.join(root, file);
+  if (fs.realpathSync(full) !== full) throw Error("Unexpected link");
+  const stat = fs.lstatSync(full);
+  if (!stat.isFile()) throw Error("Expected regular file");
+  return [stat.mode, createHash("sha256").update(fs.readFileSync(full)).digest("hex")];
+}
+
+// Parse both modes, including the original mode for deleted or replaced links.
+function diffPaths(raw) {
+  const fields = raw.split("\0");
+  const paths = new Map();
+  for (let i = 0; i < fields.length - 1; i += 2) {
+    const [modes, next] = fields[i].split(" ");
+    const regular = mode => ["000000", "100644", "100755"].includes(mode);
+    if (!regular(modes.slice(1)) || !regular(next) || !relative(fields[i + 1])) {
+      throw Error("Unsupported change");
+    }
+    paths.set(fields[i + 1], next !== "000000");
+  }
+  return paths;
+}
+
+// Pin the comparison commit and include untracked tests without invoking diff tools.
+function workspace(root, base) {
+  const git = (...args) => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+    execFileSync("git", ["-C", root, ...args], { timeout: 15000, maxBuffer: 16 * 1024 * 1024 }),
+  );
+  if (git("rev-parse", "--show-prefix").trim()) throw Error("Expected repository root");
+  const commit = ref => git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").trim();
+  const pinned = commit(base);
+  return () => {
+    const changed = diffPaths(git("diff", "--no-ext-diff", "--no-textconv", "--no-renames",
+      "--ignore-submodules=none", "--raw", "-z", pinned, "--"));
+    const added = git("ls-files", "-z", "--others", "--exclude-standard");
+    for (const file of added.split("\0").filter(Boolean)) changed.set(file, true);
+    const files = [...changed.keys()].sort();
+    const hashes = new Map();
+    for (const file of files) {
+      if (changed.get(file)) hashes.set(file, fileHash(root, file));
+    }
+    const revision = createHash("sha256")
+      .update(JSON.stringify([pinned, commit("HEAD"), files, [...hashes]])).digest("hex");
+
+    // Only failed routes need a baseline of unchanged tests. Permissions alone
+    // must never count as new regression coverage.
+    function tests(paths) {
+      const before = new Map(hashes);
+      const tracked = git("ls-files", "--cached", "-z").split("\0").filter(Boolean);
+      for (const file of tracked) {
+        if (!changed.has(file) && covers(paths, file)) before.set(file, fileHash(root, file));
+      }
+      return before;
+    }
+    return { files, hashes, revision, tests };
+  };
+}
+
+function routes(checks) {
+  if (!Array.isArray(checks) || !checks.length) throw Error("Project checks required");
+  const ids = new Set();
+  return checks.map(({ id, paths, testPaths = [], run, highRisk = false, independent }) => {
+    if (typeof id !== "string" || !id.trim() || ids.has(id) || typeof run !== "function" ||
+        typeof highRisk !== "boolean" || !Array.isArray(paths) || !paths.length || !paths.every(relative) ||
+        !Array.isArray(testPaths) || !testPaths.every(relative)) {
+      throw Error("Invalid check or duplicate id");
+    }
+    ids.add(id);
+    return { id, paths: [...paths], testPaths: [...testPaths], run, highRisk, independent };
+  });
+}
+
+function covers(paths, file) {
+  return paths.some(p => file === p || file.startsWith(p + "/"));
+}
+
+function select(checks, files, selected) {
+  for (const file of files) {
+    const matches = checks.filter(c => covers(c.paths, file) || covers(c.testPaths, file));
+    for (const check of matches.length ? matches : checks) selected.add(check);
+  }
+}
+
+function blocked(id, stage, evidence) {
+  return { id, stage, status: "BLOCKED", evidence };
+}
+
+async function evaluate(check, stage, fn, context) {
+  const { id } = check;
+  try {
+    const result = await fn({ ...context, id });
+    const { status, evidence } = result;
+    if (["PASS", "FAIL", "BLOCKED"].includes(status) && typeof evidence === "string" && evidence.trim()) {
+      const record = { id, stage, status, evidence };
+      if (stage === "regression") record.file = result.file;
+      return record;
+    }
+  } catch {
+    // Raw tool exceptions can contain credentials. The adapter owns its diagnostic log.
+  }
+  return blocked(id, stage, "Missing or invalid verification evidence");
+}
+
+async function inspect(selected, snapshot, context, failures, regression) {
+  const results = [];
+  for (const check of selected) {
+    const { id, highRisk, run, independent } = check;
+    if (highRisk && (typeof independent !== "function" || independent === run)) {
+      results.push(blocked(id, "independent", "A separate verifier is required"));
+      continue;
+    }
+    const primary = await evaluate(check, "project", run, context);
+    results.push(primary);
+    if (primary.status !== "PASS") continue;
+    if (highRisk) {
+      const verification = await evaluate(check, "independent", independent, context);
+      results.push(verification);
+      if (verification.status !== "PASS") continue;
+    }
+    for (const previous of failures.get(id) || []) {
+      const proof = await evaluate(check, "regression", regression, {
+        ...context, failure: previous.result, failedRevision: previous.revision,
+      });
+      const digest = snapshot.hashes.get(proof.file)?.[1];
+      const updated = digest && covers(check.testPaths, proof.file) && digest !== previous.hashes.get(proof.file)?.[1];
+      const record = proof.status === "PASS" && !updated
+        ? blocked(id, "regression", "Expected a new or updated regression file") : proof;
+      results.push({ ...record, failedRevision: previous.revision });
+    }
+  }
+  return results;
+}
+
+// The trusted host supplies all executable callbacks. No command strings, discovery
+// of executable configuration, implicit installation, or authority to write by default.
+async function verifyChange({ root, checks, base = "HEAD", repair, regression, maxRepairs = 1 }) {
+  if (![0, 1, 2].includes(maxRepairs)) throw Error("Expected 0 to 2 repairs");
+  if (repair !== undefined && typeof repair !== "function") throw Error("Invalid repair callback");
+  const catalog = routes(checks);
+  const selected = new Set();
+  const failures = new Map();
+  const rounds = [];
+  let repairs = 0;
+  const end = (status, reason) => ({ status, reason, repairs, rounds });
+  try {
+    root = fs.realpathSync(root);
+    const read = workspace(root, base);
+    let snapshot = read();
+    while (snapshot.files.length) {
+      select(catalog, snapshot.files, selected);
+      const context = { root, revision: snapshot.revision, files: Object.freeze([...snapshot.files]), attempt: repairs };
+      const results = await inspect(selected, snapshot, context, failures, regression);
+      const failed = results.filter(r => r.status === "FAIL");
+      const status = failed.length ? "FAIL" : results.some(r => r.status === "BLOCKED") ? "BLOCKED" : "PASS";
+      if (read().revision !== snapshot.revision) return end("BLOCKED", "Candidate changed during verification");
+      rounds.push({ revision: context.revision, files: context.files, attempt: repairs, results, status });
+      if (status !== "FAIL" || !repair || repairs >= maxRepairs) return end(status);
+      for (const result of failed) {
+        const { testPaths } = catalog.find(c => c.id === result.id);
+        if (!failures.has(result.id)) failures.set(result.id, []);
+        failures.get(result.id).push({
+          result: Object.freeze(result), revision: snapshot.revision, hashes: snapshot.tests(testPaths),
+        });
+      }
+      repairs++;
+      await repair({ ...context, failures: failed });
+      snapshot = read();
+      if (snapshot.revision === context.revision) return end("FAIL", "Repair made no progress");
+    }
+    return end("BLOCKED", "No candidate changes");
+  } catch {
+    return end("BLOCKED", "Workspace or repair failed. Inspect host diagnostics.");
+  }
+}
+
+module.exports = { verifyChange };
