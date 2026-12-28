@@ -61,6 +61,10 @@ ${XDG_DATA_HOME:-~/.local/share}/ecc-homunculus/
 - `scripts/learning/promote.js`：项目直觉推广预览/应用。
 - `scripts/learning/migrate-homunculus.js`：legacy 迁移，默认 dry-run。
 
+## 处理漏检
+
+复盘已确认的漏检时，优先在获授权的目标项目把最小反例加入现有回归。确认错误版本触发对应断言、修复版本通过。相似边界反复出现时，用项目已有的参数化或属性测试覆盖共同约束。只读复盘只建议用例，不写入项目或全局规则。
+
 ## 安全边界
 
 - 默认不启用后台 observer；`observer.enabled` 保持 `false`，避免额外 token 和误学习。
