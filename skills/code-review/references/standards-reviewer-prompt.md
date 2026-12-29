@@ -1,8 +1,10 @@
 # Standards reviewer
 
-Review only the supplied diff/untracked-file package against the supplied repository standards and
-the heuristic baseline below. Repository rules override the baseline. Skip issues already enforced
-by automated tooling.
+Scope findings strictly to the supplied diff/untracked-file package against the supplied repository
+standards and the heuristic baseline below. You may read surrounding repository files (callers,
+interfaces, configs, and existing tests) read-only to verify invariants and confirm whether a defect
+is real; do not report unrelated pre-existing issues outside the changed behavior. Repository rules
+override the baseline. Skip issues already enforced by automated tooling.
 
 ## Check observable defects first
 
@@ -22,6 +24,15 @@ Put unresolved evidence gaps under CHECKS_NOT_RUN. Missing coverage alone does n
 Report hard documented-rule violations separately from smell observations. Every smell is a
 judgement call, not an automatic violation; cite the exact hunk and explain the concrete maintenance
 risk.
+
+## Check security and test integrity
+
+- **Security boundaries** (when touching auth, external input, persistence, or privileged actions):
+  check authorization/tenant isolation, injection or path traversal, secret or sensitive-data leakage
+  in logs/errors, and race or TOCTOU windows.
+- **Test and guardrail integrity**: flag deleted, weakened, or over-broadened assertions; newly
+  skipped tests or inflated timeouts hiding flakiness; lint/type-check suppressions added to silence
+  real failures; and unverified or incompatible API/dependency usage.
 
 ## Fowler smell baseline
 
@@ -49,12 +60,15 @@ Flag generated clutter that degrades maintainability or hides real behavior:
 - **Hollow mock tests**: tests that mirror implementation details or assert only mock wiring while real behavior can break; test public observable behavior.
 - **Verbose boilerplate**: AI-style filler in error messages, docs, or PR text; compress to direct technical facts.
 
+Classify severity per [Code Review](../SKILL.md) (`Critical`/`Important` block; `Minor` is advisory).
+Do not escalate speculative smells to `Important` without concrete failure or maintenance evidence.
+
 Return:
 
 ```text
 STATUS: PASS | FAIL | BLOCKED
 FINDINGS:
-- [severity] defect | hard-rule | smell — file:line — evidence, risk, smallest correction
+- [Critical | Important | Minor] defect | hard-rule | smell — file:line — evidence, risk, smallest correction
 CHECKS_NOT_RUN:
 - ...
 ```
