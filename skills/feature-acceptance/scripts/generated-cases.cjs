@@ -91,16 +91,17 @@ function neighbors(inputs, failed) {
   return [...protectedIds];
 }
 
-async function prepare(contract, propose, reference, budget) {
-  const prompt = [
+async function prepare(contract, generator, valid, reference, budget) {
+  const domains = valid && require("./contract-cases.cjs");
+  const prompt = domains ? domains.prompt + "\n" + contract : [
     "Independently design black-box acceptance inputs for the public contract below.",
     "Return only a JSON array of 8-20 distinct argument tuples of equal arity, no code or expected values.",
     "Use valid JSON data, ordinary examples, boundaries, unusual combinations and preserved behavior.",
     "Use only inputs in scope. Every argument position must allow recombination with the other tuples.",
     contract,
   ].join("\n");
-  const data = budget ? await budget.call(limits => propose(prompt, limits)) : await propose(prompt);
-  const inputs = expand(parse(data, 65536));
+  const data = budget ? await budget.call(limits => generator(prompt, limits)) : await generator(prompt);
+  const inputs = domains ? domains.combine(parse(data, 16384), valid) : expand(parse(data, 65536));
   const expected = parse(await reference(structuredClone(inputs)), 1048576, inputs.length);
   const suite = createHash("sha256").update(JSON.stringify([inputs, expected])).digest("hex");
   return { inputs, expected, suite };
@@ -108,15 +109,17 @@ async function prepare(contract, propose, reference, budget) {
 
 // A fresh closure per route and verifyChange call. Neither the generator nor
 // the reference receives workspace details. Never evaluate model output.
-function generatedCases({ contract, propose, reference, observe }, run, collect, budget) {
+function generatedCases({ contract, propose, interpret, valid, reference, observe }, run, collect, budget) {
+  const domains = interpret !== undefined || valid !== undefined;
+  const adapters = domains ? [interpret, valid, reference, observe] : [propose, reference, observe];
   if (typeof contract !== "string" || !contract.trim() || contract.length > 32768 ||
-      ![propose, reference, observe].every(f => typeof f === "function") ||
-      new Set([propose, reference, observe, run]).size !== 4) {
+      (domains && propose !== undefined) || !adapters.every(f => typeof f === "function") ||
+      new Set([...adapters, run]).size !== adapters.length + 1) {
     throw Error("Expected a contract and independent case adapters");
   }
   let batch;
   return async context => {
-    batch ??= prepare(contract, propose, reference, budget);
+    batch ??= prepare(contract, interpret ?? propose, valid, reference, budget);
     const { inputs, expected, suite } = await batch;
     const actual = parse(await observe(structuredClone(inputs), context), 1048576, inputs.length);
     const failed = [];

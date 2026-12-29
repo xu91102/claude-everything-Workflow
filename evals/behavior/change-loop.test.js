@@ -352,3 +352,105 @@ test("a rejected repair restores staged changes even with identical file content
   assert.equal(r.restored, true);
   assert.equal(git("diff", "--cached", "--name-only").length, 0);
 });
+
+function interpreted(check, overrides = {}) {
+  return generated(check, {
+    propose: undefined, interpret: () => '[[10],{"off":[true],"vip":[true]}]',
+    valid: ([n, o]) => n <= 10 && !(o.vip === false && o.off === true),
+    ...overrides,
+  });
+}
+
+test("contract axes find a combined boundary, filter invalid tuples and replay without another model call", async t => {
+  const { run, check, write } = project(t);
+  let calls = 0;
+  const seen = [];
+  const route = interpreted(check, {
+    interpret(prompt, limits) {
+      assert.match(prompt, /price\(value/);
+      assert.equal(limits.tokens, 50);
+      calls++;
+      return { value: '[[10,10],{"off":[true,true],"vip":[true]}]', tokens: 8 };
+    },
+    observe(rows, { attempt }) {
+      seen.push(rows);
+      return JSON.stringify(rows.map(([n, o]) =>
+        !attempt && n === 9 && o.off === false && o.vip === true ? 0 : o.off ? n / 2 : n));
+    },
+  });
+  const result = await run(route, {
+    budget: { tokens: 50, ms: 5000 },
+    repair({ failures, limits }) {
+      assert.equal(limits.tokens, 42);
+      assert.equal(failures[0].failed.length, 1);
+      write("price", "fixed");
+      write("preview.test", "combined");
+      return { tokens: 10 };
+    },
+    regression: () => ({ ...pass(), file: "preview.test" }),
+  });
+  assert.equal(result.status, "PASS");
+  assert.equal(result.repairs, 1);
+  assert.equal(calls, 1);
+  assert.deepEqual(seen[0], seen[1]);
+  assert.equal(new Set(seen[0].map(row => JSON.stringify(row))).size, 16);
+  assert.equal(seen[0].length, 16);
+  assert.ok(seen[0].every(route.cases.valid));
+});
+
+test("large domains cover late fields deterministically and deduplicate unordered object choices", async t => {
+  const { run, check } = project(t);
+  const batches = [];
+  let visits = 0;
+  const keys = "abcdefghijk".split("");
+  const options = Object.fromEntries(keys.map(k => [k, [true]]));
+  const route = interpreted(check, {
+    interpret: () => JSON.stringify([[{ x: 1, y: 2 }, { y: 2, x: 1 }], options]),
+    valid(row) { visits++; row[1].mutated = true; return true; },
+    reference: rows => JSON.stringify(rows),
+    observe(rows) { batches.push(rows); return JSON.stringify(rows); },
+  });
+  for (let i = 0; i < 2; i++) assert.equal((await run(route)).status, "PASS");
+  assert.deepEqual(batches[0], batches[1]);
+  const rows = batches[0];
+  assert.equal(rows.length, 64);
+  assert.ok(visits <= 8192);
+  assert.ok(rows.every(([obj, o]) => Object.keys(obj).join() === "x,y" && !o.mutated));
+  for (const k of keys) for (const v of [undefined, true, false]) assert.ok(rows.some(([, o]) => o[k] === v));
+  assert.equal(new Set(rows.map(row => JSON.stringify(row))).size, 64);
+});
+
+test("bad interpretations and untrusted filters cannot reach execution", async t => {
+  const { run, check } = project(t);
+  let actual = 0;
+  for (const config of [{ valid: undefined }, { propose: () => "[[1],[2]]" }]) {
+    await assert.rejects(run(interpreted(check, config)), /independent case adapters/);
+  }
+  for (const bad of [
+    { valid: () => false }, { valid: () => 1 }, { valid: async () => true },
+    { valid: () => { throw Error("secret"); } },
+    { valid: require("node:vm").runInNewContext('async () => { throw Error("secret"); }') },
+    ...['[{}]', '[[1],{"flag":true}]', '[[1],{"x":[]}]', '[["one","one"]]',
+      '[[1],{"x":[1],"x":[2]}]', '[[1],{"constructor":[true]}]',
+      JSON.stringify(Array(17).fill([true])), JSON.stringify([Array(40).fill(1)]),
+      JSON.stringify([["x".repeat(17000)]])].map(text => ({ interpret: () => text })),
+  ]) {
+    const route = interpreted(check, { ...bad, reference() { actual++; return "[]"; } });
+    const result = await run(route);
+    assert.equal(result.status, "BLOCKED");
+    assert.doesNotMatch(JSON.stringify(result), /secret/);
+  }
+  assert.equal(actual, 0);
+});
+
+test("a mutating API cannot contaminate another selected tuple", async t => {
+  const { run, check } = project(t);
+  const result = await run(interpreted(check, {
+    interpret: () => '[[{"n":0}],[true]]',
+    valid: () => true,
+    reference: rows => JSON.stringify(rows.map(([o, flag]) => flag ? ++o.n : o.n)),
+    observe: rows => JSON.stringify(rows.map(([o, flag]) => flag ? ++o.n : o.n || -1)),
+  }));
+  assert.equal(result.status, "FAIL");
+  assert.deepEqual(result.rounds[0].results[1].failed, [2]);
+});
