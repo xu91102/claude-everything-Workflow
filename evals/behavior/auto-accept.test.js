@@ -563,3 +563,147 @@ test("a project failure cannot bypass session consistency or run an unverified c
   assert.deepEqual([result.status, repairs, observations], ["BLOCKED", 0, 0]);
   assert.deepEqual(result.rounds[0].results.at(-1).conflicts, [1, 2]);
 });
+
+test("semantic boundaries include root paths, slash pairs, case and escaped query keys and values", async t => {
+  const p = promotion(t);
+  let seen;
+  const result = await p.check({ retain: undefined, cases: {
+    contract: "format a URL", semantic: true, lowCost: true,
+    interpret: () => '[["https://site.test/docs/Guide/?a=%2b","Field"]]',
+    valid: ([s]) => typeof s === "string",
+    reference: rows => JSON.stringify(rows),
+    observe(rows) { seen = rows.map(r => r[0]); return JSON.stringify(rows); },
+  } });
+  assert.equal(result.status, "PASS");
+  assert.ok(seen.includes("https://site.test/Guide"));
+  assert.ok(seen.includes("https://site.test/Guide/"));
+  assert.ok(seen.includes("") && seen.includes("field") && seen.includes("FIELD"));
+  assert.ok(seen.some(s => /\?[^=]*%[A-F0-9]{2}[^=]*=.*%[A-F0-9]{2}/.test(s)));
+  assert.ok(seen.includes("https://site.test/docs/Guide/?a=%2B"));
+  assert.equal(new Set(seen).size, seen.length);
+});
+
+test("quarantined rows cannot leak into repair, protection or retained tests", async t => {
+  const p = promotion(t);
+  const rendered = [];
+  const render = p.retain.render;
+  p.retain.render = entry => { rendered.push(entry.input[0]); return render(entry); };
+  p.cases.consistent = ([n]) => n !== 1;
+  p.cases.observe = (_, { attempt }) => attempt ? "[0,2,2]" : "[0,0,2]";
+  const r = await p.check({
+    repair({ failures: [f] }) {
+      assert.deepEqual(f.failed, [2]);
+      assert.deepEqual(f.protect, [3]);
+      p.write("test.js", p.original + "\n// manual regression");
+    },
+    regression: () => ({ ...pass, file: "test.js" }),
+  });
+  assert.equal(r.repairs, 1);
+  assert.deepEqual(rendered, [2, 3]);
+  assert.equal(r.retention.added, 1);
+  assert.equal(r.status, "BLOCKED");
+  assert.match(r.reason, /conflict/i);
+  assert.deepEqual(r.rounds[1].results[1].conflicts, [1]);
+});
+
+test("a surviving injected fault promotes only a verified counterexample and rechecks the project", async t => {
+  const p = promotion(t);
+  p.retain.faults = ["off-by-one"];
+  const original = p.retain.replay;
+  p.retain.replay = data => {
+    if (data.phase === "confirm") {
+      return { project: "KILLED", failed: data.tests.map(test => test.id), passed: [], evidence: "project assertion" };
+    }
+    if (data.phase !== "mutation") return original(data);
+    assert.equal(data.fault, "off-by-one");
+    const ids = data.tests.map(row => row.id);
+    return { project: "SURVIVED", passed: ids.slice(0, 2), failed: ids.slice(2), evidence: "named assertions" };
+  };
+  const r = await p.check();
+  assert.equal(r.status, "PASS");
+  assert.match(p.contents(), /\/\/ \[3\]/);
+  assert.equal(r.retention.log[0].project, "SURVIVED");
+  assert.equal(r.retention.log[0].fault, "off-by-one");
+  assert.equal(r.retention.project.status, "PASS");
+});
+
+test("missing fault evidence, malformed plans and uncovered mutants block without writes", async t => {
+  for (const faults of [["a"], ["a","a"], ["../bad"], Array(1), ["inactive"]]) {
+    const p = promotion(t);
+    p.retain.faults = faults;
+    if (faults[0] === "inactive") p.retain.replay = ({tests}) => ({
+      passed: tests.map(t => t.id), failed: [], project: "SURVIVED", evidence: "unchanged",
+    });
+    assert.equal((await p.check()).status, "BLOCKED");
+    assert.equal(p.contents(), p.original);
+  }
+});
+
+test("an injected output regression must be detected by the augmented project before append", async t => {
+  const p = promotion(t);
+  const { mutateValue } = require("../../skills/feature-acceptance/scripts/semantic.cjs");
+  assert.equal(mutateValue("x%AF", "lower-escapes"), "x%af");
+  assert.equal(mutateValue("a?b#c", "drop-query"), "a#c");
+  assert.equal(mutateValue("-1.2 kB", "truncate-fraction"), "-1 kB");
+  assert.equal(mutateValue("+3", "drop-sign"), "3");
+  assert.equal(mutateValue("url#hash", "drop-fragment"), "url");
+  assert.throws(() => mutateValue("", "unknown"));
+  const replay = p.retain.replay;
+  p.retain.faults = ["off-by-one"];
+  p.retain.replay = data => {
+    if (!data.fault) return replay(data);
+    const failed = data.tests.filter(row => mutateValue(2, data.fault) !== 2).map(row => row.id);
+    return { project: "SURVIVED", passed: [], failed, evidence: "project missed the fault" };
+  };
+  assert.equal((await p.check()).status, "BLOCKED");
+  assert.equal(p.contents(), p.original);
+});
+
+test("semantic numeric anchors include zero and the opposite sign without bypassing validation", async t => {
+  const p = promotion(t);
+  for (const semantic of [true, false]) {
+    let seen;
+    const r = await p.check({ retain: undefined, cases: {
+      contract: "price in cents", semantic, interpret: () => "[[123]]",
+      valid: ([n]) => n <= 123,
+      reference: rows => JSON.stringify(rows),
+      observe(rows) { seen = rows.flat(); return JSON.stringify(rows); },
+    } });
+    assert.equal(r.status, "PASS");
+    assert.deepEqual(seen, semantic ? [123, 122, -123, 0] : [123, 122]);
+  }
+});
+
+test("partial conflicts remain visible if the failed build never reaches observation", async t => {
+  const { run } = repo(t);
+  const result = await run({
+    highRisk: true, execute: () => ({ status: "FAIL", evidence: "project tests" }), repair() {},
+    cases: {
+      contract: "flag", interpret: () => "[[true]]", valid: () => true,
+      consistent: ([flag]) => flag, reference: () => "[1,1]", observe: () => assert.fail(),
+    },
+  });
+  assert.equal(result.status, "FAIL");
+  assert.equal(result.repairs, 1);
+  assert.deepEqual(result.rounds[0].preflight[0].conflicts, [2]);
+  assert.equal(result.rounds[0].results.length, 1);
+});
+
+for (const faults of [["a", "b"], ["b", "a"]]) {
+  test("one regression slot can cover multiple surviving mutations " + faults.join(","), async t => {
+    const p = promotion(t);
+    p.retain.faults = faults;
+    const replay = p.retain.replay;
+    p.retain.replay = data => {
+      if (!data.fault) return replay(data);
+      const ids = data.tests.map(x => x.id);
+      const cut = data.phase === "mutation" && data.fault === "b" ? 1 : 0;
+      return { passed: ids.slice(0, cut), failed: ids.slice(cut), evidence: "assertions",
+        project: data.phase === "confirm" ? "KILLED" : "SURVIVED" };
+    };
+    const result = await p.check();
+    assert.equal(result.status, "PASS");
+    assert.match(p.contents(), /\/\/ \[2\]/);
+    assert.equal(result.retention.log.filter(x => x.phase === "confirm").length, 2);
+  });
+}

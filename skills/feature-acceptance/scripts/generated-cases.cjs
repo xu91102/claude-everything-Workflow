@@ -65,9 +65,9 @@ function expand(samples) {
 
 // Return case numbers only. The host resolves them against its private batch.
 // Prefer changing one argument while holding the others (e.g. options) fixed.
-function neighbors(inputs, failed) {
+function neighbors(inputs, failed, conflicts) {
   const protectedIds = new Set();
-  const failures = new Set(failed);
+  const failures = new Set([...failed, ...conflicts]);
   const rows = inputs.map(row => row.map(value => JSON.stringify(value)));
   for (const number of failed.slice(0, 3)) {
     const target = rows[number - 1];
@@ -113,7 +113,7 @@ function contractSession(contract) {
   return { instruction, capture };
 }
 
-async function prepare({ contract, generator, valid, reference, budget, session, lowCost }) {
+async function prepare({ contract, generator, valid, reference, budget, session, lowCost, semantic }) {
   const domains = valid && require("./contract-cases.cjs");
   const prompt = domains ? domains.prompt + "\n" + contract : [
     "Independently design black-box acceptance inputs for the public contract below.",
@@ -124,7 +124,7 @@ async function prepare({ contract, generator, valid, reference, budget, session,
   ].join("\n");
   const data = session ? session.text :
     budget ? await budget.call(limits => generator(prompt, limits)) : await generator(prompt);
-  const inputs = domains ? domains.combine(parse(data, 16384), valid, lowCost) : expand(parse(data, 65536));
+  const inputs = domains ? domains.combine(parse(data, 16384), valid, lowCost, semantic) : expand(parse(data, 65536));
   const expected = parse(await reference(structuredClone(inputs)), 1048576, inputs.length);
   const suite = createHash("sha256").update(JSON.stringify([inputs, expected])).digest("hex");
   return { inputs, expected, suite };
@@ -133,12 +133,12 @@ async function prepare({ contract, generator, valid, reference, budget, session,
 // A fresh closure per route and verifyChange call. Neither the generator nor
 // the reference receives workspace details. Never evaluate model output.
 function generatedCases(options, run, collect, budget) {
-  const { contract, propose, interpret, valid, reference, observe, session, lowCost = false, consistent } = options;
+  const { contract, propose, interpret, valid, reference, observe, session, lowCost = false, semantic = false, consistent } = options;
   const reuse = session !== undefined;
   const domains = reuse || interpret !== undefined || valid !== undefined;
   if (reuse && (!captures.has(session) || session.contract !== contract || interpret !== undefined ||
       typeof consistent !== "function")) throw Error("Invalid session evidence");
-  if (typeof lowCost !== "boolean" || (lowCost && !domains)) throw Error("Invalid execution policy");
+  if (typeof lowCost !== "boolean" || typeof semantic !== "boolean" || ((lowCost || semantic) && !domains)) throw Error("Invalid execution policy");
   const adapters = [reference, observe];
   if (domains) adapters.push(valid);
   if (!reuse) adapters.push(interpret ?? propose);
@@ -149,12 +149,13 @@ function generatedCases(options, run, collect, budget) {
     throw Error("Expected a contract and independent case adapters");
   }
   let batch;
+  let excluded;
   return async (context, preflight = false) => {
-    batch ??= prepare({ contract, generator: interpret ?? propose, valid, reference, budget, session, lowCost });
+    batch ??= prepare({ contract, generator: interpret ?? propose, valid, reference, budget, session, lowCost, semantic });
     const { inputs, expected, suite } = await batch;
     const actual = preflight ? null : parse(await observe(structuredClone(inputs), context), 1048576, inputs.length);
     const failed = [];
-    if (consistent) {
+    if (!excluded && consistent) {
       // Check the oracle itself, including agreements. Neither the candidate
       // nor the implementation session supplies this predicate.
       const conflicts = [];
@@ -163,18 +164,23 @@ function generatedCases(options, run, collect, budget) {
         if (typeof ok !== "boolean") throw Error("Missing contract evidence");
         if (!ok) conflicts.push(i + 1);
       }
-      if (conflicts.length) return { status: "BLOCKED", suite, conflicts,
-        evidence: "Reference contradicts contract at " + conflicts.length + " cases" };
+      excluded = new Set(conflicts);
     }
-    if (preflight) return { status: "PASS", suite, evidence: "Reference checked against contract" };
+    const conflicts = [...(excluded || [])];
+    const report = conflicts.length ? { conflicts } : {};
+    if (conflicts.length === inputs.length) {
+      return { status: "BLOCKED", suite, conflicts, evidence: "All reference cases conflict with contract" };
+    }
+    if (preflight) return { status: "PASS", suite, ...report, evidence: "Reference checked against contract" };
     for (let i = 0; i < inputs.length; i++) {
-      if (!isDeepStrictEqual(expected[i], actual[i])) failed.push(i + 1);
+      if (!excluded?.has(i + 1) && !isDeepStrictEqual(expected[i], actual[i])) failed.push(i + 1);
     }
-    collect?.({ inputs, expected, failed, revision: context.revision });
+    collect?.({ inputs, expected, failed, excluded, revision: context.revision });
     return {
-      suite, failed, protect: failed.length ? neighbors(inputs, failed) : [],
+      suite, ...report, failed, protect: failed.length ? neighbors(inputs, failed, conflicts) : [],
       status: failed.length ? "FAIL" : "PASS",
-      evidence: failed.length ? "Mismatch at case " + failed.join(", ") : inputs.length + " generated cases passed",
+      evidence: failed.length ? "Mismatch at case " + failed.join(", ") :
+        (inputs.length - conflicts.length) + " generated cases passed",
     };
   };
 }

@@ -233,6 +233,7 @@ async function runLoop(options, route) {
       const context = { root, revision: snapshot.revision, files: Object.freeze([...snapshot.files]), attempt: repairs };
       const results = await inspect(selected, snapshot, context, failures, regression);
       const failed = results.filter(r => r.status === "FAIL");
+      const preflight = [];
       // A failed build cannot be observed. Before allowing any repair, check
       // the pinned reference for guarded routes skipped by the project gate.
       if (failed.length && repair && repairs < maxRepairs) {
@@ -240,6 +241,7 @@ async function runLoop(options, route) {
           if (!c.contractGuard || results.some(r => r.id === c.id && r.stage === "independent")) continue;
           const proof = await evaluate(c, "independent", ctx => c.independent(ctx, true), context);
           if (proof.status !== "PASS") results.push(proof);
+          else if (proof.conflicts) preflight.push(proof);
         }
       }
       const unsafe = results.some(r => r.status === "BLOCKED" && r.stage === "independent" &&
@@ -247,14 +249,20 @@ async function runLoop(options, route) {
       const status = unsafe ? "BLOCKED" : failed.length ? "FAIL" :
         results.some(r => r.status === "BLOCKED") ? "BLOCKED" : "PASS";
       if (read().revision !== snapshot.revision) return end("BLOCKED", "Candidate changed during verification");
-      rounds.push({ revision: context.revision, files: context.files, attempt: repairs, results, status });
+      rounds.push({ revision: context.revision, files: context.files, attempt: repairs, results, status,
+        ...(preflight.length && { preflight }) });
       const check = catalog[0];
       if (status === "PASS") {
         if (history && check.retention) await history.save(context, results, read);
         const retention = check.retention && await retainVerified(check, snapshot, read, context);
         const final = retention?.independent?.status ?? retention?.project?.status ?? status;
         if (final !== "PASS") return { ...await reject(final), retention };
-        return { ...end(final), ...(retention && { retention }),
+        // Verified rows may be retained, but unresolved contract questions
+        // are never evidence of a successful delivery.
+        const pending = results.some(result => result.conflicts?.length);
+        if (pending) rounds.at(-1).status = "BLOCKED";
+        const outcome = pending ? end("BLOCKED", "Unresolved contract conflicts") : end(final);
+        return { ...outcome, ...(retention && { retention }),
           ...(history && { bestRevision: retention?.revision ?? snapshot.revision }) };
       }
       if (budget?.reason || status === "BLOCKED" ||

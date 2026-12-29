@@ -25,7 +25,7 @@ function adjacent(value) {
   return [String(n - 1n) + suffix, String(n + 1n) + suffix];
 }
 
-function dimensions(plan) {
+function dimensions(plan, semantic) {
   const axes = [];
   function add(values, index, key) {
     if (axes.length >= 12 || !Array.isArray(values) || !values.length || values.length > 16) {
@@ -34,6 +34,13 @@ function dimensions(plan) {
     const unique = new Map();
     for (const value of [...values, ...values.flatMap(adjacent)].map(canonical)) {
       unique.set(JSON.stringify(value), value);
+    }
+    if (semantic) {
+      const { variants } = require("./semantic.cjs");
+      for (const value of values.flatMap(variants)) {
+        if (unique.size >= 63) break;
+        unique.set(JSON.stringify(value), value);
+      }
     }
     const levels = [...unique.values()];
     if (key !== undefined) levels.unshift(undefined);
@@ -84,7 +91,7 @@ function* candidates(sizes) {
   }
 }
 
-// One level fits in 6 bits (16 anchors plus neighbors and omission).
+// One level fits in 6 bits (up to 63 values plus omission).
 // Prefer uncovered levels, then the most previously unseen level pairs.
 function select(pool) {
   if (pool.length <= 64) return pool;
@@ -115,8 +122,8 @@ function select(pool) {
   return selected;
 }
 
-function combine(plan, valid, lowCost = false) {
-  const axes = dimensions(plan);
+function combine(plan, valid, lowCost = false, semantic = false) {
+  const axes = dimensions(plan, semantic);
   function tuple(row) {
     const args = plan.map(() => ({}));
     for (const [i, level] of row.entries()) {
