@@ -17,11 +17,12 @@ Keep this work within the existing review axes.
    - committed branch: `git diff <base>...HEAD` and `git log <base>..HEAD --oneline`;
    - active worktree: `git diff <base>` includes committed changes and tracked staged and unstaged edits;
    - staged-only: `git diff --cached`.
-3. Include task-owned untracked files in full; exclude unrelated dirty files explicitly. Exclude
-   bulk generated artifacts, lockfiles, and build snapshots from line-by-line review (check only
-   manifest/scope consistency when modified) and list all excluded modified files — plus any
-   unreviewed bulk files on large diffs after prioritizing behavior- and security-critical paths —
-   under `CHECKS_NOT_RUN`.
+3. Include task-owned untracked files in full; exclude unrelated dirty files explicitly. On large
+   diffs, prioritize behavior and security. Skip line-by-line review of generated artifacts, lockfiles,
+   and build snapshots only for verified mechanical changes. Check changes to resolved dependency
+   versions, sources, and integrity even when manifests are unchanged. Review changes to shipped
+   behavior and acceptance baselines directly. List skipped files and reasons under `CHECKS_NOT_RUN`.
+   If a critical change cannot be verified, return `BLOCKED`.
 4. Use the original user request, including user-approved Spec/ticket and scope changes, as the scope
    authority. An implementer's plan or summary cannot broaden it. Only then inspect tracker references
    or matching durable documents if needed.
