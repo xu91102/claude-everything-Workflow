@@ -79,7 +79,7 @@ async function prepare(contract, propose, reference) {
 
 // A fresh closure per route and verifyChange call. Neither the generator nor
 // the reference receives workspace details. Never evaluate model output.
-function generatedCases({ contract, propose, reference, observe }, run) {
+function generatedCases({ contract, propose, reference, observe }, run, collect) {
   if (typeof contract !== "string" || !contract.trim() || contract.length > 32768 ||
       ![propose, reference, observe].every(f => typeof f === "function") ||
       new Set([propose, reference, observe, run]).size !== 4) {
@@ -94,6 +94,7 @@ function generatedCases({ contract, propose, reference, observe }, run) {
     for (let i = 0; i < inputs.length; i++) {
       if (!isDeepStrictEqual(expected[i], actual[i])) failed.push(i + 1);
     }
+    collect?.({ inputs, expected, failed, revision: context.revision });
     return {
       suite,
       status: failed.length ? "FAIL" : "PASS",

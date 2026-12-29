@@ -212,3 +212,148 @@ test("overlapping pattern matches cannot serve as independent evidence", () => {
     assert.equal(verdict(name, result, root, "api.test.js").status, "BLOCKED");
   }
 });
+
+function promotion(t) {
+  const { root, run, write } = repo(t);
+  const file = "test.js";
+  const contents = () => fs.readFileSync(path.join(root, file), "utf8");
+  const original = contents();
+  const events = [];
+  const cases = {
+    contract: "value(x)", propose: () => "[[1],[2],[3]]",
+    reference: () => "[2,2,2]", observe: () => "[2,2,2]",
+  };
+  const retain = {
+    file, limit: 1,
+    render: ({ id, input, expected }) =>
+      `require('node:test')('${id}', () => require('node:assert').equal(require('./index.js'), ${expected})); // ${JSON.stringify(input)}`,
+    replay({ phase, tests }) {
+      events.push(phase);
+      const ids = tests.map(x => x.id);
+      const failures = phase === "base" ? ids.slice(1) : [];
+      return { failed: failures, passed: ids.filter(x => !failures.includes(x)), evidence: phase };
+    },
+  };
+  return { root, write, contents, original, events, cases, retain,
+    check: opts => run({ highRisk: true, runLocal: true, cases, retain, ...opts }) };
+}
+
+test("retain red/green cases once, respect the cap, and rerun the real suite", async t => {
+  const p = promotion(t);
+  const r = await p.check();
+  assert.equal(r.status, "PASS");
+  assert.equal(r.retention.added, 1);
+  assert.deepEqual(p.events, ["base", "candidate"]);
+  assert.match(r.retention.project.evidence, /2 passed/);
+  assert.match(p.contents().slice(p.original.length), /\/\/ \[2\]/);
+  const once = p.contents();
+  const again = await p.check();
+  assert.equal(again.status, "PASS");
+  assert.equal(again.retention.added, 0);
+  assert.equal(p.contents(), once);
+});
+
+test("repaired counterexamples outrank baseline differences and preserve regression proof", async t => {
+  const p = promotion(t);
+  p.cases.observe = (_, { attempt }) => attempt ? "[2,2,2]" : "[0,2,2]";
+  const replay = p.retain.replay;
+  p.retain.replay = data => {
+    if (data.phase !== "failure") return replay(data);
+    assert.equal(data.tests.length, 1);
+    assert.match(data.revision, /^[a-f0-9]{64}$/);
+    return { passed: [], failed: [data.tests[0].id], evidence: "assertion" };
+  };
+  const r = await p.check({ repair: () => p.write("test.js", p.original + "\n// manual regression"),
+    regression: () => ({ ...pass, file: "test.js" }) });
+  assert.equal(r.status, "PASS");
+  assert.equal(r.repairs, 1);
+  assert.match(p.contents(), /manual regression[\s\S]*\/\/ \[1\]/);
+  assert.equal(r.rounds.at(-1).results.at(-1).stage, "regression");
+});
+
+test("missing or ambiguous replay, unsafe targets and concurrent changes block before append", async t => {
+  for (const failure of ["empty", "duplicate", "green", "source", "drift", "linked", "limit"]) {
+    const p = promotion(t);
+    const replay = p.retain.replay;
+    if (failure === "source") p.retain.file = "index.js";
+    if (failure === "limit") p.retain.limit = 0;
+    if (failure === "linked") fs.linkSync(path.join(p.root, "test.js"), path.join(p.root, ".git", "linked"));
+    p.retain.replay = data => {
+      const proof = replay(data);
+      if (failure === "empty") return {};
+      if (failure === "duplicate") proof.failed.push(data.tests[0].id);
+      if (failure === "green" && data.phase === "candidate") proof.failed.push(proof.passed.pop());
+      if (failure === "drift") p.write("index.js", "module.exports = 3;");
+      return proof;
+    };
+    assert.equal((await p.check()).status, "BLOCKED", failure);
+    assert.equal(p.contents(), p.original);
+  }
+});
+
+test("no write on a small fix, an unresolved mismatch or without opt-in", async t => {
+  const p = promotion(t);
+  assert.equal((await p.check({ highRisk: false })).status, "PASS");
+  assert.equal((await p.check({ retain: undefined })).status, "PASS");
+  p.cases.observe = () => "[2,0,2]";
+  assert.equal((await p.check()).status, "FAIL");
+  assert.deepEqual(p.events, []);
+  assert.equal(p.contents(), p.original);
+});
+
+test("a failing project suite after retention cannot pass or trigger another repair", async t => {
+  const p = promotion(t);
+  p.retain.render = ({ id }) => `require("node:test")("${id}", () => require("node:assert").fail());`;
+  const r = await p.check({ repair: () => assert.fail("unexpected repair") });
+  assert.equal(r.status, "FAIL");
+  assert.equal(r.repairs, 0);
+  assert.equal(r.retention.project.status, "FAIL");
+});
+
+test("retention rechecks the frozen independent suite at the revision being delivered", async t => {
+  const p = promotion(t);
+  let proposals = 0;
+  p.cases.propose = () => { proposals++; return "[[1],[2],[3]]"; };
+  p.cases.observe = () => p.contents() === p.original ? "[2,2,2]" : "[2,2,0]";
+  const result = await p.check();
+  assert.equal(result.status, "FAIL");
+  assert.equal(proposals, 1);
+  assert.equal(result.retention.independent.status, "FAIL");
+  assert.equal(result.retention.independent.suite, result.rounds[0].results[1].suite);
+});
+
+test("retention cannot escape into nested projects, manifests or a different test entry", async t => {
+  for (const file of ["client/test.js", "tests/package.json", "other.test.js"]) {
+    const p = promotion(t);
+    const dir = path.dirname(file);
+    if (dir !== ".") fs.mkdirSync(path.join(p.root, dir));
+    if (file.startsWith("client/")) p.write("client/package.json", "{}");
+    if (file === "other.test.js") p.write("package.json", JSON.stringify({ scripts: { test: "node --test test.js" } }));
+    p.write(file, "{}");
+    const git = (...args) => execFileSync("git", args, { cwd: p.root, stdio: "pipe" });
+    git("add", dir === "." ? file : dir, "package.json");
+    git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "test targets");
+    p.retain.file = file;
+    assert.equal((await p.check()).status, "BLOCKED", file);
+    assert.equal(fs.readFileSync(path.join(p.root, file), "utf8"), "{}");
+    assert.deepEqual(p.events, []);
+  }
+});
+
+test("a commented-out retained case is not evidence that the project ran it", async t => {
+  const p = promotion(t);
+  assert.equal((await p.check()).status, "PASS");
+  const commented = p.contents().replace("\n\nrequire", "\n\n// require");
+  p.write("test.js", commented);
+  assert.equal((await p.check()).status, "BLOCKED");
+  assert.equal(p.contents(), commented);
+});
+
+test("a custom runner must confirm retained test IDs in the project suite", async t => {
+  const p = promotion(t);
+  const missing = await p.check({ execute: () => pass });
+  assert.equal(missing.status, "BLOCKED");
+  const confirmed = await p.check({ execute: (_, context) => ({ ...pass, passedIds: context.requiredIds }) });
+  assert.equal(confirmed.status, "PASS");
+  assert.equal(confirmed.retention.added, 0);
+});

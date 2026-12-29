@@ -54,8 +54,9 @@ function workspace(root, base) {
     for (const file of files) {
       if (changed.get(file)) hashes.set(file, fileHash(root, file));
     }
+    const head = commit("HEAD");
     const revision = createHash("sha256")
-      .update(JSON.stringify([pinned, commit("HEAD"), files, [...hashes]])).digest("hex");
+      .update(JSON.stringify([pinned, head, files, [...hashes]])).digest("hex");
 
     // Only failed routes need a baseline of unchanged tests. Permissions alone
     // must never count as new regression coverage.
@@ -67,7 +68,7 @@ function workspace(root, base) {
       }
       return before;
     }
-    return { files, hashes, revision, tests, git, pinned };
+    return { files, hashes, revision, tests, git, pinned, head };
   };
 }
 
@@ -110,6 +111,10 @@ async function evaluate(check, stage, fn, context) {
     const result = await fn({ ...context, id });
     const { status, evidence } = result;
     if (["PASS", "FAIL", "BLOCKED"].includes(status) && typeof evidence === "string" && evidence.trim()) {
+      if (stage === "project" && status === "PASS" && context.requiredIds &&
+          (!Array.isArray(result.passedIds) || !context.requiredIds.every(key => result.passedIds.includes(key)))) {
+        return blocked(id, stage, "Retained tests missing from project run");
+      }
       const record = { id, stage, status, evidence };
       if (stage === "independent" && check.generated) record.suite = result.suite;
       if (stage === "regression") record.file = result.file;
@@ -193,6 +198,20 @@ async function runLoop({ root, checks, base = "HEAD", repair, regression, maxRep
       const status = failed.length ? "FAIL" : results.some(r => r.status === "BLOCKED") ? "BLOCKED" : "PASS";
       if (read().revision !== snapshot.revision) return end("BLOCKED", "Candidate changed during verification");
       rounds.push({ revision: context.revision, files: context.files, attempt: repairs, results, status });
+      const check = catalog[0];
+      if (status === "PASS" && check.retention) {
+        const retention = await check.retention.apply(snapshot, read, context);
+        const requiredIds = Object.freeze([...retention.ids, ...retention.existing]);
+        if (requiredIds.length) {
+          const final = { ...context, files: Object.freeze([...retention.files]), revision: retention.revision };
+          retention.project = await evaluate(check, "project", check.run, { ...final, requiredIds });
+          if (retention.project.status === "PASS") {
+            retention.independent = await evaluate(check, "independent", check.independent, final);
+          }
+        }
+        if (read().revision !== retention.revision) return end("BLOCKED", "Candidate changed during retention");
+        return { ...end(retention.independent?.status ?? retention.project?.status ?? status), retention };
+      }
       if (status !== "FAIL" || !repair || repairs >= maxRepairs) return end(status);
       for (const result of failed) {
         const { testPaths } = catalog.find(c => c.id === result.id);

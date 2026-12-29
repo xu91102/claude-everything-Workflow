@@ -6,7 +6,7 @@ const fs = require("node:fs");
 
 // Explicit local execution is for a trusted, isolated project. Never use npx,
 // npm lifecycle hooks, command interpolation or a tool from a parent project.
-function runLocal(entry, { root }) {
+function runLocal(entry, { root, requiredIds }) {
   const { framework, file } = entry;
   const python = framework === "pytest";
   const command = python ? (process.platform === "win32" ? "python" : "python3") : process.execPath;
@@ -24,7 +24,15 @@ function runLocal(entry, { root }) {
     cwd: root, encoding: "utf8", timeout: 120000, maxBuffer: 8 * 1024 * 1024,
     env: { ...process.env, NODE_TEST_CONTEXT: undefined, CI: "1", NO_COLOR: "1" },
   });
-  return verdict(framework, result, root, entry.exact ? file : undefined);
+  const report = verdict(framework, result, root, entry.exact ? file : undefined);
+  if (requiredIds && report.status === "PASS") {
+    const names = framework === "jest" || framework === "vitest"
+      ? JSON.parse(result.stdout).testResults.flatMap(suite =>
+        suite.assertionResults.filter(item => item.status === "passed").map(item => item.title))
+      : [...result.stdout.matchAll(/^ok \d+ - (cew-[0-9a-f]{24})\r?$/gm)].map(match => match[1]);
+    report.passedIds = requiredIds.filter(id => names.includes(id));
+  }
+  return report;
 }
 
 function verdict(framework, result, root, target) {

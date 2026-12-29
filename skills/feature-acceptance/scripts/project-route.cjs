@@ -85,10 +85,12 @@ function projectRoute(options, plans) {
   let project;
   let escalation;
   let generated;
+  let retention;
   return snapshot => {
     project ??= discover(snapshot.git, snapshot.pinned);
     const { tests, primary, acceptance } = project;
-    if (snapshot.files.some(f => manifest.test(f) || project.nested.some(dir => f.startsWith(dir)))) {
+    const excluded = f => manifest.test(f) || project.nested.some(dir => f.startsWith(dir));
+    if (snapshot.files.some(excluded)) {
       throw Error("Test configuration changed");
     }
     if (acceptance?.file && snapshot.files.includes(acceptance.file)) {
@@ -112,7 +114,18 @@ function projectRoute(options, plans) {
         mode = "acceptance";
       } else if (options.cases) {
         check.independent = context => {
-          generated ??= generatedCases(options.cases, runner);
+          if (!generated) {
+            const retain = options.retain;
+            if (retain !== undefined) {
+              const { retentionPlan } = require("./retain.cjs");
+              if (runner === runLocal && primary.framework === "pytest") throw Error("Named runner required");
+              const targets = tests.filter(f => !excluded(f) && (!primary.file || primary.file === f) &&
+                (primary.framework === "pytest" ? /\.py$/ : /\.[cm]?[jt]sx?$/).test(f));
+              retention = retentionPlan(retain, targets);
+            }
+            generated = generatedCases(options.cases, runner, retention?.collect);
+          }
+          check.retention = retention;
           return generated(context);
         };
         check.generated = true;
