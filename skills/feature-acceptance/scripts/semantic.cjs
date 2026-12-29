@@ -30,6 +30,24 @@ function variants(value) {
 // deterministic mutations. No project source or model text is evaluated here.
 function mutateValue(value, fault) {
   switch (fault) {
+    case "key-case":
+    case "value-case": {
+      if (typeof value !== "string") return value;
+      return value.replace(/^[^?#]*\?[^#]*/, head => {
+        const start = head.indexOf("?") + 1;
+        return head.slice(0, start) + head.slice(start).split("&").map(pair => {
+          const split = pair.indexOf("=");
+          const i = split < 0 ? pair.length : split;
+          const flip = s => s.replace(/%[a-f\d]{2}/gi, x =>
+            x === x.toUpperCase() ? x.toLowerCase() : x.toUpperCase());
+          return fault === "key-case" ? flip(pair.slice(0, i)) + pair.slice(i)
+            : pair.slice(0, i) + flip(pair.slice(i));
+        }).join("&");
+      });
+    }
+    case "strip-slash": return typeof value === "string" ? value.replace(/^(https?:\/\/[^?#]*)\/(?=[?#]|$)/i, "$1") : value;
+    case "round-integer": return typeof value === "string" ?
+      value.replace(/^([+ -]?\d{3,})[1-9](?=\s|$)/, (_, digits) => digits + "0") : value;
     case "drop-sign": return typeof value === "string" ? value.replace(/^[+-]/, "") : value;
     case "truncate-fraction": return typeof value === "string" ? value.replace(/(\d)[.,]\d+/, "$1") : value;
     case "drop-query": return typeof value === "string" ? value.replace(/\?[^#]*/, "") : value;
@@ -41,4 +59,28 @@ function mutateValue(value, fault) {
   }
 }
 
-module.exports = { variants, mutateValue };
+// Probe only mutations with a witness on the current passing subset.
+// Prefer rare effects, then the richest witness for each effect.
+function adaptiveFaults(numbers, expected) {
+  const effects = [];
+  for (const fault of ["key-case", "value-case", "strip-slash", "round-integer",
+    "drop-sign", "truncate-fraction", "off-by-one", "drop-fragment", "drop-query"]) {
+    let count = 0, best = 0, number;
+    for (const n of numbers) {
+      const item = expected[n - 1];
+      const value = item && typeof item === "object" ? item.value : item;
+      const mutated = mutateValue(value, fault);
+      if (mutated === value) continue;
+      count++;
+      let score = 1;
+      if (typeof value === "string") {
+        for (let i = 0; i < value.length; i++) if (value[i] !== mutated[i]) score++;
+      }
+      if (score > best) { best = score; number = n; }
+    }
+    if (count) effects.push({ fault, count, number });
+  }
+  return effects.sort((a, b) => a.count - b.count).slice(0, 4);
+}
+
+module.exports = { variants, mutateValue, adaptiveFaults };

@@ -133,7 +133,7 @@ async function prepare({ contract, generator, valid, reference, budget, session,
 // A fresh closure per route and verifyChange call. Neither the generator nor
 // the reference receives workspace details. Never evaluate model output.
 function generatedCases(options, run, collect, budget) {
-  const { contract, propose, interpret, valid, reference, observe, session, lowCost = false, semantic = false, consistent } = options;
+  const { contract, propose, interpret, valid, reference, observe, session, lowCost = false, semantic = false, consistent, repairable } = options;
   const reuse = session !== undefined;
   const domains = reuse || interpret !== undefined || valid !== undefined;
   if (reuse && (!captures.has(session) || session.contract !== contract || interpret !== undefined ||
@@ -143,6 +143,7 @@ function generatedCases(options, run, collect, budget) {
   if (domains) adapters.push(valid);
   if (!reuse) adapters.push(interpret ?? propose);
   if (consistent !== undefined) adapters.push(consistent);
+  if (repairable !== undefined) adapters.push(repairable);
   if (typeof contract !== "string" || !contract.trim() || contract.length > 32768 ||
       (domains && propose !== undefined) || !adapters.every(f => typeof f === "function") ||
       new Set([...adapters, run]).size !== adapters.length + 1) {
@@ -175,9 +176,19 @@ function generatedCases(options, run, collect, budget) {
     for (let i = 0; i < inputs.length; i++) {
       if (!excluded?.has(i + 1) && !isDeepStrictEqual(expected[i], actual[i])) failed.push(i + 1);
     }
+    const deferred = [];
+    const actionable = [];
+    for (const n of failed) {
+      const i = n - 1;
+      const ok = repairable === undefined || await repairable(structuredClone(inputs[i]),
+        structuredClone(expected[i]), structuredClone(actual[i]), contract);
+      if (typeof ok !== "boolean") throw Error("Invalid repair evidence");
+      (ok ? actionable : deferred).push(n);
+    }
     collect?.({ inputs, expected, failed, excluded, revision: context.revision });
     return {
-      suite, ...report, failed, protect: failed.length ? neighbors(inputs, failed, conflicts) : [],
+      suite, ...report, failed, ...(deferred.length && { deferred }),
+      protect: actionable.length ? neighbors(inputs, actionable, [...conflicts, ...deferred]) : [],
       status: failed.length ? "FAIL" : "PASS",
       evidence: failed.length ? "Mismatch at case " + failed.join(", ") :
         (inputs.length - conflicts.length) + " generated cases passed",

@@ -89,7 +89,7 @@ function routes(checks, budget) {
     }
     ids.add(id);
     return { id, paths: [...paths], testPaths: [...testPaths], run, highRisk, independent, generated: cases !== undefined,
-      contractGuard: cases?.consistent !== undefined };
+      repairGuard: cases?.repairable !== undefined, contractGuard: cases?.consistent !== undefined };
   });
 }
 
@@ -123,6 +123,7 @@ async function evaluate(check, stage, fn, context) {
         record.suite = result.suite;
         if (result.conflicts) record.conflicts = Object.freeze(result.conflicts);
         if (status === "FAIL") {
+          if (result.deferred) record.deferred = Object.freeze(result.deferred);
           record.failed = Object.freeze(result.failed);
           record.protect = Object.freeze(result.protect);
         }
@@ -245,7 +246,7 @@ async function runLoop(options, route) {
         }
       }
       const unsafe = results.some(r => r.status === "BLOCKED" && r.stage === "independent" &&
-        catalog.some(c => c.contractGuard && c.id === r.id));
+        catalog.some(c => (c.contractGuard || c.repairGuard) && c.id === r.id));
       const status = unsafe ? "BLOCKED" : failed.length ? "FAIL" :
         results.some(r => r.status === "BLOCKED") ? "BLOCKED" : "PASS";
       if (read().revision !== snapshot.revision) return end("BLOCKED", "Candidate changed during verification");
@@ -268,8 +269,29 @@ async function runLoop(options, route) {
       if (budget?.reason || status === "BLOCKED" ||
           (history && results.some(result => result.status === "BLOCKED"))) return reject("BLOCKED");
       if (history && !history.accepts(results)) return reject("FAIL", "No strict improvement");
-      if (!repair || repairs >= maxRepairs) {
-        return { ...end(status), ...(history && { bestRevision: snapshot.revision }) };
+      // Filter only the repair request. The full failure set stays pinned for
+      // scoring, checkpoint comparison and post-write verification.
+      const actionable = failed.flatMap(result => {
+        if (!result.deferred) return [result];
+        const { deferred, ...feedback } = result;
+        const pending = new Set(deferred);
+        const ids = result.failed.filter(n => !pending.has(n));
+        return ids.length ? [{ ...feedback, failed: ids, evidence: "Mismatch at case " + ids.join(", ") }] : [];
+      });
+      if (!repair || repairs >= maxRepairs || !actionable.length) {
+        const reason = !actionable.length ? "No confirmed repair target" : undefined;
+        if (check.retention?.partial && failed.length === 1 && failed[0].stage === "independent" &&
+            results.every(r => r === failed[0] || r.status === "PASS")) {
+          if (history) await history.save(context, results, read);
+          const retention = await retainVerified(check, snapshot, read, context);
+          const again = retention.independent;
+          if (retention.project && (retention.project.status !== "PASS" || again?.status !== "FAIL" ||
+              !require("node:util").isDeepStrictEqual(again, failed[0]))) {
+            return { ...await reject("BLOCKED", "Partial retention changed verification"), retention };
+          }
+          return { ...end("FAIL", reason), retention, ...(history && { bestRevision: retention.revision }) };
+        }
+        return { ...end(status, reason), ...(history && { bestRevision: snapshot.revision }) };
       }
       if (budget && !budget.available()) {
         return { ...end("BLOCKED", budget.reason), ...(history && { bestRevision: snapshot.revision }) };
@@ -283,8 +305,8 @@ async function runLoop(options, route) {
         });
       }
       repairs++;
-      if (budget) await budget.call(limits => repair({ ...context, failures: failed, limits }));
-      else await repair({ ...context, failures: failed });
+      if (budget) await budget.call(limits => repair({ ...context, failures: actionable, limits }));
+      else await repair({ ...context, failures: actionable });
       snapshot = read();
       if (snapshot.revision === context.revision) return reject("FAIL", "Repair made no progress");
     }

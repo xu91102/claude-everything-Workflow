@@ -707,3 +707,80 @@ for (const faults of [["a", "b"], ["b", "a"]]) {
     assert.equal(result.retention.log.filter(x => x.phase === "confirm").length, 2);
   });
 }
+
+test("repair eligibility filters feedback without clearing ambiguous failures", async t => {
+  const p = promotion(t);
+  p.cases.observe = () => "[0,0,2]";
+  p.cases.repairable = ([x], expected, actual) => x === 2 && expected === 2 && actual === 0;
+  let sent;
+  const r = await p.check({ repair: ({ failures }) => { sent = failures[0]; } });
+  assert.deepEqual(sent.failed, [2]);
+  assert.equal(sent.deferred, undefined);
+  assert.deepEqual(sent.protect, [3]);
+  assert.deepEqual(r.rounds[0].results[1].failed, [1, 2]);
+  assert.equal(r.status, "FAIL");
+});
+
+test("partial retention skips ambiguous repairs and excludes conflicts and failures", async t => {
+  const p = promotion(t);
+  p.cases.propose = () => "[[1],[2],[3],[4]]";
+  p.cases.reference = () => "[2,2,2,2]";
+  p.cases.observe = () => "[0,0,2,2]";
+  p.cases.consistent = ([x]) => x !== 1;
+  p.cases.repairable = () => false;
+  p.retain.partial = true;
+  const r = await p.check({ repair: () => assert.fail() });
+  assert.equal(r.repairs, 0);
+  assert.equal(r.status, "FAIL");
+  assert.deepEqual(r.retention.independent.failed, [2]);
+  assert.deepEqual(r.rounds[0].results[1].deferred, [2]);
+  assert.match(p.contents(), /\/\/ \[4\]/);
+  assert.doesNotMatch(p.contents(), /\/\/ \[[12]\]/);
+});
+
+test("partial retention blocks changed failures and invalid repair evidence", async t => {
+  for (const invalid of [false, true]) {
+    const p = promotion(t);
+    p.retain.partial = true;
+    let n = 0;
+    p.cases.observe = () => n++ ? "[0,0,2]" : "[0,2,2]";
+    p.cases.repairable = () => invalid ? null : false;
+    const r = await p.check({});
+    assert.equal(r.status, "BLOCKED");
+    if (invalid) assert.equal(p.contents(), p.original);
+    else assert.equal(n, 2);
+  }
+});
+
+test("adaptive mutation probes active boundaries beyond the first 64 rows", async t => {
+  const p = promotion(t);
+  const values = Array.from({ length: 80 }, (_, i) => "v" + i);
+  p.cases = { ...p.cases, propose: undefined, valid: () => true, lowCost: true,
+    interpret: () => JSON.stringify([values.slice(0, 8), values.slice(8, 16), [1, 2]]) };
+  const oracle = rows => JSON.stringify(rows.map((_, i) => i === 70 ? "https://x/?%4A=%2F" : "ok"));
+  p.cases.reference = oracle;
+  p.cases.observe = rows => oracle(rows);
+  p.retain.faults = "adaptive";
+  p.retain.replay = ({ phase, tests }) => {
+    const hits = tests.filter(x => phase === "mutation" && x.number === 71).map(x => x.id);
+    return { passed: tests.map(x => x.id).filter(id => !hits.includes(id)), failed: hits, project: "KILLED", evidence: phase };
+  };
+  const r = await p.check({ cases: p.cases });
+  assert.equal(r.status, "PASS");
+  const probes = r.retention.log.filter(x => x.phase === "mutation");
+  assert.deepEqual(probes.map(x => x.fault).sort(), ["drop-query", "key-case", "strip-slash", "value-case"]);
+  assert.ok(probes.every(x => x.failed.length === 1 && x.passed.length < 64));
+});
+
+test("invalid repair evidence stops other failing routes without requiring checkpoints", async t => {
+  const { verifyChange } = require("../../skills/feature-acceptance/scripts/change-loop.cjs");
+  const p = promotion(t);
+  let calls = 0;
+  const checks = ["invalid", "valid"].map(id => ({
+    id, paths: ["index.js"], run: () => pass, highRisk: true,
+    cases: { ...p.cases, observe: () => "[0,2,2]", repairable: () => id === "valid" ? true : null },
+  }));
+  const r = await verifyChange({ root: p.root, checks, repair: () => { calls++; } });
+  assert.equal(calls, 0);
+  assert.equal(r.status, "BLOCKED");
+});

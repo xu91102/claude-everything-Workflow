@@ -65,7 +65,10 @@ function witnesses(rows, survivors, slots) {
   return result;
 }
 
-function retentionPlan({ file, render, replay, limit = 8, faults = [] }, tests) {
+function retentionPlan({ file, render, replay, limit = 8, faults = [], partial = false }, tests) {
+  const adaptive = faults === "adaptive";
+  if (typeof partial !== "boolean") throw Error("Invalid retention mode");
+  if (adaptive) faults = [];
   if (!Array.isArray(faults) || faults.length > 8 || new Set(faults).size !== faults.length ||
       ![...faults].every(id => typeof id === "string" && /^[a-z][a-z0-9-]{0,47}$/.test(id))) {
     throw Error("Invalid fault plan");
@@ -74,22 +77,27 @@ function retentionPlan({ file, render, replay, limit = 8, faults = [] }, tests) 
   if (!tests.includes(file) || typeof render !== "function" || typeof replay !== "function" ||
       !Number.isInteger(limit) || limit < 1 || limit > 64) throw Error("Invalid retention policy");
   const failures = new Map();
-  let rows;
+  let current;
   function collect({ inputs, expected, failed, excluded, revision }) {
-    if (rows) return;
     if (failed.length) failures.set(revision, new Set(failed));
-    else {
-      // Cheap behavioral probes can be numerous. Expensive framework
-      // replays stay bounded, prioritizing previously failing case numbers.
-      const numbers = new Set();
-      if (inputs.length > 64) {
-        for (const set of failures.values()) for (const n of set) numbers.add(n);
-      }
-      for (let n = 1; n <= inputs.length && numbers.size < 64; n++) {
-        if (!excluded?.has(n)) numbers.add(n);
-      }
-      rows = [...numbers].slice(0, 64).map(n => renderRow(inputs[n - 1], expected[n - 1], n));
+    current = { inputs, expected, excluded, revision };
+  }
+
+  function candidates(snapshot) {
+    const { inputs, expected, excluded, revision } = current;
+    if (revision !== snapshot.revision) throw Error("Stale retention input");
+    const available = new Set();
+    for (let n = 1; n <= inputs.length; n++) {
+      if (!excluded?.has(n) && !failures.get(revision)?.has(n)) available.add(n);
     }
+    const effects = adaptive ? require("./semantic.cjs").adaptiveFaults(available, expected) : [];
+    const numbers = new Set(effects.map(effect => effect.number));
+    if (available.size > 64) {
+      for (const set of failures.values()) for (const n of set) if (available.has(n)) numbers.add(n);
+    }
+    const rows = [...new Set([...numbers, ...available])].slice(0, 64)
+      .map(n => renderRow(inputs[n - 1], expected[n - 1], n));
+    return { rows, probes: adaptive ? effects.map(effect => effect.fault) : plan };
   }
 
   function renderRow(input, expected, number) {
@@ -102,6 +110,7 @@ function retentionPlan({ file, render, replay, limit = 8, faults = [] }, tests) 
   }
 
   async function apply(snapshot, read, context) {
+    const { rows, probes } = candidates(snapshot);
     const { target, stat } = openTarget(context.root, file);
     const original = fs.readFileSync(target);
     const source = new TextDecoder("utf-8", { fatal: true }).decode(original);
@@ -121,9 +130,10 @@ function retentionPlan({ file, render, replay, limit = 8, faults = [] }, tests) 
     // A surviving mutant needs an assertion that fails on that mutant
     // and passes on the unchanged candidate. Reserve space before base cases.
     const survivors = new Map();
-    for (const fault of plan) {
+    for (const fault of rows.length ? probes : []) {
       const failed = await replayCases(replay, { ...context, file, phase: "mutation", fault,
         revision: snapshot.revision }, rows, log);
+      if (adaptive && !failed.size) throw Error("Absent mutation witness");
       if (log.at(-1).project === "KILLED") continue;
       survivors.set(fault, failed);
       if (existing.some(row => failed.has(row.id))) throw Error("Contradictory mutation evidence");
@@ -131,6 +141,7 @@ function retentionPlan({ file, render, replay, limit = 8, faults = [] }, tests) 
     for (const row of witnesses(rows, survivors, limit - existing.length)) selected.set(row.id, row);
     const pending = () => rows.filter(row => !existing.includes(row) && !selected.has(row.id));
     for (const [revision, failed] of failures) {
+      if (revision === snapshot.revision) continue;
       if (existing.length + selected.size >= limit) break;
       await probe("failure", revision, pending().filter(row => failed.has(row.number)));
     }
@@ -161,7 +172,7 @@ function retentionPlan({ file, render, replay, limit = 8, faults = [] }, tests) 
     return { file, added: additions.length, ids: [...selected.keys()], existing: existing.map(row => row.id), log,
       revision: snapshot.revision, files: snapshot.files };
   }
-  return { collect, apply };
+  return { collect, apply, partial };
 }
 
 module.exports = { retentionPlan };
