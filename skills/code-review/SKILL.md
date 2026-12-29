@@ -17,7 +17,12 @@ Keep this work within the existing review axes.
    - committed branch: `git diff <base>...HEAD` and `git log <base>..HEAD --oneline`;
    - active worktree: `git diff <base>` includes committed changes and tracked staged and unstaged edits;
    - staged-only: `git diff --cached`.
-3. Include task-owned untracked files in full; exclude unrelated dirty files explicitly.
+3. Include task-owned untracked files in full; exclude unrelated dirty files explicitly. On large
+   diffs, prioritize behavior and security. Skip line-by-line review of generated artifacts, lockfiles,
+   and build snapshots only for verified mechanical changes. Check changes to resolved dependency
+   versions, sources, and integrity even when manifests are unchanged. Review changes to shipped
+   behavior and acceptance baselines directly. List skipped files and reasons under `CHECKS_NOT_RUN`.
+   If a critical change cannot be verified, return `BLOCKED`.
 4. Use the original user request, including user-approved Spec/ticket and scope changes, as the scope
    authority. An implementer's plan or summary cannot broaden it. Only then inspect tracker references
    or matching durable documents if needed.
@@ -48,8 +53,11 @@ The implementing agent must never review its own diff (no self-review mode is of
 Load `references/standards-reviewer-prompt.md` and `references/spec-reviewer-prompt.md` only for the
 reviewer(s) that need them (`independent` receives both; `dual` passes each prompt only to its respective
 subagent). Repository standards override smell heuristics. Each independent context receives only the
-frozen package, relevant rules, confirmed scope and verification evidence. Reviewers are read-only and
-must not influence each other.
+frozen package (base, diff, and task-owned untracked files), relevant rules, confirmed scope, and raw
+verification commands with exit codes/outputs — never pass the implementer's rationale, self-justifications,
+or summary of why the change is correct. Reviewers stay read-only and scoped to findings in the frozen
+package, may read surrounding repository files (callers, contracts, configs, and tests) strictly to verify
+claims, and must not influence each other.
 
 Lack of agent capacity is never a reason to fall back to self-review. If parallelism is unavailable during
 `dual` review, run dual axes sequentially in fresh isolated contexts. If no independent context is
@@ -57,11 +65,25 @@ available, return `BLOCKED`, mark review `NOT RUN`, and do not claim completion.
 
 ## Report and follow-up
 
-Report mode, base and scope source, then separate `Standards` and `Spec` findings with evidence and severity.
+Report mode, base and scope source, then separate `Standards` and `Spec` findings with evidence and severity:
+- `Critical` (blocking): correctness defect, security/authorization breach, data loss/corruption, unrequested
+  breaking behavior, or missing core requirement.
+- `Important` (blocking): edge-case or failure-path defect, unrequested non-breaking behavior change or scope
+  creep, weakened/misleading verification, hard repository rule violation, or concrete maintainability/AI-slop
+  risk on changed paths.
+- `Minor` (advisory): non-blocking smell, readability polish, or minor non-behavioral clarity note.
+
 Do not merge or rerank findings across axes. Include checks not run and remaining risks.
 
-Fix Critical/Important findings before completion. Recheck affected axes against the same base and updated
-package; rerun both when scope, shared behavior or review assumptions change. Reuse checks whose relevant
-inputs are unchanged. A task's complete acceptance and required verification remain completion gates.
-When the same defect class recurs in a repository, recommend pushing the guardrail down into types, lint
-rules, tests, or CI checks instead of adding more prose rules.
+Fix `Critical` and `Important` findings before completion. The implementer must never unilaterally clear a
+`Critical` or `Important` finding. If a finding appears to be a false positive, do not silently ignore it or
+add defensive clutter to appease the reviewer: either supply objective code/test evidence (such as a new
+test, exact `file:line` contract, or raw command output — never persuasive rationale) for clearance in an
+independent recheck, or leave it blocking and escalate it with that evidence to the user for an explicit
+decision. Recheck affected axes against the same base and updated package; rerun both when scope, shared
+behavior or review assumptions change. Reuse checks whose relevant inputs are unchanged. If
+`Critical`/`Important` findings persist or oscillate after 2 review-fix rounds, stop patching and route
+recurring defects to `skills/systematic-debugging/SKILL.md` or escalate unresolved trade-offs to the user. A
+task's complete acceptance and required verification remain completion gates. When the same defect class
+recurs in a repository, recommend pushing the guardrail down into types, lint rules, tests, or CI checks
+instead of adding more prose rules.
