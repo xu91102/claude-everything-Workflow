@@ -454,3 +454,104 @@ test("a mutating API cannot contaminate another selected tuple", async t => {
   assert.equal(result.status, "FAIL");
   assert.deepEqual(result.rounds[0].results[1].failed, [2]);
 });
+
+test("session domains run every cheap combination, including late failures, with no model budget", async t => {
+  const { run, check } = project(t);
+  const cases = interpreted(check).cases;
+  const plan = '[[10],{"off":[true],"b":[true],"c":[true],"d":[true]}]';
+  const session = require("../../skills/feature-acceptance/scripts/change-loop.cjs").contractSession(cases.contract);
+  assert.ok(session.instruction.includes(cases.contract));
+  assert.throws(() => session.capture('CEW_DOMAINS=[["bad"],{"x":[1],"x":[2]}]'));
+  const captured = session.capture("CEW_DOMAINS=" + plan);
+  let count = 0;
+  const route = interpreted(check, {
+    session: captured, interpret: undefined, lowCost: true, valid: () => true,
+    consistent: (args, expected) => typeof expected === "number" && args.length === 2,
+    observe(rows) {
+      count = rows.length;
+      const values = JSON.parse(cases.reference(rows));
+      values[values.length - 1] = -1;
+      return JSON.stringify(values);
+    },
+  });
+  const r = await run(route, { budget: { tokens: 0, ms: 100 } });
+  assert.equal(count, 243);
+  assert.equal(r.status, "FAIL");
+  assert.deepEqual(r.rounds[0].results[1].failed, [243]);
+  assert.equal(r.usage.tokens, 0);
+  for (const bad of [{ contract: "different" }, { consistent: undefined }, { interpret: () => plan },
+    { lowCost: 1 }, { session: { contract: cases.contract, text: "[]" } }]) {
+    await assert.rejects(run(interpreted(check, { ...route.cases, ...bad })));
+  }
+});
+
+test("low-cost domains exceed the sample cap but keep input bounds and default sampling", async t => {
+  const { run, check } = project(t);
+  const counts = [];
+  for (const lowCost of [false,true]) {
+    const r = await run(interpreted(check, {
+      lowCost, valid: () => true, interpret: () => '[[10],{"off":[true],"b":[true],"c":[true],"d":[true]}]',
+      reference(rows) { counts.push(rows.length); return JSON.stringify(rows); },
+      observe: rows => JSON.stringify(rows),
+    }));
+    assert.equal(r.status, "PASS");
+  }
+  assert.deepEqual(counts, [64, 243]);
+  let called = false;
+  const result = await run(interpreted(check, {
+    lowCost: true, valid: () => true,
+    interpret: () => JSON.stringify([["x".repeat(10000)], { a:[true], b:[true], c:[true], d:[true], e:[true] }]),
+    reference() { called = true; },
+  }));
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(called, false);
+});
+
+test("contract conflicts block repair even with a second failed check and never expose expected values", async t => {
+  const { run, check } = project(t);
+  let repairs = 0;
+  for (const consistent of [() => false, () => "yes", () => { throw Error("secret"); }]) {
+    const route = interpreted(check, { consistent, reference: rows => JSON.stringify(rows.map(() => "secret")) });
+    const r = await run(route, {
+      checks: [route, { ...check, id: "other", run: fail }],
+      repair() { repairs++; },
+    });
+    assert.equal(r.status, "BLOCKED");
+    assert.equal(r.repairs, 0);
+    assert.doesNotMatch(JSON.stringify(r), /secret/);
+  }
+  assert.equal(repairs, 0);
+  const r = await run(interpreted(check, { consistent: ([n]) => n !== 10 }));
+  assert.equal(r.status, "BLOCKED");
+  assert.equal(r.rounds[0].results[1].conflicts.length, 8);
+});
+
+test("a guarded primary failure checks the contract before repair without observing the failed build", async t => {
+  const { run, check } = project(t);
+  let called = 0;
+  const route = interpreted({ ...check, run: fail }, { consistent: () => false, observe() { called++; } });
+  const result = await run(route, { repair() { called++; } });
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(called, 0);
+  assert.equal(result.rounds[0].results.at(-1).conflicts.length, 16);
+});
+
+test("the low-cost batch permits exactly one MiB", async t => {
+  const { run, check } = project(t);
+  const values = "abcdefghijk".split("");
+  const plan = [["X"], [...values], values, values];
+  const size = length => Buffer.byteLength(JSON.stringify(Array(100).fill(["x".repeat(length),"a","b","c"])));
+  const length = Math.floor((1048576 - size(0)) / 100);
+  plan[0][0] = "x".repeat(length);
+  plan[1][0] += "y".repeat(1048576 - size(length));
+  let count = 0;
+  let bytes;
+  const result = await run(interpreted(check, {
+    lowCost: true, interpret: () => JSON.stringify(plan),
+    valid: ([, x, y, z]) => x.length > 1 ? y === "a" && z === "a" : ++count <= 99,
+    reference(rows) { bytes = Buffer.byteLength(JSON.stringify(rows)); return JSON.stringify(rows.map(() => 0)); },
+    observe: rows => JSON.stringify(rows.map(() => 0)),
+  }));
+  assert.equal(result.status, "PASS");
+  assert.equal(bytes, 1048576);
+});

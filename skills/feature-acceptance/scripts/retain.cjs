@@ -51,14 +51,25 @@ function retentionPlan({ file, render, replay, limit = 8 }, tests) {
   function collect({ inputs, expected, failed, revision }) {
     if (rows) return;
     if (failed.length) failures.set(revision, new Set(failed));
-    else rows = inputs.map((input, index) => {
-      const id = "cew-" + digest(JSON.stringify([input, expected[index]])).slice(0, 24);
-      const code = render(structuredClone({ id, input, expected: expected[index] }));
-      if (typeof code !== "string" || !code.includes(id) || Buffer.byteLength(code) > 65536) {
-        throw Error("Invalid regression snippet");
+    else {
+      // Cheap behavioral probes can be numerous. Expensive framework
+      // replays stay bounded, prioritizing previously failing case numbers.
+      const numbers = new Set();
+      if (inputs.length > 64) {
+        for (const set of failures.values()) for (const n of set) numbers.add(n);
       }
-      return { id, code: code.trim(), number: index + 1 };
-    });
+      for (let n = 1; n <= inputs.length && numbers.size < 64; n++) numbers.add(n);
+      rows = [...numbers].slice(0, 64).map(n => renderRow(inputs[n - 1], expected[n - 1], n));
+    }
+  }
+
+  function renderRow(input, expected, number) {
+    const id = "cew-" + digest(JSON.stringify([input, expected])).slice(0, 24);
+    const code = render(structuredClone({ id, input, expected }));
+    if (typeof code !== "string" || !code.includes(id) || Buffer.byteLength(code) > 65536) {
+      throw Error("Invalid regression snippet");
+    }
+    return { id, code: code.trim(), number };
   }
 
   async function apply(snapshot, read, context) {

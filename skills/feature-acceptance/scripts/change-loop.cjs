@@ -6,7 +6,7 @@ const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 
 const { allowance, checkpoints } = require("./repair-control.cjs");
-const { generatedCases } = require("./generated-cases.cjs");
+const { generatedCases, contractSession } = require("./generated-cases.cjs");
 
 function relative(file) {
   return typeof file === "string" && !file.includes("\\") && !file.includes("\0") &&
@@ -88,7 +88,8 @@ function routes(checks, budget) {
       independent = generatedCases(cases, run, undefined, budget);
     }
     ids.add(id);
-    return { id, paths: [...paths], testPaths: [...testPaths], run, highRisk, independent, generated: cases !== undefined };
+    return { id, paths: [...paths], testPaths: [...testPaths], run, highRisk, independent, generated: cases !== undefined,
+      contractGuard: cases?.consistent !== undefined };
   });
 }
 
@@ -120,6 +121,7 @@ async function evaluate(check, stage, fn, context) {
       const record = { id, stage, status, evidence };
       if (stage === "independent" && check.generated) {
         record.suite = result.suite;
+        if (result.conflicts) record.conflicts = Object.freeze(result.conflicts);
         if (status === "FAIL") {
           record.failed = Object.freeze(result.failed);
           record.protect = Object.freeze(result.protect);
@@ -231,7 +233,19 @@ async function runLoop(options, route) {
       const context = { root, revision: snapshot.revision, files: Object.freeze([...snapshot.files]), attempt: repairs };
       const results = await inspect(selected, snapshot, context, failures, regression);
       const failed = results.filter(r => r.status === "FAIL");
-      const status = failed.length ? "FAIL" : results.some(r => r.status === "BLOCKED") ? "BLOCKED" : "PASS";
+      // A failed build cannot be observed. Before allowing any repair, check
+      // the pinned reference for guarded routes skipped by the project gate.
+      if (failed.length && repair && repairs < maxRepairs) {
+        for (const c of selected) {
+          if (!c.contractGuard || results.some(r => r.id === c.id && r.stage === "independent")) continue;
+          const proof = await evaluate(c, "independent", ctx => c.independent(ctx, true), context);
+          if (proof.status !== "PASS") results.push(proof);
+        }
+      }
+      const unsafe = results.some(r => r.status === "BLOCKED" && r.stage === "independent" &&
+        catalog.some(c => c.contractGuard && c.id === r.id));
+      const status = unsafe ? "BLOCKED" : failed.length ? "FAIL" :
+        results.some(r => r.status === "BLOCKED") ? "BLOCKED" : "PASS";
       if (read().revision !== snapshot.revision) return end("BLOCKED", "Candidate changed during verification");
       rounds.push({ revision: context.revision, files: context.files, attempt: repairs, results, status });
       const check = catalog[0];
@@ -272,4 +286,4 @@ async function runLoop(options, route) {
   }
 }
 
-module.exports = { verifyChange, verifyProject };
+module.exports = { verifyChange, verifyProject, contractSession };

@@ -522,3 +522,44 @@ test("failed checkpoint creation never restores an obsolete candidate", async t 
   assert.equal(result.status, "BLOCKED");
   assert.equal(read("index.js"), "candidate 0");
 });
+
+test("a cheap session sweep retains a late failure and replays the full batch after repair and retention", async t => {
+  const p = promotion(t);
+  const { contractSession } = require("../../skills/feature-acceptance/scripts/change-loop.cjs");
+  const session = contractSession(p.cases.contract).capture('CEW_DOMAINS=[[1],{"a":[true],"b":[true],"c":[true],"d":[true]}]');
+  const lengths = [];
+  const cases = {
+    contract: p.cases.contract, session, lowCost: true, valid: () => true, consistent: (_, expected) => expected === 2,
+    reference: rows => JSON.stringify(rows.map(() => 2)),
+    observe(rows, { attempt }) {
+      lengths.push(rows.length);
+      return JSON.stringify(rows.map((_, i) => !attempt && i === 242 ? 0 : 2));
+    },
+  };
+  const replay = p.retain.replay;
+  p.retain.replay = data => {
+    if (data.phase !== "failure") return replay(data);
+    assert.deepEqual(data.tests.map(test => test.number), [243]);
+    return { passed: [], failed: [data.tests[0].id], evidence: "assertion" };
+  };
+  const result = await p.check({ cases, repair: () => p.write("test.js", p.original + "\n// manual regression"),
+    regression: () => ({ ...pass, file: "test.js" }) });
+  assert.equal(result.status, "PASS");
+  assert.equal(result.retention.added, 1);
+  assert.deepEqual(lengths, [243, 243, 243]);
+});
+
+test("a project failure cannot bypass session consistency or run an unverified candidate", async t => {
+  const { run } = repo(t);
+  const { contractSession } = require("../../skills/feature-acceptance/scripts/change-loop.cjs");
+  let repairs = 0;
+  let observations = 0;
+  const cases = {
+    contract: "flag", session: contractSession("flag").capture("CEW_DOMAINS=[[true]]"),
+    valid: () => true, consistent: () => false, reference: () => "[0,0]", observe() { observations++; },
+  };
+  const result = await run({ highRisk: true, execute: () => ({ status: "FAIL", evidence: "red" }),
+    cases, repair: () => { repairs++; } });
+  assert.deepEqual([result.status, repairs, observations], ["BLOCKED", 0, 0]);
+  assert.deepEqual(result.rounds[0].results.at(-1).conflicts, [1, 2]);
+});

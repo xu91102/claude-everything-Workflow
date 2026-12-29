@@ -113,7 +113,9 @@ function projectRoute(options, plans) {
         check.independent = context => runner({ ...acceptance, exact }, context);
         mode = "acceptance";
       } else if (options.cases) {
-        check.independent = context => {
+        const cases = options.cases;
+        check.contractGuard = cases.consistent !== undefined || cases.session !== undefined;
+        check.independent = (context, preflight) => {
           if (!generated) {
             const retain = options.retain;
             if (retain !== undefined) {
@@ -123,10 +125,10 @@ function projectRoute(options, plans) {
                 (primary.framework === "pytest" ? /\.py$/ : /\.[cm]?[jt]sx?$/).test(f));
               retention = retentionPlan(retain, targets);
             }
-            generated = generatedCases(options.cases, runner, retention?.collect, budget);
+            generated = generatedCases(cases, runner, retention?.collect, budget);
           }
           check.retention = retention;
-          return generated(context);
+          return generated(context, preflight);
         };
         check.generated = true;
         mode = "generate";

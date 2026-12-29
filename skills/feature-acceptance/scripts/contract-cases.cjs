@@ -115,7 +115,7 @@ function select(pool) {
   return selected;
 }
 
-function combine(plan, valid) {
+function combine(plan, valid, lowCost = false) {
   const axes = dimensions(plan);
   function tuple(row) {
     const args = plan.map(() => ({}));
@@ -141,7 +141,20 @@ function combine(plan, valid) {
     if (ok) pool.push(row);
   }
   if (pool.length < 2) throw Error("Insufficient valid combinations");
-  return select(pool).map(row => structuredClone(tuple(row)));
+  // Preserve the coverage-first prefix for bounded regression retention.
+  const selected = select(pool);
+  if (lowCost && selected !== pool) {
+    const first = new Set(selected);
+    for (const row of pool) if (!first.has(row)) selected.push(row);
+  }
+  let bytes = 1;
+  return selected.map(row => {
+    const args = tuple(row);
+    if (lowCost && (bytes += Buffer.byteLength(JSON.stringify(args)) + 1) > 1048576) {
+      throw Error("Oversized domain batch");
+    }
+    return structuredClone(args);
+  });
 }
 
 module.exports = { prompt, combine };

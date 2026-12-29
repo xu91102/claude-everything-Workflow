@@ -67,12 +67,13 @@ function expand(samples) {
 // Prefer changing one argument while holding the others (e.g. options) fixed.
 function neighbors(inputs, failed) {
   const protectedIds = new Set();
+  const failures = new Set(failed);
   const rows = inputs.map(row => row.map(value => JSON.stringify(value)));
   for (const number of failed.slice(0, 3)) {
     const target = rows[number - 1];
     const ranked = [];
     for (const [i, row] of rows.entries()) {
-      if (failed.includes(i + 1)) continue;
+      if (failures.has(i + 1)) continue;
       let changes = 0;
       let distance = 0;
       for (const [j, value] of row.entries()) {
@@ -91,7 +92,28 @@ function neighbors(inputs, failed) {
   return [...protectedIds];
 }
 
-async function prepare(contract, generator, valid, reference, budget) {
+// A host captures the first assistant message before granting access to tools.
+// Keep only immutable data bound to the exact public contract.
+const captures = new WeakSet();
+function contractSession(contract) {
+  if (typeof contract !== "string" || !contract.trim() || contract.length > 32768) throw Error("Invalid contract");
+  const instruction = [
+    "Before any tools, send a separate first progress message: CEW_DOMAINS=<compact JSON>.",
+    require("./contract-cases.cjs").prompt, contract,
+    "Use only that public contract. Then continue the requested implementation.",
+  ].join("\n");
+  function capture(message) {
+    if (typeof message !== "string" || !message.startsWith("CEW_DOMAINS=")) throw Error("Missing domain data");
+    const text = message.slice("CEW_DOMAINS=".length);
+    parse(text, 16384);
+    const result = Object.freeze({ contract, text });
+    captures.add(result);
+    return result;
+  }
+  return { instruction, capture };
+}
+
+async function prepare({ contract, generator, valid, reference, budget, session, lowCost }) {
   const domains = valid && require("./contract-cases.cjs");
   const prompt = domains ? domains.prompt + "\n" + contract : [
     "Independently design black-box acceptance inputs for the public contract below.",
@@ -100,8 +122,9 @@ async function prepare(contract, generator, valid, reference, budget) {
     "Use only inputs in scope. Every argument position must allow recombination with the other tuples.",
     contract,
   ].join("\n");
-  const data = budget ? await budget.call(limits => generator(prompt, limits)) : await generator(prompt);
-  const inputs = domains ? domains.combine(parse(data, 16384), valid) : expand(parse(data, 65536));
+  const data = session ? session.text :
+    budget ? await budget.call(limits => generator(prompt, limits)) : await generator(prompt);
+  const inputs = domains ? domains.combine(parse(data, 16384), valid, lowCost) : expand(parse(data, 65536));
   const expected = parse(await reference(structuredClone(inputs)), 1048576, inputs.length);
   const suite = createHash("sha256").update(JSON.stringify([inputs, expected])).digest("hex");
   return { inputs, expected, suite };
@@ -109,20 +132,41 @@ async function prepare(contract, generator, valid, reference, budget) {
 
 // A fresh closure per route and verifyChange call. Neither the generator nor
 // the reference receives workspace details. Never evaluate model output.
-function generatedCases({ contract, propose, interpret, valid, reference, observe }, run, collect, budget) {
-  const domains = interpret !== undefined || valid !== undefined;
-  const adapters = domains ? [interpret, valid, reference, observe] : [propose, reference, observe];
+function generatedCases(options, run, collect, budget) {
+  const { contract, propose, interpret, valid, reference, observe, session, lowCost = false, consistent } = options;
+  const reuse = session !== undefined;
+  const domains = reuse || interpret !== undefined || valid !== undefined;
+  if (reuse && (!captures.has(session) || session.contract !== contract || interpret !== undefined ||
+      typeof consistent !== "function")) throw Error("Invalid session evidence");
+  if (typeof lowCost !== "boolean" || (lowCost && !domains)) throw Error("Invalid execution policy");
+  const adapters = [reference, observe];
+  if (domains) adapters.push(valid);
+  if (!reuse) adapters.push(interpret ?? propose);
+  if (consistent !== undefined) adapters.push(consistent);
   if (typeof contract !== "string" || !contract.trim() || contract.length > 32768 ||
       (domains && propose !== undefined) || !adapters.every(f => typeof f === "function") ||
       new Set([...adapters, run]).size !== adapters.length + 1) {
     throw Error("Expected a contract and independent case adapters");
   }
   let batch;
-  return async context => {
-    batch ??= prepare(contract, interpret ?? propose, valid, reference, budget);
+  return async (context, preflight = false) => {
+    batch ??= prepare({ contract, generator: interpret ?? propose, valid, reference, budget, session, lowCost });
     const { inputs, expected, suite } = await batch;
-    const actual = parse(await observe(structuredClone(inputs), context), 1048576, inputs.length);
+    const actual = preflight ? null : parse(await observe(structuredClone(inputs), context), 1048576, inputs.length);
     const failed = [];
+    if (consistent) {
+      // Check the oracle itself, including agreements. Neither the candidate
+      // nor the implementation session supplies this predicate.
+      const conflicts = [];
+      for (const [i, row] of inputs.entries()) {
+        const ok = await consistent(structuredClone(row), structuredClone(expected[i]), contract);
+        if (typeof ok !== "boolean") throw Error("Missing contract evidence");
+        if (!ok) conflicts.push(i + 1);
+      }
+      if (conflicts.length) return { status: "BLOCKED", suite, conflicts,
+        evidence: "Reference contradicts contract at " + conflicts.length + " cases" };
+    }
+    if (preflight) return { status: "PASS", suite, evidence: "Reference checked against contract" };
     for (let i = 0; i < inputs.length; i++) {
       if (!isDeepStrictEqual(expected[i], actual[i])) failed.push(i + 1);
     }
@@ -135,4 +179,4 @@ function generatedCases({ contract, propose, interpret, valid, reference, observ
   };
 }
 
-module.exports = { generatedCases };
+module.exports = { generatedCases, contractSession };
