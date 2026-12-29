@@ -327,3 +327,28 @@ test("lossy JSON cannot manufacture a pass", async t => {
     propose: () => "[[0],[1]]", reference: valid, observe: () => valid(),
   }))).status, "PASS");
 });
+
+test("a still-failing ordinary check does not hide another check's verified improvement", async t => {
+  const { run, check, write } = project(t);
+  const r = await run(check, {
+    checks: [{ ...check, run: ({ attempt }) => attempt ? pass() : fail() },
+      { ...check, id: "second", run: ({ attempt }) => attempt === 2 ? pass() : fail() }],
+    checkpoints: { save: c => c.revision, restore: () => assert.fail("unexpected rollback") },
+    maxRepairs: 2,
+    repair({ attempt }) { write("price", String(attempt)); write("preview.test", String(attempt)); },
+    regression: () => ({ ...pass(), file: "preview.test" }),
+  });
+  assert.equal(r.status, "PASS");
+  assert.equal(r.repairs, 2);
+});
+
+test("a rejected repair restores staged changes even with identical file content", async t => {
+  const { run, check, git } = project(t);
+  const r = await run({ ...check, run: fail }, {
+    checkpoints: { save: c => c.revision, restore: () => git("restore", "--staged", "price") },
+    repair() { git("add", "price"); throw Error("failed"); },
+  });
+  assert.equal(r.status, "BLOCKED");
+  assert.equal(r.restored, true);
+  assert.equal(git("diff", "--cached", "--name-only").length, 0);
+});

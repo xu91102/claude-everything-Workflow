@@ -63,7 +63,35 @@ function expand(samples) {
   return [...rows].map(text => JSON.parse(text));
 }
 
-async function prepare(contract, propose, reference) {
+// Return case numbers only. The host resolves them against its private batch.
+// Prefer changing one argument while holding the others (e.g. options) fixed.
+function neighbors(inputs, failed) {
+  const protectedIds = new Set();
+  const rows = inputs.map(row => row.map(value => JSON.stringify(value)));
+  for (const number of failed.slice(0, 3)) {
+    const target = rows[number - 1];
+    const ranked = [];
+    for (const [i, row] of rows.entries()) {
+      if (failed.includes(i + 1)) continue;
+      let changes = 0;
+      let distance = 0;
+      for (const [j, value] of row.entries()) {
+        const other = target[j];
+        if (value === other) continue;
+        changes++;
+        let common = 0;
+        while (common < value.length && value[common] === other[common]) common++;
+        distance += value.length + other.length - common * 2;
+      }
+      ranked.push({ id: i + 1, changes, distance });
+    }
+    ranked.sort((a, b) => a.changes - b.changes || a.distance - b.distance);
+    for (const row of ranked.slice(0, 2)) protectedIds.add(row.id);
+  }
+  return [...protectedIds];
+}
+
+async function prepare(contract, propose, reference, budget) {
   const prompt = [
     "Independently design black-box acceptance inputs for the public contract below.",
     "Return only a JSON array of 8-20 distinct argument tuples of equal arity, no code or expected values.",
@@ -71,7 +99,8 @@ async function prepare(contract, propose, reference) {
     "Use only inputs in scope. Every argument position must allow recombination with the other tuples.",
     contract,
   ].join("\n");
-  const inputs = expand(parse(await propose(prompt), 65536));
+  const data = budget ? await budget.call(limits => propose(prompt, limits)) : await propose(prompt);
+  const inputs = expand(parse(data, 65536));
   const expected = parse(await reference(structuredClone(inputs)), 1048576, inputs.length);
   const suite = createHash("sha256").update(JSON.stringify([inputs, expected])).digest("hex");
   return { inputs, expected, suite };
@@ -79,7 +108,7 @@ async function prepare(contract, propose, reference) {
 
 // A fresh closure per route and verifyChange call. Neither the generator nor
 // the reference receives workspace details. Never evaluate model output.
-function generatedCases({ contract, propose, reference, observe }, run, collect) {
+function generatedCases({ contract, propose, reference, observe }, run, collect, budget) {
   if (typeof contract !== "string" || !contract.trim() || contract.length > 32768 ||
       ![propose, reference, observe].every(f => typeof f === "function") ||
       new Set([propose, reference, observe, run]).size !== 4) {
@@ -87,7 +116,7 @@ function generatedCases({ contract, propose, reference, observe }, run, collect)
   }
   let batch;
   return async context => {
-    batch ??= prepare(contract, propose, reference);
+    batch ??= prepare(contract, propose, reference, budget);
     const { inputs, expected, suite } = await batch;
     const actual = parse(await observe(structuredClone(inputs), context), 1048576, inputs.length);
     const failed = [];
@@ -96,7 +125,7 @@ function generatedCases({ contract, propose, reference, observe }, run, collect)
     }
     collect?.({ inputs, expected, failed, revision: context.revision });
     return {
-      suite,
+      suite, failed, protect: failed.length ? neighbors(inputs, failed) : [],
       status: failed.length ? "FAIL" : "PASS",
       evidence: failed.length ? "Mismatch at case " + failed.join(", ") : inputs.length + " generated cases passed",
     };

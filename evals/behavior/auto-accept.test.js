@@ -357,3 +357,168 @@ test("a custom runner must confirm retained test IDs in the project suite", asyn
   assert.equal(confirmed.status, "PASS");
   assert.equal(confirmed.retention.added, 0);
 });
+
+function repairTrial(t) {
+  const { root, run, write } = repo(t);
+  const read = file => fs.readFileSync(path.join(root, file), "utf8");
+  const cases = {
+    contract: "normalize(path, options)",
+    propose: () => '[["/index.html",{}],["/other",{}],["/index.html/",{}],["/index.html",{"strip":true}]]',
+    reference: list => JSON.stringify(list.map(() => true)),
+    observe: (list, { attempt }) => JSON.stringify(list.map((_, i) => i !== (attempt ? 2 : 0))),
+  };
+  const checkpoints = {
+    save: () => [read("index.js"), read("test.js")],
+    restore: ([code, tests]) => { write("index.js", code); write("test.js", tests); },
+  };
+  const options = { cases, checkpoints, highRisk: true, execute: () => pass,
+    repair: ({ attempt }) => { write("index.js", "candidate " + attempt); write("test.js", "test " + attempt); },
+    regression: () => ({ ...pass, file: "test.js" }) };
+  return { read, write, options, check: overrides => run({ ...options, ...overrides }) };
+}
+
+test("return the last best tree when fixing one failure breaks a previously passing neighbor", async t => {
+  const { check, read, options } = repairTrial(t);
+  const initial = read("test.js");
+  let guards;
+  const r = await check({ repair(ctx) { guards = ctx.failures[0].protect; options.repair(ctx); } });
+  assert.equal(r.status, "FAIL");
+  assert.equal(guards[0], 3);
+  assert.equal(r.bestRevision, r.rounds[0].revision);
+  assert.equal(r.restored, true);
+  assert.equal(read("index.js"), "module.exports = 2;");
+  assert.equal(read("test.js"), initial);
+  assert.doesNotMatch(JSON.stringify(r), /index\.html/);
+});
+
+test("a strict partial improvement survives a worse second repair and incomplete evidence", async t => {
+  for (const blocked of [false, true]) {
+    const { check, read, options } = repairTrial(t);
+    options.cases.observe = (list, { attempt }) => {
+      if (blocked && attempt === 2) throw Error("missing");
+      return JSON.stringify(list.map((_, i) => attempt === 1 ? i !== 1 : i > 1));
+    };
+    const r = await check({ maxRepairs: 2 });
+    assert.equal(r.status, blocked ? "BLOCKED" : "FAIL");
+    assert.equal(r.repairs, 2);
+    assert.equal(r.bestRevision, r.rounds[1].revision);
+    assert.equal(read("index.js"), "candidate 0");
+    assert.equal(read("test.js"), "test 0");
+  }
+});
+
+test("checkpoint integrity failures block and never claim the best revision was restored", async t => {
+  const { check, options } = repairTrial(t);
+  options.checkpoints.restore = () => {};
+  const r = await check();
+  assert.equal(r.status, "BLOCKED");
+  assert.notEqual(r.restored, true);
+});
+
+test("generation and repair share one allowance and keep the verified successful tree", async t => {
+  const { check, options, read } = repairTrial(t);
+  const calls = [];
+  const propose = options.cases.propose;
+  options.cases.propose = (_, limits) => { calls.push(limits.tokens); return { value: propose(), tokens: 7 }; };
+  options.cases.observe = (xs, { attempt }) => JSON.stringify(xs.map((_, i) => attempt > 0 || i > 0));
+  const r = await check({ budget: { tokens: 10, ms: 30000 }, repair(ctx) {
+    calls.push(ctx.limits.tokens);
+    options.repair(ctx);
+    return { tokens: 3 };
+  } });
+  assert.equal(r.status, "PASS");
+  assert.deepEqual(calls, [10, 3]);
+  assert.equal(r.usage.tokens, 10);
+  assert.equal(r.bestRevision, r.rounds[1].revision);
+  assert.equal(read("index.js"), "candidate 0");
+});
+
+test("exhaustion prevents a new model call, and overrun or missing usage restores the baseline", async t => {
+  for (const charged of [0, 4, undefined]) {
+    const { check, options, read } = repairTrial(t);
+    const propose = options.cases.propose;
+    options.cases.propose = () => ({ value: propose(), tokens: charged === 0 ? 10 : 7 });
+    let invoked = 0;
+    const r = await check({ budget: { tokens: 10, ms: 30000 }, repair(ctx) {
+      invoked++; options.repair(ctx); return { tokens: charged };
+    } });
+    assert.equal(r.status, "BLOCKED");
+    assert.equal(invoked, charged === 0 ? 0 : 1);
+    assert.equal(r.repairs, invoked);
+    assert.match(r.reason, /budget|usage/i);
+    assert.equal(read("index.js"), "module.exports = 2;");
+  }
+});
+
+test("a time limit signals cancellation and waits for the writer before restoring", async t => {
+  const { check, options, read } = repairTrial(t);
+  let cancelled = false;
+  const r = await check({ cases: undefined, independent: () => ({ status: "FAIL", evidence: "counterexample" }),
+    budget: { tokens: 10, ms: 30 }, async repair(ctx) {
+      await new Promise(resolve => ctx.limits.signal.addEventListener("abort", resolve, { once: true }));
+      options.repair(ctx);
+      cancelled = true;
+      return { tokens: 1 };
+    } });
+  assert.equal(cancelled, true);
+  assert.equal(r.status, "BLOCKED");
+  assert.match(r.reason, /time/i);
+  assert.equal(read("index.js"), "module.exports = 2;");
+});
+
+test("a newly reached independent failure is progress and the last paid improvement is kept", async t => {
+  for (const primary of [true, false]) {
+    const { options, check, read } = repairTrial(t);
+    options.execute = (_, ctx) => primary && !ctx.attempt ? { status: "FAIL", evidence: "assertion" } : pass;
+    const propose = options.cases.propose;
+    options.cases.propose = () => ({ value: propose(), tokens: 1 });
+    options.cases.observe = (list, { attempt }) => JSON.stringify(list.map((_, i) => i > (attempt ? 0 : 1)));
+    const r = await check({ maxRepairs: 2, budget: { tokens: 10, ms: 10000 },
+      repair(ctx) { options.repair(ctx); return { tokens: 9 }; } });
+    assert.equal(r.status, "BLOCKED");
+    assert.equal(r.repairs, 1);
+    assert.equal(r.bestRevision, r.rounds[1].revision);
+    assert.equal(read("index.js"), "candidate 0");
+  }
+});
+
+test("generation cannot exceed or bypass a zero or malformed model allowance", async t => {
+  const { check, options } = repairTrial(t);
+  let calls = 0;
+  const propose = options.cases.propose;
+  options.cases.propose = () => { calls++; return { tokens: 11, value: propose() }; };
+  await assert.rejects(check({ budget: { tokens: -1, ms: 10 } }), /budget/);
+  for (const tokens of [0, 10]) {
+    const r = await check({ budget: { tokens, ms: 10000 } });
+    assert.equal(r.status, "BLOCKED");
+    assert.equal(r.repairs, 0);
+    assert.match(r.reason, /token budget/);
+  }
+  assert.equal(calls, 1);
+});
+
+test("failed retention restores the passing implementation, not the pre-repair defect", async t => {
+  const p = promotion(t);
+  const repaired = p.original + "\n// repaired";
+  p.cases.observe = (_, { attempt }) => attempt ? "[2,2,2]" : "[2,0,2]";
+  p.retain.render = ({ id }) => `require("node:test")("${id}", () => require("node:assert").fail());`;
+  const r = await p.check({ checkpoints: { save: () => p.contents(), restore: s => p.write("test.js", s) },
+    repair: () => p.write("test.js", repaired), regression: () => ({ ...pass, file: "test.js" }) });
+  assert.equal(r.status, "FAIL");
+  assert.equal(r.restored, true);
+  assert.equal(r.bestRevision, r.rounds[1].revision);
+  assert.equal(p.contents(), repaired);
+});
+
+test("failed checkpoint creation never restores an obsolete candidate", async t => {
+  const { check, options, read } = repairTrial(t);
+  const save = options.checkpoints.save;
+  options.checkpoints.save = ctx => {
+    if (ctx.attempt === 1) throw Error("out of disk");
+    return save();
+  };
+  options.cases.observe = (xs, ctx) => JSON.stringify(xs.map((_, i) => i > (ctx.attempt ? 0 : 1)));
+  const result = await check({ maxRepairs: 2 });
+  assert.equal(result.status, "BLOCKED");
+  assert.equal(read("index.js"), "candidate 0");
+});

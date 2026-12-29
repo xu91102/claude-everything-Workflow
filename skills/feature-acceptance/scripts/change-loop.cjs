@@ -5,6 +5,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 
+const { allowance, checkpoints } = require("./repair-control.cjs");
 const { generatedCases } = require("./generated-cases.cjs");
 
 function relative(file) {
@@ -37,7 +38,7 @@ function diffPaths(raw) {
 }
 
 // Pin the comparison commit and include untracked tests without invoking diff tools.
-function workspace(root, base) {
+function workspace(root, base, trackIndex) {
   const git = (...args) => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
     execFileSync("git", ["-C", root, ...args], { timeout: 15000, maxBuffer: 16 * 1024 * 1024 }),
   );
@@ -55,8 +56,9 @@ function workspace(root, base) {
       if (changed.get(file)) hashes.set(file, fileHash(root, file));
     }
     const head = commit("HEAD");
-    const revision = createHash("sha256")
-      .update(JSON.stringify([pinned, head, files, [...hashes]])).digest("hex");
+    const state = [pinned, head, files, [...hashes]];
+    if (trackIndex) state.push(git("ls-files", "--stage", "-z"));
+    const revision = createHash("sha256").update(JSON.stringify(state)).digest("hex");
 
     // Only failed routes need a baseline of unchanged tests. Permissions alone
     // must never count as new regression coverage.
@@ -72,7 +74,7 @@ function workspace(root, base) {
   };
 }
 
-function routes(checks) {
+function routes(checks, budget) {
   if (!Array.isArray(checks) || !checks.length) throw Error("Project checks required");
   const ids = new Set();
   return checks.map(({ id, paths, testPaths = [], run, highRisk = false, independent, cases }) => {
@@ -83,7 +85,7 @@ function routes(checks) {
     }
     if (cases !== undefined) {
       if (!highRisk || independent !== undefined || !cases) throw Error("Expected one high-risk verifier");
-      independent = generatedCases(cases, run);
+      independent = generatedCases(cases, run, undefined, budget);
     }
     ids.add(id);
     return { id, paths: [...paths], testPaths: [...testPaths], run, highRisk, independent, generated: cases !== undefined };
@@ -116,7 +118,13 @@ async function evaluate(check, stage, fn, context) {
         return blocked(id, stage, "Retained tests missing from project run");
       }
       const record = { id, stage, status, evidence };
-      if (stage === "independent" && check.generated) record.suite = result.suite;
+      if (stage === "independent" && check.generated) {
+        record.suite = result.suite;
+        if (status === "FAIL") {
+          record.failed = Object.freeze(result.failed);
+          record.protect = Object.freeze(result.protect);
+        }
+      }
       if (stage === "regression") record.file = result.file;
       return record;
     }
@@ -169,22 +177,50 @@ async function verifyProject(options) {
   return { ...await runLoop(options, route), plans };
 }
 
-async function runLoop({ root, checks, base = "HEAD", repair, regression, maxRepairs = 1 }, route) {
+async function retainVerified(check, snapshot, read, context) {
+  const retention = await check.retention.apply(snapshot, read, context);
+  const requiredIds = Object.freeze([...retention.ids, ...retention.existing]);
+  if (requiredIds.length) {
+    const final = { ...context, files: Object.freeze([...retention.files]), revision: retention.revision };
+    retention.project = await evaluate(check, "project", check.run, { ...final, requiredIds });
+    if (retention.project.status === "PASS") {
+      retention.independent = await evaluate(check, "independent", check.independent, final);
+    }
+  }
+  if (read().revision !== retention.revision) throw Error("Candidate changed during retention");
+  return retention;
+}
+
+async function runLoop(options, route) {
+  const { checks, base = "HEAD", repair, regression, maxRepairs = 1 } = options;
+  const budget = allowance(options.budget);
+  const history = checkpoints(options.checkpoints);
   if (![0, 1, 2].includes(maxRepairs)) throw Error("Expected 0 to 2 repairs");
   if (repair !== undefined && typeof repair !== "function") throw Error("Invalid repair callback");
-  const catalog = route ? [] : routes(checks);
+  const catalog = route ? [] : routes(checks, budget);
   const selected = new Set();
   const failures = new Map();
   const rounds = [];
   let repairs = 0;
-  const end = (status, reason) => ({ status, reason, repairs, rounds });
+  let read;
+  const end = (status, reason) => ({ status, reason, repairs, rounds,
+    ...(budget && { usage: budget.usage() }) });
+  async function reject(status, reason) {
+    const result = end(budget?.reason ? "BLOCKED" : status, budget?.reason || reason);
+    if (!history?.revision) return result;
+    try {
+      return { ...result, bestRevision: history.revision, restored: await history.restore(read) };
+    } catch {
+      return end("BLOCKED", "Could not verify checkpoint restoration");
+    }
+  }
   try {
-    root = fs.realpathSync(root);
-    const read = workspace(root, base);
+    const root = fs.realpathSync(options.root);
+    read = workspace(root, base, Boolean(history));
     let snapshot = read();
     while (snapshot.files.length) {
       if (route) {
-        const check = route(snapshot);
+        const check = route(snapshot, budget);
         if (!check) return end("NOT RUN", "Plan only");
         catalog[0] = check;
         selected.clear();
@@ -199,20 +235,24 @@ async function runLoop({ root, checks, base = "HEAD", repair, regression, maxRep
       if (read().revision !== snapshot.revision) return end("BLOCKED", "Candidate changed during verification");
       rounds.push({ revision: context.revision, files: context.files, attempt: repairs, results, status });
       const check = catalog[0];
-      if (status === "PASS" && check.retention) {
-        const retention = await check.retention.apply(snapshot, read, context);
-        const requiredIds = Object.freeze([...retention.ids, ...retention.existing]);
-        if (requiredIds.length) {
-          const final = { ...context, files: Object.freeze([...retention.files]), revision: retention.revision };
-          retention.project = await evaluate(check, "project", check.run, { ...final, requiredIds });
-          if (retention.project.status === "PASS") {
-            retention.independent = await evaluate(check, "independent", check.independent, final);
-          }
-        }
-        if (read().revision !== retention.revision) return end("BLOCKED", "Candidate changed during retention");
-        return { ...end(retention.independent?.status ?? retention.project?.status ?? status), retention };
+      if (status === "PASS") {
+        if (history && check.retention) await history.save(context, results, read);
+        const retention = check.retention && await retainVerified(check, snapshot, read, context);
+        const final = retention?.independent?.status ?? retention?.project?.status ?? status;
+        if (final !== "PASS") return { ...await reject(final), retention };
+        return { ...end(final), ...(retention && { retention }),
+          ...(history && { bestRevision: retention?.revision ?? snapshot.revision }) };
       }
-      if (status !== "FAIL" || !repair || repairs >= maxRepairs) return end(status);
+      if (budget?.reason || status === "BLOCKED" ||
+          (history && results.some(result => result.status === "BLOCKED"))) return reject("BLOCKED");
+      if (history && !history.accepts(results)) return reject("FAIL", "No strict improvement");
+      if (!repair || repairs >= maxRepairs) {
+        return { ...end(status), ...(history && { bestRevision: snapshot.revision }) };
+      }
+      if (budget && !budget.available()) {
+        return { ...end("BLOCKED", budget.reason), ...(history && { bestRevision: snapshot.revision }) };
+      }
+      if (history) await history.save(context, results, read);
       for (const result of failed) {
         const { testPaths } = catalog.find(c => c.id === result.id);
         if (!failures.has(result.id)) failures.set(result.id, []);
@@ -221,13 +261,14 @@ async function runLoop({ root, checks, base = "HEAD", repair, regression, maxRep
         });
       }
       repairs++;
-      await repair({ ...context, failures: failed });
+      if (budget) await budget.call(limits => repair({ ...context, failures: failed, limits }));
+      else await repair({ ...context, failures: failed });
       snapshot = read();
-      if (snapshot.revision === context.revision) return end("FAIL", "Repair made no progress");
+      if (snapshot.revision === context.revision) return reject("FAIL", "Repair made no progress");
     }
-    return end("BLOCKED", "No candidate changes");
+    return reject("BLOCKED", "No candidate changes");
   } catch {
-    return end("BLOCKED", "Workspace or repair failed. Inspect host diagnostics.");
+    return reject("BLOCKED", "Workspace or repair failed. Inspect host diagnostics.");
   }
 }
 

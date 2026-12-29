@@ -86,7 +86,7 @@ function projectRoute(options, plans) {
   let escalation;
   let generated;
   let retention;
-  return snapshot => {
+  return (snapshot, budget) => {
     project ??= discover(snapshot.git, snapshot.pinned);
     const { tests, primary, acceptance } = project;
     const excluded = f => manifest.test(f) || project.nested.some(dir => f.startsWith(dir));
@@ -123,7 +123,7 @@ function projectRoute(options, plans) {
                 (primary.framework === "pytest" ? /\.py$/ : /\.[cm]?[jt]sx?$/).test(f));
               retention = retentionPlan(retain, targets);
             }
-            generated = generatedCases(options.cases, runner, retention?.collect);
+            generated = generatedCases(options.cases, runner, retention?.collect, budget);
           }
           check.retention = retention;
           return generated(context);

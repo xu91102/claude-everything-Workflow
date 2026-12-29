@@ -101,3 +101,25 @@ const result = await verifyProject({ ...options, retain });
 - 每批返回 `{passed: [id], failed: [id], evidence: "脱敏日志路径"}`。所有测试 ID 必须恰好出现一次。宿主须核对真实断言、版本、退出码和发现的测试名，遇到加载错误、跳过、超时或非预期异常须抛错。不能将进程非零退出视作反例。
 - 通过后追加到指定测试文件，重新运行项目测试和同一批独立检查，无额外生成或自动提交。以顶层状态为准，`retention` 包含写入数量、ID、回放证据、最终版本和复验结果。写入后失败会阻断交付并留存差异供核查，不擅自回滚用户文件。
 - 写入和命中重复时，项目复跑必须能确认这些测试 ID 均执行通过。本地 Node、AVA、Jest、Vitest 要求测试标题为完整 ID。自定义执行器须根据真实运行记录返回 `passedIds`，运行器对照 `context.requiredIds` 核查。pytest 写回需要提供这种执行器。
+
+## 有限返工与最佳版本
+
+启用返工的宿主应同时接入版本快照和模型预算。两项均可用于 `verifyProject` 和 `verifyChange`。以下为隔离工作区接入示例，数值由调用方按任务成本设定。
+
+```js
+const result = await verifyProject({
+  ...options,
+  checkpoints: { save: project.capture, restore: project.restore },
+  budget: { tokens: 26000, ms: 360000 },
+  repair: async ({ failures, limits }) => {
+    const pairs = project.resolveExamples(failures);
+    return project.fix(pairs, limits);
+  },
+});
+```
+
+- 自动生成的独立检查把失败编号放在 `failure.failed`，把本轮已通过的近邻放在 `failure.protect`。对前 3 个失败输入，各选最多 2 个参数差异少、文本前缀相近的通过输入。宿主按 `suite` 和从 1 开始的编号取回脱敏参数与期望，向修复方明确哪些行为须保留。复验仍运行原来整批，不重新生成。近邻只提供提示，不能用作缩小检查范围的依据。
+- 仅在独占、无并发写入的临时副本提供快照回调。`save(context)` 返回非空句柄，保存所有获准修改的文件、增删、模式和暂存状态。`restore(handle, {current, revision})` 应核对当前版本和写入范围，精确恢复目标，失败须抛错。宿主负责清理快照。禁止重置用户工作区。未提供快照时保留原来的就地返工行为。
+- 通过的检查不得丢失。相同生成批次中，剩余失败必须是原失败的子集，且整体有进展。普通检查首次通过后才暴露的独立失败可作为中间进展。无法区分单条断言的普通检查只按检查阶段判定。退化、打平或证据不足时停止，并在可恢复时核验最佳快照。记录 `bestRevision` 和回退时的 `restored`。快照恢复不等于交付通过。快照模式同时校验暂存区条目。写回回归前先保存已通过版本，快照保存失败则停止，不回退到过期版本。工作区意外变化、恢复失败均阻断。
+- 预算在一次调用的所有 `cases.propose(prompt, limits)` 和 `repair({..., limits})` 间共享。启用后两者分别返回 `{value: JSON文本, tokens}` 和 `{tokens}`，用量须为非负安全整数，按宿主统一口径计费。仅在模型调用尚有额度时才启动，超额、缺报和超时阻断，已用量记录在 `usage`。未启用时回调格式不变。
+- `limits` 提供剩余 `tokens`、剩余毫秒 `ms` 和 `signal`。宿主须向模型服务传递限制、为子进程设置超时、响应取消并在写入停止后再返回。运行器等待清理，不能强杀任意回调。只在整次调用结束后报量的服务可能单次超额，超额结果会被拒绝。初次实现、项目测试、参考实现及外部检查不计入这份模型预算，须由宿主另行限制。
