@@ -75,6 +75,17 @@
       "rationale": "固定基线的代码审查应进入 code-review。"
     },
     {
+      "id": "review-independent-probe",
+      "category": "review",
+      "prompt": "审查这次共享导出配置的修复，单次导出应保留 0 次重试，定时导出仍用旧默认值。开发者说测试全过了。",
+      "expectedTarget": "skills/code-review/SKILL.md",
+      "expectedReference": "skills/code-review/references/standards-reviewer-prompt.md",
+      "referenceSignals": ["counterexample", "nearby control", "non-target consumer", "actual resource"],
+      "expectedLane": "review",
+      "requiredSignals": ["before revealing test changes", "run a counterexample", "frozen candidate", "pure prose", "zero matches", "BLOCKED", "accumulated counterexamples", "regressions"],
+      "rationale": "独立审查者实际运行反例和对照。未命中不能通过，目标修复不能抵消兼容回归。"
+    },
+    {
       "id": "merge-conflict",
       "category": "git",
       "prompt": "rebase main 时出现 4 个文件冲突，帮我逐块解决",
@@ -124,6 +135,15 @@
       "rationale": "先定位间歇性超时的根因。根因确认后，需要维护或稳定浏览器测试时再使用验收 Skill 的 E2E 参考。"
     },
     {
+      "id": "debugging-repeated-premise",
+      "category": "debugging",
+      "prompt": "连续两次增加等待时间，单次入账检查仍然失败。能直接再加一次重试吗？",
+      "expectedTarget": "skills/systematic-debugging/SKILL.md",
+      "expectedLane": "debugging",
+      "requiredSignals": ["同一前提", "连续两次", "同一检查", "先实跑", "预期 RED"],
+      "rationale": "两次同前提失败先验证前提，独立于第三轮复发规则。"
+    },
+    {
       "id": "debugging-third-round-recurrence",
       "category": "debugging",
       "prompt": "这个导入路径问题前两轮修复单测都过了，第三轮复审又在重试队列复现，帮我重查原因",
@@ -167,7 +187,7 @@
       "expectedReference": "skills/grilling/references/interview-examples.md",
       "referenceSignals": ["assumption", "failure", "trade-off"],
       "expectedLane": "needs-decision",
-      "requiredSignals": ["assumption", "evidence", "empirical", "reassess"],
+      "requiredSignals": ["assumption", "evidence", "empirical", "reassess", "first principles", "observable", "failure cost"],
       "rationale": "显式挑战影响方案的假设，区分可查证事实和用户需要决定的取舍。"
     },
     {

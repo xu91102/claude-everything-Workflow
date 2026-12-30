@@ -19,7 +19,10 @@ Reopen one decision only when its recorded reversal evidence appears or an under
 
 ## Interview Loop
 
-Address the most consequential gap. Skip settled points. Ask at most one question per turn and wait for the answer before opening another branch.
+Address the most consequential gap. Skip settled points. Start from first principles. Separate the outcome from the proposed solution. Derive the smallest
+observable success check and what must stay true from facts and user constraints. Challenge the
+costliest assumption first. Resolve conflicts by explicit priorities and failure cost, asking only
+when the trade-off belongs to the user. Ask at most one question per turn and wait.
 
 | Gap | Response |
 | --- | --- |
@@ -49,7 +52,9 @@ When asked to “grill me” or challenge an idea, follow consequential branches
 All cross-Skill results use this structure:
 
 ```text
-Goal:
+Goal: <user outcome and observable check>
+Constraints: <invariants, priority and failure cost>
+Open assumptions: <what would disprove each, omit if settled>
 Route context:
 - Risk classification:
 - Resume target:
