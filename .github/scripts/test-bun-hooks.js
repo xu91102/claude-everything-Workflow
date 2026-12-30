@@ -44,6 +44,22 @@ test("invalid or missing Hook runtime fails before installation", t => {
   assert.equal(fs.existsSync(path.join(home, ".codex")), false);
 });
 
+test("automatic selection falls back to Node and ignores npm-local Bun", { skip: windows }, t => {
+  const { home, install } = fixture(t);
+  const localBin = path.join(home, "node_modules", ".bin");
+  fs.mkdirSync(localBin, { recursive: true });
+  const marker = path.join(home, "probed");
+  fs.writeFileSync(path.join(localBin, "bun"), '#!/bin/sh\ntouch "$HOME/probed"\necho 1.4.2\n', { mode: 0o755 });
+  const bun = path.join(home, "bun");
+  fs.writeFileSync(bun, "#!/bin/sh\necho 1.2.14\n", { mode: 0o755 });
+  const result = install(["--codex-only"], { PATH: [localBin, home, process.env.PATH].join(path.delimiter) });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(fs.existsSync(marker), false);
+  assert.match(result.stdout, /Hook runtime: Node/);
+  const hooks = JSON.parse(fs.readFileSync(path.join(home, ".codex/hooks.json"), "utf8"));
+  assert.match(hooks.hooks.PostToolUse[0].hooks[0].command, /^node /);
+});
+
 test("install, run and switch quality hooks in all three hosts", t => {
   const { home, env, install } = fixture(t);
   const ag = path.join(home, ".gemini/config/plugins/claude-everything-workflow");
@@ -63,14 +79,14 @@ test("install, run and switch quality hooks in all three hosts", t => {
   };
   run("--hook-runtime=bun", "--dry-run");
   assert.equal(fs.existsSync(ag), false);
-  run();
+  run("--hook-runtime=node");
   const configs = () => [
     read(".claude/settings.json"), read(".codex/hooks.json"),
     read(".gemini/config/plugins/claude-everything-workflow/hooks.json"),
   ];
   const node = configs();
   assert.match(node[0].hooks.PreToolUse[0].hooks[0].command, /^node /);
-  run("--hook-runtime=bun");
+  run();
   const bun = configs();
   run("--hook-runtime=bun");
   assert.deepEqual(configs(), bun);
