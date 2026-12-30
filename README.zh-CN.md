@@ -56,7 +56,7 @@ npx claude-everything-workflow install --antigravity-only
 ```sh
 git clone https://github.com/xu91102/claude-everything-Workflow.git
 cd claude-everything-Workflow
-npm install --ignore-scripts --no-package-lock
+npm ci --ignore-scripts
 node bin/claude-everything-workflow.js install --dry-run
 node bin/claude-everything-workflow.js install
 ```
