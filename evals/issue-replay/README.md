@@ -40,3 +40,12 @@ node evals/issue-replay/score.js < evals/issue-replay/sample.json
 - `rows` 沿用五对校准记录和各版本的 self、checks。每版另填 changed（首审后是否返工改稿）、candidate（终稿摘要）、reviewed（复审对象摘要）、verdict（复审两轴均通过才填 PASS）。B 另填 planVerdict（独立方案审查结论）和 probe 对象，含 candidate、matched（实际命中数）、passed（断言全部通过）。每单须先核实独立方案审查通过。缺失或无效的执行证据不能放行。completed 表示通过项目主验收，delivered 另要求该版审查放行。补充检查另列。
 - `calls` 是唯一计费用量来源。每次模型调用一行，记录 arm、全局唯一 thread（不区分大小写，不含首尾空白）、涉及的工单 ids 数组、phase、input_tokens、cached_input_tokens、output_tokens。阶段为 plan（含改稿）、challenge（独立方案审查）、develop、review、repair、recheck。协调者统一分派，禁用嵌套委派。从每次调用的宿主事件收集子线程 ID 到 childThreads 数组，缺字段或非空时拒绝该轮预算结论，单列已知用量。逐次记重试，共享调用只记一次。输入已含缓存。withinBudget 比较 B 和 A 的输入加输出，超额仍输出真实成绩。
 - 缺阶段、重复线程或不完整用量会报错。脚本无法识别未上报的调用或证明实际执行，须另外用宿主事件逐笔对账，核对各角色隔离、方案版本、完整差异、命令、断言和退出码。用量未知时不得宣称预算达标。格式示例见 [离线测试](score.test.js)。
+
+## 三单留出对照
+
+单独运行 `node evals/issue-replay/paired.js < paired.json`。原五单仅作开发集。运行前封存两套规则、三个未用于调整规则的工单、相同修复前版本、题面、主检查和历史修复校准结果，事先记录验收范围、停止条件和排除项。开发与审查只见真实项目和题面，不看隐藏验收、其他候选或成绩。单次试验只报告观察值。
+
+- `manifest` 每行含 id、base、old 和 reference 两套同名布尔检查。旧版有成功和失败，历史修复全过。`runs` 每题每组各一行，记录 id、base、arm、candidate（终稿摘要）、checks（隐藏验收）和 calls。无候选时填 null 并实测原样代码。若开发以 FAIL 或 BLOCKED 结束且未产出补丁，develop 的 version 填 base。completed 要求候选通过项目检查，delivered 另要求该流程放行。
+- 每次调用沿用 workflow 的线程、子调用与三个用量字段，另记 phase、version、verdict（PASS、FAIL、BLOCKED），按派发顺序排列。cew 从 plan 开始，challenge 核对同一草案，失败可 revise 后再 challenge。pstack 先 investigate 修复前版本再 plan。两组都 develop。cew 的 review 放行后做独立 recheck，pstack 三个 review 并行后 verify 汇总重放，不能带阻塞放行。失败可 repair 后重新审查。开发及其审查用同一候选摘要。完整示例见 [离线测试](paired.test.js)。
+- cew 通过时须有 probes.target、preservation、boundary，每项包括 version、matched、exit、passed 和 evidence（执行记录定位）。按原始日志复核，单靠字段无法证明执行。保留实际失败、未通过和缺口，不能把不完整用量用于比较。
+- [controls.json](controls.json) 单独测排障决策，先看完整技能，再只删除 remove 指定句段，使用完全相同的 repeat 和 format。负对照使用完整技能和 unrelated，预期不触发共同前提验证。controls 按此顺序记录三次调用，observed 记原始动作。只观察该条规则对决策的影响，不折算成真实工单收益。

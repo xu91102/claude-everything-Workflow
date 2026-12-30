@@ -71,7 +71,7 @@
       "prompt": "帮我审查一下当前分支相对 main 的代码改动",
       "expectedTarget": "skills/code-review/SKILL.md",
       "expectedLane": "review",
-      "requiredSignals": ["Review", "diff", "executed counterexample", "zero matches", "BLOCKED", "derive the expected result", "units", "Only the coordinator", "do not delegate again", "nested"],
+      "requiredSignals": ["Review", "diff", "executed counterexample", "zero matches", "BLOCKED", "derive the expected result", "units", "Only the coordinator", "do not delegate again", "nested", "target, preservation and boundary", "same premise"],
       "rationale": "固定基线的代码审查应进入 code-review。"
     },
     {
@@ -129,7 +129,7 @@
       "prompt": "这个导入路径问题前两轮修复单测都过了，第三轮复审又在重试队列复现，帮我重查原因",
       "expectedTarget": "skills/systematic-debugging/SKILL.md",
       "expectedLane": "debugging",
-      "requiredSignals": ["复发", "证据闭环"],
+      "requiredSignals": ["复发", "证据闭环", "同一前提", "连续两次"],
       "rationale": "同类问题在多轮修复或复审中复发应进入 systematic-debugging 证据闭环，重新检验共同假设而不是继续追加局部补丁。"
     },
     {
@@ -177,7 +177,7 @@
       "expectedTarget": "skills/spec-gate/SKILL.md",
       "expectedLane": "formal-spec",
       "expectedReference": "skills/spec-gate/references/spec-document-reviewer-prompt.md",
-      "referenceSignals": ["counterexample", "simpler", "BLOCKED", "same disclosure boundary", "reserve", "per task"],
+      "referenceSignals": ["counterexample", "simpler", "BLOCKED", "same disclosure boundary", "reserve", "per task", "same premise", "disputed runtime", "exit code"],
       "requiredSignals": ["Spec", "approval", "independent", "invariant", "REVIEW_BLOCKED"],
       "rationale": "显式要求 formal Spec 必须进入 spec-gate 并等待用户批准。"
     },

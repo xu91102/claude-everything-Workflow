@@ -12,6 +12,17 @@ a caller, failure, retry, partial state or compatibility boundary. Would the pro
 detect a wrong outcome? Check scope, unresolved choices, contradictory contracts, missing
 decisions or placeholders, dependencies, migration and recovery where relevant.
 
+For disputed runtime behavior, run the smallest distinguishing case on the current tree
+or a disposable prototype, directly or via an isolated runner. Verify the raw result against
+the caller contract. Record revision, command, matched assertion, expected vs actual and exit code.
+A direct contradiction of an explicit requirement needs a citation. Speculation alone cannot
+fail a plan. Missing decisive evidence, skipped or unsafe execution means BLOCKED.
+
+Carry the premise, failing check and attempt count across drafts. After two failures of the
+same check under the same premise, test that premise directly before another revision. Record
+what would falsify it. If refuted, replace the approach. If confirmed, isolate the remaining
+cause. Without a decisive result stop as BLOCKED. Do not count unrelated failures or expected RED.
+
 Return a verdict, the counterexample, expected outcome and check. Cite the affected section
 and consequence for each material gap. Omit style advice.
 

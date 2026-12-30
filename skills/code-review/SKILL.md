@@ -75,8 +75,10 @@ For behavior changes (including instructions that change agent behavior), the St
 must derive the expected result independently from the original request and caller contract.
 Verify the units and scope of limits. Challenge an assumption shared by the patch and its
 tests through an existing entry point. A new helper or the author's expectation alone
-cannot establish the result. Include a preservation case for shared paths. Use an existing targeted test
-when it exercises that input. Otherwise use a minimal temporary probe. For pure prose or formatting
+cannot establish the result. Cover target, preservation and boundary behavior at the caller. For each,
+identify the input, expected result, actual assertion and execution evidence. Pick the nearest
+boundary that could falsify the fix. Reuse matching raw results on this candidate. One run
+may cover all three. Run a minimal temporary probe for missing coverage. For pure prose or formatting
 report why this does not apply and run the relevant document checks.
 
 Run the check on the exact frozen candidate, including task-owned new files, in an authorized disposable
@@ -108,7 +110,10 @@ add defensive clutter to appease the reviewer: either supply objective code/test
 test, exact `file:line` contract, or raw command output — never persuasive rationale) for clearance in an
 independent recheck, or leave it blocking and escalate it with that evidence to the user for an explicit
 decision. Recheck affected axes against the same base and updated package; rerun both when scope, shared
-behavior or review assumptions change. Reuse checks whose relevant inputs are unchanged. If
+behavior or review assumptions change. Reuse checks whose relevant inputs are unchanged. Track failed checks and premises across handoffs.
+If the same premise fails the same check twice, stop revisions and directly test a prediction
+that could refute it. Replace a disproven approach, isolate the cause if confirmed, or report
+`BLOCKED` if inconclusive. Exclude unrelated failures and expected RED. If
 `Critical`/`Important` findings persist or oscillate after 2 review-fix rounds, stop patching and route
 recurring defects to `skills/systematic-debugging/SKILL.md` or escalate unresolved trade-offs to the user. A
 task's complete acceptance and required verification remain completion gates. When the same defect class
