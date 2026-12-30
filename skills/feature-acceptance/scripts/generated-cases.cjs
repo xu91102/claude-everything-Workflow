@@ -134,6 +134,11 @@ async function prepare({ contract, generator, valid, reference, budget, session,
 // the reference receives workspace details. Never evaluate model output.
 function generatedCases(options, run, collect, budget) {
   const { contract, propose, interpret, valid, reference, observe, session, lowCost = false, semantic = false, consistent, repairable } = options;
+  const { premise, tool } = options;
+  if (premise !== undefined && (!lowCost || (premise !== true && premise !== "removed-query-keys" &&
+      typeof premise !== "function"))) throw Error("Invalid premise policy");
+  if (tool !== undefined && (typeof tool?.scope !== "string" || !tool.scope.trim() ||
+      tool.scope.length > 1024 || typeof tool.save !== "function")) throw Error("Invalid tool store");
   const reuse = session !== undefined;
   const domains = reuse || interpret !== undefined || valid !== undefined;
   if (reuse && (!captures.has(session) || session.contract !== contract || interpret !== undefined ||
@@ -185,6 +190,16 @@ function generatedCases(options, run, collect, budget) {
       if (typeof ok !== "boolean") throw Error("Invalid repair evidence");
       (ok ? actionable : deferred).push(n);
     }
+    if (premise && actionable.length) {
+      const { hold, summary } = await require("./premise.cjs").verifyPremise(
+        { inputs, expected, actual }, actionable,
+        { premise, valid, reference, observe, consistent, repairable, contract }, context, parse);
+      report.probes = summary;
+      for (const n of hold) deferred.push(n);
+      deferred.sort((a, b) => a - b);
+      actionable.splice(0, actionable.length, ...actionable.filter(n => !hold.has(n)));
+    }
+    if (tool) await require("./premise.cjs").saveVerification(tool, contract, { inputs, expected, failed, excluded, suite });
     collect?.({ inputs, expected, failed, excluded, revision: context.revision });
     return {
       suite, ...report, failed, ...(deferred.length && { deferred }),
@@ -196,4 +211,7 @@ function generatedCases(options, run, collect, budget) {
   };
 }
 
-module.exports = { generatedCases, contractSession };
+function replayVerification(tool, options) {
+  return require("./premise.cjs").replayVerification(tool, options, parse);
+}
+module.exports = { generatedCases, contractSession, replayVerification };

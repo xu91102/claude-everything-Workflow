@@ -71,7 +71,8 @@ function classify(snapshot, highRisk, riskPaths) {
     "-z", pinned, "--", ":(literal)" + file);
   const match = /^(\d+)\t(\d+)\t/.exec(stats);
   if (!match || !git("ls-tree", "-z", pinned, "--", ":(literal)" + file)) return "new or unknown source";
-  return Number(match[1]) + Number(match[2]) > 10 ? "large diff" : "local fix";
+  return Number(match[1]) + Number(match[2]) > 10 ? "large diff" :
+    require("./impact.cjs").impact(snapshot, file, testFile) || "local fix";
 }
 
 function projectRoute(options, plans) {

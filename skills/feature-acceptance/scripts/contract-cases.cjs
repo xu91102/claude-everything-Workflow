@@ -139,12 +139,7 @@ function combine(plan, valid, lowCost = false, semantic = false) {
     const id = row.join(",");
     if (seen.has(id)) continue;
     seen.add(id);
-    const ok = valid(structuredClone(tuple(row)));
-    if (typeof ok !== "boolean") {
-      // Drain accidental promise rejections without accepting async filters.
-      if (require("node:util").types.isPromise(ok)) Promise.prototype.catch.call(ok, () => {});
-      throw Error("Invalid domain predicate");
-    }
+    const ok = inDomain(valid, tuple(row));
     if (ok) pool.push(row);
   }
   if (pool.length < 2) throw Error("Insufficient valid combinations");
@@ -164,4 +159,13 @@ function combine(plan, valid, lowCost = false, semantic = false) {
   });
 }
 
-module.exports = { prompt, combine };
+function inDomain(valid, row) {
+  const ok = valid(structuredClone(row));
+  if (typeof ok !== "boolean") {
+    if (require("node:util").types.isPromise(ok)) Promise.prototype.catch.call(ok, () => {});
+    throw Error("Invalid domain predicate");
+  }
+  return ok;
+}
+
+module.exports = { prompt, combine, inDomain };

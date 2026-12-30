@@ -6,7 +6,7 @@ const { execFileSync } = require("node:child_process");
 const { createHash } = require("node:crypto");
 
 const { allowance, checkpoints } = require("./repair-control.cjs");
-const { generatedCases, contractSession } = require("./generated-cases.cjs");
+const { generatedCases, contractSession, replayVerification } = require("./generated-cases.cjs");
 
 function relative(file) {
   return typeof file === "string" && !file.includes("\\") && !file.includes("\0") &&
@@ -89,7 +89,7 @@ function routes(checks, budget) {
     }
     ids.add(id);
     return { id, paths: [...paths], testPaths: [...testPaths], run, highRisk, independent, generated: cases !== undefined,
-      repairGuard: cases?.repairable !== undefined, contractGuard: cases?.consistent !== undefined };
+      repairGuard: cases?.repairable !== undefined || cases?.premise !== undefined || cases?.tool !== undefined, contractGuard: cases?.consistent !== undefined };
   });
 }
 
@@ -121,6 +121,7 @@ async function evaluate(check, stage, fn, context) {
       const record = { id, stage, status, evidence };
       if (stage === "independent" && check.generated) {
         record.suite = result.suite;
+        if (result.probes) record.probes = Object.freeze(result.probes);
         if (result.conflicts) record.conflicts = Object.freeze(result.conflicts);
         if (status === "FAIL") {
           if (result.deferred) record.deferred = Object.freeze(result.deferred);
@@ -316,4 +317,4 @@ async function runLoop(options, route) {
   }
 }
 
-module.exports = { verifyChange, verifyProject, contractSession };
+module.exports = { verifyChange, verifyProject, contractSession, replayVerification };

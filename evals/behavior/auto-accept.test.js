@@ -784,3 +784,108 @@ test("invalid repair evidence stops other failing routes without requiring check
   assert.equal(calls, 0);
   assert.equal(r.status, "BLOCKED");
 });
+
+test("premise checks equivalent removed keys before spending a repair", async t => {
+  const p = promotion(t);
+  const input = "https://example.com/?z=%2f&%2F=%3a";
+  const settings = { removeQueryParameters: ["/"], sortQueryParameters: false };
+  const expected = rows => JSON.stringify(rows.map(() => "z=%2F"));
+  const observe = rows => JSON.stringify(rows.map(() => "z=%2f"));
+  const cases = {
+    contract: "removed key spelling is immaterial", valid: () => true, lowCost: true,
+    interpret: () => JSON.stringify([[input, input + "#x"], [settings]]),
+    reference: expected, observe, consistent: ([s]) => s.includes("&%2F="),
+    repairable: () => true, premise: "removed-query-keys",
+  };
+  const r = await p.check({ cases, retain: undefined, repair: () => assert.fail() });
+  assert.equal(r.repairs, 0);
+  assert.equal(r.status, "FAIL");
+  const check = r.rounds[0].results[1];
+  assert.deepEqual(check.deferred, [1, 2]);
+  assert.ok(check.probes.variants >= 2);
+});
+
+test("premise replay blocks unstable behavior and preserves repeatable failures", async t => {
+  for (const stable of [true, false]) {
+    const p = promotion(t);
+    let count = 0;
+    const cases = { ...p.cases, premise: true, lowCost: true, valid: () => true,
+      propose: undefined, interpret: () => '[["a","b"]]', reference: rows => JSON.stringify(rows.map(() => 2)),
+      observe: rows => { count++; return JSON.stringify(rows.map((_, i) => !i && (count === 1 || stable) ? 0 : 2)); } };
+    const r = await p.check({ cases, retain: undefined, repair: () => {} });
+    assert.equal(count, 2);
+    assert.equal(r.repairs, stable ? 1 : 0);
+    assert.equal(r.status, stable ? "FAIL" : "BLOCKED");
+  }
+});
+
+test("impact upgrades shared production callers and changed export shape only", async t => {
+  const { run, git, write } = repo(t);
+  write("one.js", "const a = require('./index');");
+  write("two.ts", "import x from './index.js';");
+  git("add", "one.js", "two.ts");
+  git("-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-qm", "clients");
+  assert.equal((await run({})).plans[0].reason, "shared dependency");
+  const single = repo(t);
+  single.write("index.js", "export function foo(x, y) { return x + y; }");
+  assert.equal((await single.run({})).plans[0].reason, "public signature");
+});
+
+test("reusable verification data replays passing rows only and rejects stale scopes", async t => {
+  const { replayVerification } = require("../../skills/feature-acceptance/scripts/change-loop.cjs");
+  const p = promotion(t);
+  let tool;
+  p.cases.tool = { scope: "library@1", save: x => { tool = x; } };
+  p.cases.observe = () => "[0,2,2]";
+  p.cases.consistent = ([n]) => n !== 2;
+  assert.equal((await p.check({ retain: undefined })).status, "FAIL");
+  assert.ok(tool);
+  const replay = (scope, value) => replayVerification(tool, { scope, contract: p.cases.contract,
+    observe(rows) { assert.deepEqual(rows, [[3]]); return JSON.stringify([value]); } });
+  assert.equal((await replay("library@1", 2)).status, "PASS");
+  assert.equal((await replay("library@1", 1)).status, "FAIL");
+  await assert.rejects(replay("library@2", 2));
+  tool.data += " ";
+  await assert.rejects(replay("library@1", 2));
+});
+
+test("blind ablation keeps only measured gains without regressions or unrelated activation", async () => {
+  const { experiment } = require("../first-pass/ablation.js");
+  const run = score => experiment({ tasks: ["work", "small"], controls: ["small"], features: ["guard","noise"],
+    repeat: 2, run: (task, enabled) => ({ work: task === "work", guard: enabled.includes("guard"), noise: enabled.includes("noise") }),
+    judge: score });
+  const r = await run(({work, guard, noise}) => ({
+    passed: !work || guard, detected: work && guard ? 1 : 0, calls: noise ? 1 : 0, cost: 2,
+  }));
+  assert.deepEqual(r.keep, ["guard"]);
+  assert.equal(r.rows.length, 16);
+  await assert.rejects(run(() => ({ passed: true, detected: NaN, calls: 0, cost: 0 })));
+});
+
+test("premise escapes plain deleted keys and handles rejected variant filters", async t => {
+  for (const reject of [false, true]) {
+    const p = promotion(t);
+    const settings = { removeQueryParameters: ["J"] };
+    const cases = {
+      contract: "ignore removed J", lowCost: true, premise: "removed-query-keys",
+      interpret: () => JSON.stringify([["?J=x&v=2", "?J=x&v=3"], [settings]]),
+      reference: rows => JSON.stringify(rows.map(() => 1)),
+      observe: rows => JSON.stringify(rows.map(() => 2)),
+      consistent: ([s]) => !s.startsWith("?%4a="),
+      valid: ([s]) => reject && s.startsWith("?%") ? Promise.reject(Error("bad filter")) : true,
+    };
+    const r = await p.check({ cases, retain: undefined, repair: () => assert.fail() });
+    assert.equal(r.repairs, 0);
+    assert.equal(r.status, reject ? "BLOCKED" : "FAIL");
+    if (!reject) assert.deepEqual(r.rounds[0].results[1].deferred, [1, 2]);
+  }
+});
+
+test("blind ablation never promotes over a missing baseline", async () => {
+  const { experiment } = require("../first-pass/ablation.js");
+  await assert.rejects(experiment({
+    tasks: ["work", "control"], controls: ["control"], features: ["guard"], repeat: 2,
+    run: (_, enabled) => enabled.length ? { ok: true } : undefined,
+    judge: data => ({ passed: !!data, detected: 0, calls: 0, cost: 0 }),
+  }), /Missing artifact/);
+});
