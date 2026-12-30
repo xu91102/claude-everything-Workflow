@@ -22,7 +22,7 @@
 ## REVIEW 与 VERIFY
 
 ticket as the Spec source：按 `skills/code-review/SKILL.md` 审查 active worktree 包，base 为 pre-ticket base，ticket 为 Spec source。
-审查包和 fresh verification 要求以入口为准；失败时 ticket 保持 `in-progress`，不得进入 RESOLVE。
+将票中标记为独立实跑的验收项随候选交审查者，核对每项执行证据。审查包和 fresh verification 要求以入口为准；失败时 ticket 保持 `in-progress`，不得进入 RESOLVE。
 
 ## RESOLVE 与 REFRESH_FRONTIER
 

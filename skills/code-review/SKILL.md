@@ -76,9 +76,12 @@ must derive the expected result independently from the original request and call
 Verify the units and scope of limits. Challenge an assumption shared by the patch and its
 tests through an existing entry point. A new helper or the author's expectation alone
 cannot establish the result. Cover target, preservation and boundary behavior at the caller. For each,
-identify the input, expected result, actual assertion and execution evidence. Pick the nearest
-boundary that could falsify the fix. Reuse matching raw results on this candidate. One run
-may cover all three. Run a minimal temporary probe for missing coverage. For pure prose or formatting
+identify the input, expected result, actual assertion and execution evidence. Include deferred checks from plan review
+in the frozen package. Independently exercise them on the candidate before clearance.
+Group inputs that share the same failure mechanism. Run representative variants and
+a valid control together through the caller, keeping each assertion visible even after a failure.
+Report related failures together for one repair within each axis. Rerun the set after changes. Reuse matching raw
+results on this candidate. One run may cover all three. Probe missing coverage separately. For pure prose or formatting
 report why this does not apply and run the relevant document checks.
 
 Run the check on the exact frozen candidate, including task-owned new files, in an authorized disposable

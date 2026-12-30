@@ -39,7 +39,8 @@ changes require compatibility, failure handling, migration and rollback.
 
 Before presenting the saved Spec, delegate [adversarial review](references/spec-document-reviewer-prompt.md)
 to a fresh independent read-only agent. Only PASS on this exact version permits
-`READY_FOR_USER_REVIEW`. Missing independent review or unresolved evidence returns `REVIEW_BLOCKED`.
+`READY_FOR_USER_REVIEW`. Missing independent review or missing decisive evidence returns `REVIEW_BLOCKED`.
 Return user decisions via `BLOCKED_BY_UNRESOLVED_DECISION`. Never approve your own design.
+Carry deferred checks in the review result through implementation and independent code review.
 Present the path, key decisions, review result and remaining risks for explicit approval. Follow
 [the protocol](references/spec-protocol.md) for publication and handoff to the router.

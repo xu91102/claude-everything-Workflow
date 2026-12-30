@@ -58,6 +58,11 @@ Before presentation, delegate the draft graph to a fresh independent read-only a
 counterexample where each ticket passes but the outcome fails. Require PASS for this graph.
 Reuse unchanged Spec decisions. If blocked, stop and report the gap.
 
+Put deferred checks from the source review in the affected ticket's acceptance criteria.
+Mark each for independent execution with the public input and expected outcome. If graph
+review adds a check, update the affected criteria and obtain independent re-review of the
+changed graph before presentation. A fresh session must be able to run it from the ticket.
+
 Present the numbered draft with title, blocked-by list, delivered behavior and acceptance criteria. Ask
 whether the acceptance criteria, granularity and blocking edges are correct, and whether any ticket should
 merge or split. Do not publish before approval.

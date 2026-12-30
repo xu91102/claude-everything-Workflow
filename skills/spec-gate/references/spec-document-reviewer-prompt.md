@@ -15,8 +15,15 @@ decisions or placeholders, dependencies, migration and recovery where relevant.
 For disputed runtime behavior, run the smallest distinguishing case on the current tree
 or a disposable prototype, directly or via an isolated runner. Verify the raw result against
 the caller contract. Record revision, command, matched assertion, expected vs actual and exit code.
-A direct contradiction of an explicit requirement needs a citation. Speculation alone cannot
-fail a plan. Missing decisive evidence, skipped or unsafe execution means BLOCKED.
+For a runtime objection to fail the plan, show how the trigger is reachable through a real
+caller or supported input and which required outcome would change. A prototype alone proves
+a mechanism. Cite direct requirement contradictions. Missing decisive evidence, skipped
+or unsafe required probes, unresolved safety or compatibility decisions remain BLOCKED.
+
+If a reversible detail can be settled on the candidate without changing the design, return
+it under deferred checks with the caller, input and expected outcome. Include these checks
+in the plan handoff for independent execution after implementation. Keep out-of-scope
+hardening advisory. Stop exploring variants once the design decision is settled.
 
 Carry the premise, failing check and attempt count across drafts. After two failures of the
 same check under the same premise, test that premise directly before another revision. Record
@@ -27,9 +34,9 @@ Return a verdict, the counterexample, expected outcome and check. Cite the affec
 and consequence for each material gap. Omit style advice.
 
 - PASS only if the plan survives and its acceptance checks are repeatable.
-- FAIL for a concrete design or verification gap. Author corrects it and delegates a fresh
+- FAIL for a material design or verification gap. Author corrects it and delegates a fresh
   review of the updated draft. Preserve the counterexample as an acceptance case.
-- BLOCKED for missing evidence or a consequential user choice. Identify which one. Never
+- BLOCKED for missing decisive evidence or a consequential user choice. Identify which one. Never
   decide for the user.
 
 For a fixed budget, reserve implementation, probes, repairs and fresh rechecks before
