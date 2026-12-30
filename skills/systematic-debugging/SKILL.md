@@ -9,7 +9,7 @@ description: Diagnose bugs, flaky failures, slowness, and performance regression
 
 - 预期 TDD RED 回 GREEN；语法/依赖等无关失败单列处理。
 - 首次普通失败且报错与调用链已证实原因，最小修复并重跑。
-- 根因不明、修复无效、同类复发、flaky 或性能回归，进入下方**证据闭环**，按需读 [调试方法参考](references/debugging-methods.md)。所有路径保留脱敏症状与验证证据。
+- 根因不明、修复无效、同类复发、flaky 或性能回归，进入下方**证据闭环**。按需读 [调试方法参考](references/debugging-methods.md)，核验性能测量时看其中的同负载对照。所有路径保留脱敏症状与验证证据。
 
 ## 证据闭环
 

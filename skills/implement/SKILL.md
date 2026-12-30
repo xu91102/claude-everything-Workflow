@@ -16,6 +16,6 @@ disable-model-invocation: true
 
 ## 实施与验收
 
-1. 按 `rules/02-implementation.md` 追调用方，用测试或反例护住易误改行为，不写逐文件计划。
+1. 按 `rules/02-implementation.md` 追调用方，用测试或反例护住易误改行为，不写逐文件计划。改共享逻辑时，沿数据格式或事件时序找间接消费者，用最小回归验证兼容所依赖的关键假设，未证实的标明缺口。
 2. 按 `test-driven-development` 最小实现：预期 RED 继续 GREEN，意外失败交 `systematic-debugging`。
 3. 按 `rules/common/testing.md` 验收；ticket 须验收与独立审查通过后 resolve。推送/建 PR 前须按 `skills/code-review/SKILL.md` 独立审查（禁自审），不擅自扩范围或执行外部写入。

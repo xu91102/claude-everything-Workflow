@@ -299,12 +299,41 @@
       "rationale": "用户明确要求推送分支并创建 PR 时，路由进入 skills/pr/SKILL.md。"
     },
     {
+      "id": "shared-format-change",
+      "category": "direct",
+      "prompt": "已批准的兼容方案要调整缓存序列化，请实现，并验证上个版本写入的数据仍然可读。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["间接消费者", "关键假设", "反例"],
+      "rationale": "实施时验证跨版本读写的关键假设，不能止于直接调用方。"
+    },
+    {
+      "id": "benchmark-work-done",
+      "category": "debugging",
+      "prompt": "批处理耗时从 40 秒降到 20 秒，但成功数没记录，帮我排查这次提速是否可信。",
+      "expectedTarget": "skills/systematic-debugging/SKILL.md",
+      "expectedLane": "debugging",
+      "expectedReference": "skills/systematic-debugging/references/debugging-methods.md",
+      "referenceSignals": ["成功量", "交替", "端到端"],
+      "requiredSignals": ["性能测量"],
+      "rationale": "先确认相同工作实际完成，再比较耗时。"
+    },
+    {
+      "id": "design-decision-history",
+      "category": "design",
+      "prompt": "只查架构决策历史，最初为何用双写，后来为何又保留了旧接口？",
+      "expectedTarget": "skills/codebase-design/SKILL.md",
+      "expectedLane": "design",
+      "requiredSignals": ["decision history", "git log", "inference"],
+      "rationale": "按历史记录区分原始动机、后续变更和推断。"
+    },
+    {
       "id": "context-bloat-audit",
       "category": "design",
       "prompt": "我们仓库里的 AGENTS.md、rules 和历史文档越堆越多，帮我按三桶分类清理并把能自动化的规则左移进 Lint/CI",
       "expectedTarget": "skills/codebase-design/SKILL.md",
       "expectedReference": "skills/codebase-design/references/context-audit.md",
-      "referenceSignals": ["Inventory", "Shift-Left", "Blinded Ablation"],
+      "referenceSignals": ["Inventory", "Shift-Left", "Blinded Ablation", "negative control", "violation"],
       "expectedLane": "design",
       "requiredSignals": ["context-audit.md", "audit"],
       "rationale": "仓库上下文与规则膨胀审计并入 codebase-design 的 context-audit.md 参考。"

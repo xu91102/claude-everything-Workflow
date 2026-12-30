@@ -1,11 +1,11 @@
 ---
 name: codebase-design
-description: Design deep modules/seams or run read-only architecture audit.
+description: Module design, architecture/rule audits, decision history.
 ---
 
 # Codebase Design
 
-Design deep modules: substantial behavior behind a small interface, placed at a clean seam and tested
+Design deep modules around clear seams: substantial behavior behind a small interface, placed at a clean seam and tested
 through that interface.
 
 ## Vocabulary
@@ -47,6 +47,13 @@ Read `references/deepening.md` when merging shallow modules or changing dependen
 When the user explicitly requests an architecture-health audit, inspect high-churn subsystems for
 shallow modules, pass-through layers, or leaked ordering/error invariants and report evidence-backed
 deepening candidates without modifying files.
+
+## Decision History
+
+For “why was this chosen?”, trace the introducing change and later revisions with `git log -S`
+or path history. Check the corresponding PR discussions or decision records. Cite each documented
+reason separately from inference and unknowns. Current behavior alone cannot establish past intent.
+Answer read-only and skip the design template.
 
 ## Context & Rules Audit
 
