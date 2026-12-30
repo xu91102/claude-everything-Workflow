@@ -81,3 +81,68 @@ test("recorded project outcomes and usage reproduce the paired run", () => {
   assert.deepEqual([A.total, B.total], [1625914, 1926525]);
   assert.deepEqual([A.uncachedInput, B.uncachedInput], [94219, 92099]);
 });
+
+function workflow() {
+  const rows = sample();
+  const calls = [];
+  for (const arm of ["A", "B"]) {
+    for (const row of rows) {
+      const candidate = row.id + arm;
+      Object.assign(row[arm], {
+        candidate, reviewed: candidate, verdict: "PASS", changed: false, planVerdict: "PASS",
+        probe: { candidate, matched: 1, passed: true },
+      });
+    }
+    for (const phase of ["plan", "develop", "review", "recheck", ...(arm === "B" ? ["challenge"] : [])]) {
+      calls.push({ arm, thread: arm + phase, phase, childThreads: [], ids: rows.map(row => row.id),
+        input_tokens: 90, cached_input_tokens: 80, output_tokens: 10 });
+    }
+  }
+  return { rows, calls };
+}
+
+test("workflow counts shared calls once and separates acceptance from reviewed delivery", () => {
+  const { compareWorkflow } = require("./workflow");
+  const data = workflow();
+  data.rows[0].B.probe.matched = 0;
+  data.rows[1].B.reviewed = "old";
+  data.rows[2].B.verdict = "BLOCKED";
+  data.rows[3].B.probe.candidate = "old";
+  data.rows[4].A.checks.timeout = false;
+  const stats = compareWorkflow(data);
+  assert.deepEqual([stats.A.delivered, stats.B.delivered, stats.B.completed], [4, 1, 5]);
+  assert.deepEqual([stats.A.tokens, stats.B.tokens, stats.withinBudget], [400, 500, false]);
+  data.calls.push({ ...data.calls[0], thread: "retry" });
+  assert.equal(compareWorkflow(data).withinBudget, true);
+});
+
+test("workflow rejects incomplete accounting or missing independent phases", () => {
+  const { compareWorkflow } = require("./workflow");
+  for (const mutate of [
+    d => d.calls.pop(),
+    d => d.calls[0].ids.pop(),
+    d => delete d.calls[0].childThreads,
+    d => d.calls[2].childThreads.push("unmetered"),
+    d => d.calls.push(d.calls[0]),
+    d => d.calls.push({ ...d.calls[0], thread: d.calls[0].thread + "\n" }),
+    d => d.calls.push({ ...d.calls[0], thread: d.calls[0].thread.toLowerCase() }),
+    d => delete d.calls[0].output_tokens,
+    d => d.calls[0].cached_input_tokens = 91,
+    d => d.rows[0].B.changed = true,
+  ]) {
+    const data = workflow();
+    mutate(data);
+    assert.throws(() => compareWorkflow(data));
+  }
+});
+
+test("workflow requires plan approval and a positive assertion for the current candidate", () => {
+  const { compareWorkflow } = require("./workflow");
+  const data = workflow();
+  data.rows[0].B.planVerdict = "FAIL";
+  data.rows[1].B.probe.passed = false;
+  delete data.rows[2].B.probe;
+  data.rows[3].B.probe.matched = "1";
+  data.rows[4].B.candidate = data.rows[4].B.reviewed = data.rows[4].B.probe.candidate = "";
+  assert.equal(compareWorkflow(data).B.delivered, 0);
+});

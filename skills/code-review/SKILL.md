@@ -37,7 +37,13 @@ evidence is `BLOCKED`, not `PASS`.
 
 ## Select review depth
 
-`--mode auto` is the default. Always delegate review to a fresh independent read-only subagent (`independent` or `dual`), selected by risk and verification evidence, not file count, model generation or confidence. State the selected mode and reason briefly.
+Only the coordinator dispatches reviewers. If you are an assigned reviewer, do not delegate again.
+The coordinator sends the relevant review criteria without dispatch instructions. For a fixed
+budget, disable nested delegation in the runner and check the event stream. If the runner
+cannot bound or account for further calls, stop before dispatch. Never trade away an independent
+review, counterexample or required recheck to fit the budget.
+
+`--mode auto` is the default. The coordinator always delegates review to a fresh independent read-only subagent (`independent` or `dual`), selected by risk and verification evidence, not file count, model generation or confidence. State the selected mode and reason briefly.
 
 | Mode | Trigger | Execution |
 | --- | --- | --- |
@@ -66,8 +72,10 @@ available, return `BLOCKED`, mark review `NOT RUN`, and do not claim completion.
 ## Require an executed counterexample
 
 For behavior changes (including instructions that change agent behavior), the Standards reviewer
-selects the riskiest assumption and specifies a falsifying input and expected observable result
-from the contract. Include a preservation case for shared paths. Use an existing targeted test
+must derive the expected result independently from the original request and caller contract.
+Verify the units and scope of limits. Challenge an assumption shared by the patch and its
+tests through an existing entry point. A new helper or the author's expectation alone
+cannot establish the result. Include a preservation case for shared paths. Use an existing targeted test
 when it exercises that input. Otherwise use a minimal temporary probe. For pure prose or formatting
 report why this does not apply and run the relevant document checks.
 
@@ -78,6 +86,9 @@ matched case, assertion, expected vs observed outcome and exit code. Compare the
 to establish a regression. A demonstrated defect fails review. Missing execution, unsafe setup,
 zero matches, skipped probes or inconclusive results mean `BLOCKED`, even with a green suite.
 Rerun affected probes after edits and check prior passing behavior. Reuse unchanged evidence only.
+For multiple tasks within one disclosure boundary, share only common instructions across
+compatible reviews. Keep each full diff, inputs, probe and verdict linked to its own
+candidate. Missing evidence blocks that task. Preserve role isolation and fresh rechecks.
 
 ## Report and follow-up
 

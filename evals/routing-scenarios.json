@@ -71,7 +71,7 @@
       "prompt": "帮我审查一下当前分支相对 main 的代码改动",
       "expectedTarget": "skills/code-review/SKILL.md",
       "expectedLane": "review",
-      "requiredSignals": ["Review", "diff", "executed counterexample", "zero matches", "BLOCKED"],
+      "requiredSignals": ["Review", "diff", "executed counterexample", "zero matches", "BLOCKED", "derive the expected result", "units", "Only the coordinator", "do not delegate again", "nested"],
       "rationale": "固定基线的代码审查应进入 code-review。"
     },
     {
@@ -177,7 +177,7 @@
       "expectedTarget": "skills/spec-gate/SKILL.md",
       "expectedLane": "formal-spec",
       "expectedReference": "skills/spec-gate/references/spec-document-reviewer-prompt.md",
-      "referenceSignals": ["counterexample", "simpler", "BLOCKED"],
+      "referenceSignals": ["counterexample", "simpler", "BLOCKED", "same disclosure boundary", "reserve", "per task"],
       "requiredSignals": ["Spec", "approval", "independent", "invariant", "REVIEW_BLOCKED"],
       "rationale": "显式要求 formal Spec 必须进入 spec-gate 并等待用户批准。"
     },

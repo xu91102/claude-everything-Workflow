@@ -32,3 +32,11 @@ node evals/issue-replay/score.js < evals/issue-replay/sample.json
 ## 样本来源
 
 [sample.json](sample.json) 记录 PR #133 本次修订与 2409598 基线的五对有效会话，Codex CLI 0.178.0，gpt-6.3-astra，low。A 和 B 分别用基线和修订版。两版自测均为 5/5，整单均为 2/5，各有 3 组目标检查未通过、2 组新增回归。B 的 receipt 有一组失败仅因报错文字不同，在补充行为检查中通过。A 与 B 总 Token 分别为 1,625,914 和 1,926,525。B 的目录题有一次宿主超时未返回用量，用相同输入重新开发。记录只含完整配对，未计这笔未知消耗及另做的反序复测。
+
+## 完整工作流对照
+
+用 `node evals/issue-replay/workflow.js < run.json` 离线核算。A 使用同轮主线，B 使用独立方案审查和实跑反例。固定题面、旧源码可见范围和验收集，禁止把历史修复、隐藏断言或上一轮答案交给开发、规划或审查角色。按轮比较整套编排，记录上下文裁剪和批量方式。先给后续开发、反例、返工与全新复审留出额度，缺少余量时停止并报告未完成，禁止跳过阶段或用历史消耗替代同轮主线。
+
+- `rows` 沿用五对校准记录和各版本的 self、checks。每版另填 changed（首审后是否返工改稿）、candidate（终稿摘要）、reviewed（复审对象摘要）、verdict（复审两轴均通过才填 PASS）。B 另填 planVerdict（独立方案审查结论）和 probe 对象，含 candidate、matched（实际命中数）、passed（断言全部通过）。每单须先核实独立方案审查通过。缺失或无效的执行证据不能放行。completed 表示通过项目主验收，delivered 另要求该版审查放行。补充检查另列。
+- `calls` 是唯一计费用量来源。每次模型调用一行，记录 arm、全局唯一 thread（不区分大小写，不含首尾空白）、涉及的工单 ids 数组、phase、input_tokens、cached_input_tokens、output_tokens。阶段为 plan（含改稿）、challenge（独立方案审查）、develop、review、repair、recheck。协调者统一分派，禁用嵌套委派。从每次调用的宿主事件收集子线程 ID 到 childThreads 数组，缺字段或非空时拒绝该轮预算结论，单列已知用量。逐次记重试，共享调用只记一次。输入已含缓存。withinBudget 比较 B 和 A 的输入加输出，超额仍输出真实成绩。
+- 缺阶段、重复线程或不完整用量会报错。脚本无法识别未上报的调用或证明实际执行，须另外用宿主事件逐笔对账，核对各角色隔离、方案版本、完整差异、命令、断言和退出码。用量未知时不得宣称预算达标。格式示例见 [离线测试](score.test.js)。

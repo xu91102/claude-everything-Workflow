@@ -2,7 +2,9 @@
 
 Give a fresh read-only reviewer the original request, confirmed decisions, verified facts and
 exact draft (Spec, proposal or ticket graph). Include the decisive caller or contract evidence
-up front. Exclude author advocacy and chat history. Report all material gaps together.
+up front, including units, limits and one behavior that must survive. Exclude chat history
+and author advocacy. Report all material gaps together with the smallest decisive checks.
+Do not reopen settled choices or require implementation details that cannot affect the outcome.
 
 Try to disprove the most consequential assumption. Derive what must hold from the user goal,
 constraints and failure cost. Try a simpler option, then a concrete counterexample involving
@@ -19,9 +21,13 @@ and consequence for each material gap. Omit style advice.
 - BLOCKED for missing evidence or a consequential user choice. Identify which one. Never
   decide for the user.
 
-Reserve room for implementation, code review, probes and repairs within the existing task
-budget. Count input (including cache hits), output and retries across roles. Reuse one
-handoff. If evidence is missing, obtain it before re-review. If no budget or independent
-context remains, or the same blocker persists without new evidence, stop as BLOCKED before recommending,
-implementing or publishing a blocked plan. Return user choices to the router. For a formal
-Spec use the corresponding outcome in the Spec Gate protocol. Review grants no approval.
+For a fixed budget, reserve implementation, probes, repairs and fresh rechecks before
+dispatch. Charge each call once including cached input, output and retries. Unknown cost
+blocks a budget claim. Reuse the handoff. Share instructions only within the same role
+and same disclosure boundary. Keep evidence, draft identity and verdict separate per task.
+Never combine authors with reviewers or independent axes required to stay isolated.
+
+Recheck only changed drafts or evidence in a fresh context. If capacity is unavailable,
+the remaining work cannot fit, or a blocker repeats without new evidence, stop as BLOCKED.
+Return user choices to the router. For formal Specs follow the Spec Gate protocol.
+Review grants no approval.

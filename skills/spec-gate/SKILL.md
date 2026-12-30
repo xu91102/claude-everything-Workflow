@@ -29,7 +29,9 @@ Save to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` (unless another ig
 Derive the design from the user outcome, verified constraints and failure cost, even without a
 handoff. Carry forward priorities and falsifiable assumptions. Map each invariant to a decision
 and repeatable acceptance check, including any existing behavior that must survive. Compare the
-smallest viable option against the proposed solution. For complex or high-risk designs use
+smallest viable option against the proposed solution. Reuse the resolved handoff in the
+draft without another interview or recap. Include the actual caller, units of each limit
+and a negative case with an observable result. For complex or high-risk designs use
 [the template](references/spec-template.md). Public contracts, authorization and persistent schema
 changes require compatibility, failure handling, migration and rollback.
 

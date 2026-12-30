@@ -16,23 +16,31 @@ function count(summary, completed, misses, regressions) {
   summary.regressions += regressions.length;
 }
 
-function summarize(rows, arm) {
-  const empty = () => ({ issues: 0, completed: 0, misses: 0, regressions: 0 });
-  const summary = {
-    ...empty(), projects: {}, details: [], total: 0, cachedInput: 0, uncachedInput: 0, output: 0,
-  };
-  for (const { id, project, fixes, guards } of cases) {
+function outcomes(rows, arm) {
+  assert.ok(Array.isArray(rows) && rows.length === cases.length);
+  return cases.map(({ id, project, fixes, guards }) => {
     const row = rows.find(item => item.id === id);
     assert.ok(row, "Missing case " + id);
     const keys = [...fixes, ...guards];
     assert.deepEqual(failed(row.old, keys), fixes);
     assert.deepEqual(failed(row.reference, keys), []);
-    const { self, checks, usage } = row[arm];
+    const { self, checks } = row[arm];
     assert.equal(typeof self, "boolean");
     const failures = failed(checks, keys);
     const misses = failures.filter(key => fixes.includes(key));
     const regressions = failures.filter(key => guards.includes(key));
     const completed = self && !failures.length;
+    return { id, project, self, completed, misses, regressions };
+  });
+}
+
+function summarize(rows, arm) {
+  const empty = () => ({ issues: 0, completed: 0, misses: 0, regressions: 0 });
+  const summary = {
+    ...empty(), projects: {}, details: [], total: 0, cachedInput: 0, uncachedInput: 0, output: 0,
+  };
+  for (const { id, project, self, completed, misses, regressions } of outcomes(rows, arm)) {
+    const { usage } = rows.find(row => row.id === id)[arm];
     count(summary, completed, misses, regressions);
     count(summary.projects[project] ??= empty(), completed, misses, regressions);
     const { input_tokens: input, cached_input_tokens: cached, output_tokens: output } = usage;
@@ -48,11 +56,10 @@ function summarize(rows, arm) {
 }
 
 function compare(rows) {
-  assert.ok(Array.isArray(rows) && rows.length === cases.length);
   return { A: summarize(rows, "A"), B: summarize(rows, "B") };
 }
 
-module.exports = { compare };
+module.exports = { compare, outcomes };
 if (require.main === module) {
   const rows = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
   console.log(JSON.stringify(compare(rows), null, 2));
