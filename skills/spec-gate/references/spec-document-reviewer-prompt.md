@@ -1,31 +1,27 @@
-# Spec Document Reviewer Prompt
+# Independent plan review
 
-Read this reference only after a Spec has been written and the main self-review needs an independent, calibrated pass.
+Give a fresh read-only reviewer the original request, confirmed decisions, verified facts and
+exact draft (Spec, proposal or ticket graph). Include the decisive caller or contract evidence
+up front. Exclude author advocacy and chat history. Report all material gaps together.
 
-```text
-Review the Spec at [SPEC_FILE_PATH] for implementation-planning readiness.
+Try to disprove the most consequential assumption. Derive what must hold from the user goal,
+constraints and failure cost. Try a simpler option, then a concrete counterexample involving
+a caller, failure, retry, partial state or compatibility boundary. Would the proposed checks
+detect a wrong outcome? Check scope, unresolved choices, contradictory contracts, missing
+decisions or placeholders, dependencies, migration and recovery where relevant.
 
-Check:
-- Completeness: no TODO, TBD, placeholder, missing contract, or incomplete section.
-- Decision integrity: no unresolved user-owned choice is disguised as an implementation detail.
-- Consistency: requirements, architecture, interfaces, data flow, error handling, migration, and rollback agree.
-- Testability: each acceptance criterion has an automated seam or explicit repeatable manual check.
-- Scope: one coherent implementation ticket or ticket breakdown can deliver the result.
-- YAGNI: no unrequested subsystem or speculative extension.
-- Failure behavior: normal, adversarial, retry, partial-state, and compatibility paths are covered where relevant.
+Return a verdict, the counterexample, expected outcome and check. Cite the affected section
+and consequence for each material gap. Omit style advice.
 
-Only block on defects that can produce the wrong implementation or an unsafe plan. Keep wording and style suggestions advisory.
+- PASS only if the plan survives and its acceptance checks are repeatable.
+- FAIL for a concrete design or verification gap. Author corrects it and delegates a fresh
+  review of the updated draft. Preserve the counterexample as an acceptance case.
+- BLOCKED for missing evidence or a consequential user choice. Identify which one. Never
+  decide for the user.
 
-Return:
-
-## Spec Review
-Status: Approved | Issues Found | Blocked By Unresolved Decision
-
-Blocking issues:
-- [section]: [specific defect] — [planning impact]
-
-Advisory recommendations:
-- [non-blocking improvement]
-```
-
-If review finds a consequential unresolved decision, the main Spec Gate must return `BLOCKED_BY_UNRESOLVED_DECISION`; the reviewer must not answer it.
+Reserve room for implementation, code review, probes and repairs within the existing task
+budget. Count input (including cache hits), output and retries across roles. Reuse one
+handoff. If evidence is missing, obtain it before re-review. If no budget or independent
+context remains, or the same blocker persists without new evidence, stop as BLOCKED before recommending,
+implementing or publishing a blocked plan. Return user choices to the router. For a formal
+Spec use the corresponding outcome in the Spec Gate protocol. Review grants no approval.

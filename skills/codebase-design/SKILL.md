@@ -62,6 +62,13 @@ inventory, shift-left, and blinded ablation guide in [references/context-audit.m
 
 ## Output
 
+Before delivering an interface proposal, map the user goal, invariants and failure cost to
+caller-visible checks. Require PASS from a fresh read-only agent using the independent review
+in `skills/spec-gate/references/spec-document-reviewer-prompt.md`. Test the proposal against
+a counterexample from an actual caller. Reuse a verdict for identical inputs. History queries
+and audits without a proposed design skip this gate.
+
+
 ```text
 Module:
 Current interface and seam:

@@ -31,7 +31,8 @@ Each ticket:
 - delivers a narrow but complete path across every required layer;
 - is independently demoable or verifiable;
 - fits one fresh context window;
-- states acceptance criteria through public behavior;
+- derives public acceptance checks from the user outcome, failure cost and each affected
+  invariant, preserving priority decisions even when the source is only an issue;
 - declares every ticket that blocks it.
 
 Ticket bodies must describe the delivered behavior from the user's perspective. Do not include specific
@@ -51,6 +52,11 @@ Build a dependency graph and reject:
 - speculative tickets outside the approved scope.
 
 ## Review Gate
+
+Before presentation, delegate the draft graph to a fresh independent read-only agent under
+`skills/spec-gate/references/spec-document-reviewer-prompt.md`. Challenge the split with a
+counterexample where each ticket passes but the outcome fails. Require PASS for this graph.
+Reuse unchanged Spec decisions. If blocked, stop and report the gap.
 
 Present the numbered draft with title, blocked-by list, delivered behavior and acceptance criteria. Ask
 whether the acceptance criteria, granularity and blocking edges are correct, and whether any ticket should

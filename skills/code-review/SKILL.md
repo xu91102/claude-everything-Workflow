@@ -63,6 +63,22 @@ Lack of agent capacity is never a reason to fall back to self-review. If paralle
 `dual` review, run dual axes sequentially in fresh isolated contexts. If no independent context is
 available, return `BLOCKED`, mark review `NOT RUN`, and do not claim completion.
 
+## Require an executed counterexample
+
+For behavior changes (including instructions that change agent behavior), the Standards reviewer
+selects the riskiest assumption and specifies a falsifying input and expected observable result
+from the contract. Include a preservation case for shared paths. Use an existing targeted test
+when it exercises that input. Otherwise use a minimal temporary probe. For pure prose or formatting
+report why this does not apply and run the relevant document checks.
+
+Run the check on the exact frozen candidate, including task-owned new files, in an authorized disposable
+copy. A read-only reviewer may direct an isolated runner and inspect its raw output. Never change
+the reviewed tree, use secrets, or perform external writes. Record candidate identity, command,
+matched case, assertion, expected vs observed outcome and exit code. Compare the base when needed
+to establish a regression. A demonstrated defect fails review. Missing execution, unsafe setup,
+zero matches, skipped probes or inconclusive results mean `BLOCKED`, even with a green suite.
+Rerun affected probes after edits and check prior passing behavior. Reuse unchanged evidence only.
+
 ## Report and follow-up
 
 Report mode, base and scope source, then separate `Standards` and `Spec` findings with evidence and severity:

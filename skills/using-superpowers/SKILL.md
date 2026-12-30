@@ -23,6 +23,8 @@ description: Route non-trivial engineering workflows and resume outcomes.
   -> 声明完成 / 修复 / ready？        -> rules/common/testing.md
 ```
 
+交付技术方案时，从目标、约束和失败代价推导最小方案与验收标准。非正式方案也按 `skills/spec-gate/references/spec-document-reviewer-prompt.md` 交全新独立只读 Agent 提反例，通过后再交付。复用同版同依据审查。普通问答、流程建议和直接小修不另写方案。
+
 ## 交付收尾
 
 - `direct` 低风险单次交付与行为变化结合 `test-driven-development`；仅当存在 ≥2 张已批准、无 blocker、写入面不重叠的 frontier tickets 时，按 `skills/implement/references/parallel-delivery.md` 并行分派。

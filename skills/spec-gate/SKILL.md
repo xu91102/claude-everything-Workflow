@@ -1,6 +1,6 @@
 ---
 name: spec-gate
-description: Draft and self-review a formal Spec; wait for approval.
+description: Draft a Spec for independent review and approval.
 ---
 
 # Spec Gate
@@ -9,7 +9,7 @@ Create an implementation-ready design artifact from resolved decisions and verif
 
 ## Hard Gate
 
-Do not invoke implementation skills, write implementation code, or generate tickets until the saved Spec has passed self-review and the user has explicitly approved it.
+Do not invoke implementation skills, write implementation code, or generate tickets until the saved Spec has passed independent review and the user has explicitly approved it.
 Do not ask clarifying questions. If a user-owned decision can materially change the result, return `BLOCKED_BY_UNRESOLVED_DECISION` per [references/spec-protocol.md](references/spec-protocol.md).
 
 ## Inputs & Preflight
@@ -26,13 +26,18 @@ Consume only the task goal, risk classification, confirmed grilling handoff deci
 
 Save to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` (unless another ignored local workflow path is given). Treat every generated Spec as a local-only artifact: never stage or commit it.
 
-Keep the document proportional to the decisions needed: cover problem, intended behavior and scope, constraints, resolved implementation decisions, test seams and repeatable acceptance checks, and relevant risks/recovery. For complex or high-risk designs, read [references/spec-template.md](references/spec-template.md); public-contract, authorization, or persistent-schema changes must cover compatibility, failure behavior, migration, and rollback.
+Derive the design from the user outcome, verified constraints and failure cost, even without a
+handoff. Carry forward priorities and falsifiable assumptions. Map each invariant to a decision
+and repeatable acceptance check, including any existing behavior that must survive. Compare the
+smallest viable option against the proposed solution. For complex or high-risk designs use
+[the template](references/spec-template.md). Public contracts, authorization and persistent schema
+changes require compatibility, failure handling, migration and rollback.
 
-## Self-Review & User Review Gate
+## Independent review and approval
 
-1. Scan for `TODO`, `TBD`, placeholders, incomplete sections, and contradictions.
-2. Verify every consequential choice is resolved/delegated and architecture, interfaces, failure behavior, migration, tests, acceptance, and rollback agree.
-3. Verify each acceptance criterion maps to a repeatable automated/manual check and a coherent ticket breakdown.
-4. For complex or high-risk specs, read [references/spec-document-reviewer-prompt.md](references/spec-document-reviewer-prompt.md) and apply its calibrated review.
-
-Fix non-decision defects inline and re-review; if a new consequential decision emerges, return `BLOCKED_BY_UNRESOLVED_DECISION`. After self-review passes, present the saved path and compact decision/risk summary to request artifact approval (return `READY_FOR_USER_REVIEW`). On approval, handle tracker publication and outcome handoff per [references/spec-protocol.md](references/spec-protocol.md), then return control to `skills/using-superpowers/SKILL.md`.
+Before presenting the saved Spec, delegate [adversarial review](references/spec-document-reviewer-prompt.md)
+to a fresh independent read-only agent. Only PASS on this exact version permits
+`READY_FOR_USER_REVIEW`. Missing independent review or unresolved evidence returns `REVIEW_BLOCKED`.
+Return user decisions via `BLOCKED_BY_UNRESOLVED_DECISION`. Never approve your own design.
+Present the path, key decisions, review result and remaining risks for explicit approval. Follow
+[the protocol](references/spec-protocol.md) for publication and handoff to the router.
