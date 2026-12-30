@@ -90,8 +90,12 @@ expectation, resolve conflicts against the contract and add only missing coverag
 An exact duplicate is no new coverage. Do not invent a gap. Independently exercise
 the full set including deferred checks on this candidate before clearance.
 Reconcile failed assertions with the actual diff before judging a fix.
-Group inputs that share the same failure mechanism. Run representative variants and
-a valid control together through the caller, keeping each assertion visible even after a failure.
+Group inputs that share the same failure mechanism. Define the input class by caller
+behavior. Vary each relevant condition independently, then combine interacting ones
+such as event order and partial state. Include the nearest valid control. Enumerate
+small finite combinations. For larger domains, sample boundaries and report uncovered
+combinations. Run the set through the caller, keeping each assertion visible even after
+a failure. Pass the class rule and actual results into repair and recheck.
 Before requesting one repair per axis, vary the trigger within the same class and include
 the nearest valid lookalike. Report all failing rows together. Rerun the set after changes.
 Compare the full original matrix and added probes by case ID. Review PASS cannot override

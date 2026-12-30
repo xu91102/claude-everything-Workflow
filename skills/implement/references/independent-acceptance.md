@@ -26,8 +26,13 @@ Leave routine edits and advice on their current routes.
    including repaired cases. Keep each stable ID, original input, expected outcome
    and per-revision results. Mark passing cases to preserve. Carry the full matrix
    forward, including controls and new probes. A failure summary alone is insufficient.
-   If a case fails again, compare both triggers and test the shared assumption before
-   trying another fix. Missing history blocks repair until recovered.
+   Missing history blocks repair until recovered.
+6. For a behavior failure, recheck the cause on the failing revision before editing.
+   Contrast the current explanation with a competing explanation. Record a prediction
+   that separates them, then vary one trigger at the caller against a passing control.
+   Reuse exact evidence if it already tests that prediction. Identify the first
+   divergence. Replace a refuted assumption, even when a different case ID failed.
+   Block on inconclusive evidence or setup failure. Carry the contrast into replay.
 
 Under a fixed token budget, reserve the entire remaining path before dispatch. Reuse
 the original failing run for TDD. Keep each Issue isolated. Compact repeated logs,
