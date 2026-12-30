@@ -114,3 +114,91 @@ test("CLI refuses lossy numeric probes before deduplication", () => {
     assert.match(bad.stderr, /exact numbers/);
   }
 });
+
+test("a net improvement cannot absorb a new failure, regression or failed precheck", () => {
+  const first = request();
+  const second = { ...request(1), history: [record(first, [0, 2])], gap: [y] };
+  const current = record(second, [3]);
+  current.precheck.states[1] = "FAIL";
+  current.precheck.exit = 1;
+  const result = execute("finish", { ...second, ...current });
+  assert.deepEqual(result.fixed, [0, 2]);
+  assert.deepEqual(result.firstFailed, [3]);
+  assert.deepEqual(result.regressed, [1]);
+  assert.equal(result.newFailureGate, "FAIL");
+  assert.equal(result.gate, "FAIL");
+  const persistent = execute("finish", { ...second, ...record(second, [0]) });
+  assert.equal(persistent.newFailureGate, "PASS");
+  assert.equal(persistent.gate, "FAIL");
+});
+
+test("repair requires current, reproduced failures, controls and opposite caller decisions", () => {
+  const a = request();
+  const r = { ...a, ...record(a, [2]), proof: {
+    version: a.version, matrix: execute("matrix", a).matrix,
+    contrasts: [{ failed: 2, control: 0, accept: 0, reject: 2,
+      trigger: "broken envelope", prediction: "rescanning exposes cache", alternative: "decoder stops early" }],
+  } };
+  assert.deepEqual(execute("repair", r).failed, [2]);
+  for (const change of [
+    v => { v.proof.version = "old"; }, v => { v.proof.matrix = "old"; },
+    v => { v.proof.contrasts = []; }, v => { v.proof.contrasts[0].control = 2; },
+    v => { v.proof.contrasts[0].reject = 0; }, v => { v.proof.contrasts[0].reject = 1; },
+    v => { v.proof.contrasts[0].prediction = "decoder stops early"; },
+    v => { v.proof.contrasts[0].trigger = " "; },
+    v => { v.runs[1].states[2] = "PASS"; v.runs[1].exit = 0; },
+    v => { v.verdict = "BLOCKED"; },
+    v => { for (const run of v.runs) run.states[1] = "FAIL"; },
+  ]) {
+    const candidate = structuredClone(r);
+    change(candidate);
+    assert.throws(() => execute("repair", candidate));
+  }
+});
+
+test("paired replay cannot silently drop prior proof or accept a conflicting control", () => {
+  const a = request();
+  const prev = record(a, [2]);
+  prev.pairs = [{ accept: 0, reject: 2, trigger: "prefix" }];
+  const b = { ...request(1), paired: true, history: [prev] };
+  assert.throws(() => execute("inherit", b));
+  prev.proof = { version: a.version, matrix: prev.runs[0].matrix,
+    contrasts: [{ failed: 2, control: 0, accept: 0, reject: 2, trigger: "prefix",
+      prediction: "read cache", alternative: "reject whole input" }] };
+  assert.deepEqual(execute("inherit", b).history, ["P", "P", "F"]);
+  const conflict = { ...request(), gap: [[x[0], 90]] };
+  const proof = structuredClone(prev.proof);
+  proof.matrix = execute("matrix", conflict).matrix;
+  proof.contrasts[0].control = 3;
+  assert.throws(() => execute("repair", { ...conflict, ...record(conflict, [2]), proof }));
+});
+
+test("a paired PASS needs both caller inputs on this revision", () => {
+  const r = request();
+  const green = { ...r, ...record(r, []), paired: true };
+  assert.throws(() => execute("finish", green));
+  const pairs = [{ accept: 0, reject: 1, trigger: "eligibility" }];
+  assert.equal(execute("finish", { ...green, pairs }).gate, "PASS");
+  for (const reject of [0, -1, 3, "1"]) {
+    assert.throws(() => execute("finish", { ...green, pairs: [{ ...pairs[0], reject }] }));
+  }
+});
+
+test("a later round cannot hide an earlier pair behind another pair", () => {
+  const a = request();
+  const trigger = "broken envelope";
+  const prior = record(a, [2]);
+  const pair = { accept: 0, reject: 2, trigger };
+  prior.pairs = [pair, { accept: 0, reject: 1, trigger: "shape" }];
+  prior.proof = { version: a.version, matrix: prior.runs[0].matrix,
+    contrasts: [{ ...pair, failed: 2, control: 0, prediction: "cache", alternative: "no result" }] };
+  const b = { ...request(1), paired: true, history: [prior] };
+  const full = { ...b, ...record(b, [2]), pairs: prior.pairs };
+  assert.throws(() => execute("finish", { ...full, pairs: [pair] }));
+  assert.deepEqual(execute("finish", full).persistent, [2]);
+  for (const paired of [undefined, false]) {
+    const omitted = { ...b, ...record(b, []), paired };
+    assert.throws(() => execute("finish", omitted));
+    assert.throws(() => execute("inherit", { ...omitted, history: [{ ...prior, proof: undefined }] }));
+  }
+});

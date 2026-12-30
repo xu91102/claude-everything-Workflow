@@ -30,9 +30,14 @@ Leave routine edits and advice on their current routes.
 6. For a behavior failure, recheck the cause on the failing revision before editing.
    Contrast the current explanation with a competing explanation. Record a prediction
    that separates them, then vary one trigger at the caller against a passing control.
-   Reuse exact evidence if it already tests that prediction. Identify the first
-   divergence. Replace a refuted assumption, even when a different case ID failed.
-   Block on inconclusive evidence or setup failure. Carry the contrast into replay.
+   Derive probes from each current failure, including new IDs. If old probes pass
+   or both explanations predict the same outcome, build a fresh distinguishing
+   pair. Seal predictions before replay. Identify the first divergence from actual
+   results and discard refuted assumptions. Reuse only matching revision, inputs
+   and predictions. Block repair on inconclusive evidence or setup failure.
+7. Keep both directions in replay. Report newly failing probes separately from
+   regressions, persistent failures and fixes. Either kind of new failure blocks
+   delivery independently of net improvement. Never subtract fixes from failures.
 
 Under a fixed token budget, reserve the entire remaining path before dispatch. Reuse
 the original failing run for TDD. Keep each Issue isolated. Compact repeated logs,

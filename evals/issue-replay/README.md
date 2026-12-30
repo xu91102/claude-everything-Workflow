@@ -59,6 +59,12 @@ node evals/issue-replay/score.js < evals/issue-replay/sample.json
 3. `finish` 再传入独立裁决 verdict、precheck 和两份 runs。每份绑定 version、对应阶段的 matrix 摘要、不同的 log 原始日志引用、exit 和顺序一致的 states。继承项初跑失败也记 F。宿主须从实跑结果逐项匹配 PASS 或 FAIL，核对命令、测试文件、版本和原始日志。漏跑、跳过或异常均不能放行。脚本只核对结构和绑定，无法代替原始执行证据或全局线程账本。
 4. 仅 FAIL 可返工。保存本轮 version、blind、gap、verdict、precheck、runs 并追加进 history，保持原始 seed 和席数。开发者必须收到完整 rows、逐行 history 和当前补丁。稳定编号从 0 开始，每行历史自加入时起按轮记录，P 表示本轮适用的执行全部通过，F 表示至少一次失败。不得只发当前 failed。独立复审重复上述步骤，最终交付还须通过独立的项目验收。
 
+### 双向对照与返工准入
+
+- 新运行从首轮固定 `paired: true`，宿主将该选项与原始输入、完整历史一并封存。旧版账本可省略。每轮在 finish 和 history 中附上本版非空 pairs 数组。每个关键条件以 accept、reject 两个行号和 trigger 说明登记。逐版原样保留配对，新增配对另记。各失败对照须匹配已登记的配对。每版 `finish` 按稳定编号列出首次出现就失败的 firstFailed、上版通过本版失败的 regressed、持续失败的 persistent 和本次修复的 fixed。前两列任一非空即 newFailureGate 为 FAIL。其余持续失败仍阻断总 gate，BLOCKED 不得返工。
+- 返工前，用失败版本在原调用方重新区分原因。对每个失败输入，保持上下文，仅改变决定接受或拒绝的条件。两向都实跑，并保留一个通过的近邻对照。若旧探针已全绿、不能区分解释或出现新机制，按当前失败生成新对照。宿主保存扩充前每次试跑的版本、矩阵、逐行结果和原始日志。先封存预测，再对扩充的完整矩阵跑两次。逐项比对同版所有实跑，结果不一致时阻断返工与交付。失败不稳定、缺对照、结果不足以排除竞争解释或只有审查意见而没有失败断言时，停止返工并补证。
+- 使用与 finish 相同的记录加 proof 调用 `node evals/issue-replay/round.js repair`。proof 含 version、matrix 和 contrasts 数组。每个失败 ID 对应一条记录，含 failed、accept、reject、control 四个行号，以及触发条件 trigger、预期表现 prediction 和竞争解释的不同预测 alternative。failed 必须是配对一端。已通过的另一端可兼作 control。此模式约定每行最后一列是期望，前面各列是调用输入。成功返回原失败判定，仅允许返工。保存 proof 随该轮追加进 history，后续步骤重新核验。程序只验结构与结果绑定，宿主须核实预测封存时序、单一变量、接受与拒绝语义、实测分歧和原始日志，不得仅凭字段齐全认定根因。
+
 ## 单次返工消融
 
 用 `node evals/issue-replay/ablation.js < rows.json` 分析同一失败起点的配对变化。每个起点固定一份失败补丁、完整历史、原始任务、可见源码、执行器和评分集。复用同一轮的 main 开发手册作为对照。开发与返工始终保留独立审查，诊断分支只计一次修复后的实跑结果，不据此声称交付。

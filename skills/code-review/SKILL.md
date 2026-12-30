@@ -96,8 +96,11 @@ such as event order and partial state. Include the nearest valid control. Enumer
 small finite combinations. For larger domains, sample boundaries and report uncovered
 combinations. Run the set through the caller, keeping each assertion visible even after
 a failure. Pass the class rule and actual results into repair and recheck.
-Before requesting one repair per axis, vary the trigger within the same class and include
-the nearest valid lookalike. Report all failing rows together. Rerun the set after changes.
+Pair opposite decisions at the caller. For each material trigger, hold context
+constant and change one condition to show both what must be accepted and what must
+be rejected. Start from either direction. Run both, retain both IDs and flag any
+missing counterpart. A broad rejection can hide a lost valid result.
+Before requesting one repair per axis, report all failing rows together. Rerun the set after changes.
 Compare the full original matrix and added probes by case ID. Review PASS cannot override
 a failed or missing required check. Reuse matching raw
 results on this candidate. One run may cover all three. Probe missing coverage separately. For pure prose or formatting
