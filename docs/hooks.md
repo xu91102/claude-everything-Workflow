@@ -6,6 +6,22 @@
 - 自定义 Hook 从 stdin 读取 JSON；警告写 stderr，只有协议需要时写 stdout。
 - 退出码 `0` 表示继续，`2` 仅供 `PreToolUse` 阻止调用，其他非零表示记录错误但不自动阻止。
 
+## 选择 Hook 运行时
+
+默认使用 Node.js。要让质量 Hook 直接通过 Bun 启动，在宿主的 PATH 中安装 Bun（CI 使用 1.4.2），再通过 CEW CLI 安装。源码安装可将下方的 `npx claude-everything-workflow` 换成 `node bin/claude-everything-workflow.js`。
+
+```sh
+npx claude-everything-workflow install --hook-runtime=bun --dry-run
+npx claude-everything-workflow install --hook-runtime=bun
+npx claude-everything-workflow install --hook-runtime=node
+```
+
+前两行分别预览和启用 Bun，第三行用于恢复 Node.js。可配合 `--claude-only`、`--codex-only` 或 `--antigravity-only` 限定宿主。Codex 命令变化后在 `/hooks` 中重新审阅。再次安装时省略运行时选项会恢复默认值。
+
+- Bun 只运行 Claude Code 和 Antigravity 的编辑、提交检查及 Codex 的补丁检查。安装器、学习观察器和市场插件保持 Node.js，仍需保留 Node.js 和 npm。
+- 安装前会检查 Bun 能否运行。Hook 直接调用 `bun`，运行时不会自动切换。移除 Bun 前先切回 Node.js，否则宿主无法启动这些检查。
+- Bun 使用 CEW 自带的配置，关闭依赖自动安装和项目 `.env` 自动加载。检查范围与下方 Profile 规则保持一致。
+
 ## 摘要与 Profile
 
 - 摘要保留目标、决策、关键文件、验证结果与风险；不按轮数机械总结，不保存完整 transcript，不覆盖用户规则和决策；敏感内容只记录风险和证据位置，不持久化原值。

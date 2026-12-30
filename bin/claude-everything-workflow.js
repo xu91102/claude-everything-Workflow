@@ -35,6 +35,8 @@ function runInstall(args) {
     "--codex-only",
     "--antigravity-only",
     "--dry-run",
+    "--hook-runtime=node",
+    "--hook-runtime=bun",
     "--help",
     "-h",
   ]);
@@ -54,6 +56,26 @@ function runInstall(args) {
     printHelp();
     process.exit(0);
   }
+
+  const runtimes = args.filter(arg => arg.startsWith("--hook-runtime="));
+  if (runtimes.length > 1) {
+    process.stderr.write("Specify --hook-runtime only once.\n");
+    process.exit(1);
+  }
+  const useBun = runtimes[0] === "--hook-runtime=bun";
+  if (useBun) {
+    const { bunArgs } = require("../hooks/runtime/bun");
+    const probe = spawnSync("bun", [
+      ...bunArgs(path.join(root, "hooks/runtime")), "-p", "process.versions.bun",
+    ], { cwd: root, encoding: "utf8", timeout: 5000 });
+    if (probe.status !== 0 || !probe.stdout.trim().match(/^\d+\.\d+\.\d+/)) {
+      process.stderr.write("Bun is missing or incompatible. Install Bun on PATH or use --hook-runtime=node.\n");
+      process.exit(1);
+    }
+    process.stdout.write("Hook runtime: Bun (" + probe.stdout.trim() + ")\n");
+  }
+  process.env.CEW_INSTALL_HOOK_RUNTIME = useBun ? "bun" : "node";
+  args = args.filter(arg => !arg.startsWith("--hook-runtime="));
 
   if (process.platform === "win32") {
     const script = path.join(root, "scripts", "install.ps1");
@@ -104,7 +126,7 @@ function printHelp() {
   process.stdout.write(`claude-everything-workflow
 
 Usage:
-  cew install [--claude-only|--codex-only|--antigravity-only] [--dry-run]
+  cew install [--claude-only|--codex-only|--antigravity-only] [--hook-runtime=node|bun] [--dry-run]
   cew verify
 
 Examples:

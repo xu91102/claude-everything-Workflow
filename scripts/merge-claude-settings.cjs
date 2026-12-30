@@ -4,6 +4,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
+const { bunCommand } = require("../hooks/runtime/bun");
 const RUNNER = "hooks/runtime/run-with-flags.js";
 const LEGACY_RUNNER = "scripts/hooks/run-with-flags.js";
 const HOME_PREFIX = "$HOME/.claude";
@@ -43,8 +44,12 @@ function installedPath(script, installRoot) {
 }
 
 function hookCommand(hook, installRoot) {
-  const match = hook?.type === "command" && typeof hook.command === "string" &&
-    /^\s*node\s+(?:"([^"]+)"|'([^']+)'|(\S+))(?:\s+(\S+)\s+(?:"([^"]+)"|'([^']+)'|(\S+)))?/i.exec(hook.command);
+  if (hook?.type !== "command" || typeof hook.command !== "string") return {};
+  const bun = [HOME_PREFIX, installRoot].map(bunCommand)
+    .find(prefix => hook.command.startsWith(prefix + " "));
+  const command = bun ? "node" + hook.command.slice(bun.length) : hook.command;
+  const match =
+    /^\s*node\s+(?:"([^"]+)"|'([^']+)'|(\S+))(?:\s+(\S+)\s+(?:"([^"]+)"|'([^']+)'|(\S+)))?/i.exec(command);
   if (!match) return {};
   const executable = (match[1] ?? match[2] ?? match[3]).replace(/\\/g, "/");
   const target = (match[5] ?? match[6] ?? match[7])?.replace(/\\/g, "/");
@@ -53,7 +58,7 @@ function hookCommand(hook, installRoot) {
     script: installedPath(executable, installRoot),
     id: match[4],
     target: relativeLegacyRunner ? target : installedPath(target, installRoot),
-    arguments: hook.command.slice(match[0].length).trim(),
+    arguments: command.slice(match[0].length).trim(),
     relativeLegacyRunner,
   };
 }
@@ -75,9 +80,17 @@ function mergeHookGroups(current, incoming, installRoot, windowsPaths, event) {
       if (managedTargets.has(command.id)) return false;
       managedTargets.set(command.id, command.target);
       return true;
-    }).map((hook) => windowsPaths && hook?.type === "command"
-      ? { ...hook, command: hook.command.replaceAll(HOME_PREFIX, () => installRoot) }
-      : hook);
+    }).map((hook) => {
+      if (hook.type !== "command") return hook;
+      const { id } = hookCommand(hook, installRoot);
+      let command = hook.command;
+      if (process.env.CEW_INSTALL_HOOK_RUNTIME === "bun" &&
+          (id === "post:edit:quality" || id === "pre:bash:commit-quality")) {
+        command = command.replace(/^node /, () => bunCommand(HOME_PREFIX) + " ");
+      }
+      if (windowsPaths) command = command.replaceAll(HOME_PREFIX, () => installRoot);
+      return { ...hook, command };
+    });
     return { ...group, hooks };
   });
   const userGroups = current.map((group) => ({

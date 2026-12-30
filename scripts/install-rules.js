@@ -417,12 +417,29 @@ function installCodexHook({ installRoot, backupId, dryRun }) {
     throw new Error("Invalid Codex PostToolUse groups");
   }
   const matcher = "^apply_patch$";
-  const command = 'node "$HOME/.codex/hooks/runtime/post-edit.js" codex';
+  const { bunCommand } = require("../hooks/runtime/bun");
   const script = "require('node:path').join(require('node:os').homedir(), '.codex/hooks/runtime/post-edit.js')";
-  const commandWindows = `node -e "require(${script}).main('codex')"`;
-  if (groups.some(group => group.matcher === matcher &&
-      group.hooks.some(hook => hook?.type === "command" && hook.command === command))) return;
-  groups.push({ matcher, hooks: [{ type: "command", command, commandWindows, timeout: 5 }] });
+  function commands(bun) {
+    return {
+      command: `${bun ? bunCommand("$HOME/.codex") : "node"} "$HOME/.codex/hooks/runtime/post-edit.js" codex`,
+      commandWindows: `${bun ? bunCommand("%USERPROFILE%/.codex") : "node"} -e "require(${script}).main('codex')"`,
+    };
+  }
+  const useBun = process.env.CEW_INSTALL_HOOK_RUNTIME === "bun";
+  const desired = commands(useBun);
+  const previous = commands(!useBun);
+  const matches = groups.filter(group => group.matcher === matcher).flatMap(group => group.hooks)
+    .filter(hook => hook?.type === "command");
+  if (matches.some(hook => hook.command === desired.command)) return;
+  const installed = matches.find(hook => hook.command === previous.command);
+  if (installed) {
+    installed.command = desired.command;
+    if (!installed.commandWindows || installed.commandWindows === previous.commandWindows) {
+      installed.commandWindows = desired.commandWindows;
+    }
+  } else {
+    groups.push({ matcher, hooks: [{ type: "command", ...desired, timeout: 5 }] });
+  }
   const merged = Buffer.from(JSON.stringify(config, null, 2) + "\n");
   if (existing) {
     copyRule({ root, relative: "hooks.json", merged, backupId, dryRun, log: console.log });

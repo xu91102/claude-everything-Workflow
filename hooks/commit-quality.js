@@ -403,7 +403,8 @@ function isStandaloneIndexCommit(command) {
 function resolvePhysicalCd(rawPath) {
     // macOS realpath 会折叠“普通文件/..”，但实际 cd -P 会报 ENOTDIR。
     if (process.platform === 'darwin') fs.statSync(rawPath)
-    if (process.platform !== 'win32') return fs.realpathSync.native(rawPath)
+    const windows = process.platform === 'win32'
+    if (!windows && !process.versions.bun) return fs.realpathSync.native(rawPath)
 
     function resolveDirectory(candidate) {
         const resolved = fs.realpathSync.native(candidate)
@@ -411,14 +412,14 @@ function resolvePhysicalCd(rawPath) {
         return resolved
     }
 
-    // Win32 会先折叠 ".."。cd -P 必须先跟随目录联接，再取真实父目录。
+    // Bun 和 Win32 会先折叠 ".."。先解析链接，再取物理父目录。
     const root = path.parse(rawPath).root
     let dir = root
-    for (const part of rawPath.slice(root.length).split(/[\\/]+/)) {
+    for (const part of rawPath.slice(root.length).split(windows ? /[\\/]+/ : '/')) {
         if (!part || part === '.') continue
         dir = part === '..' ? path.dirname(resolveDirectory(dir)) : path.join(dir, part)
     }
-    return resolveDirectory(dir)
+    return windows ? resolveDirectory(dir) : fs.realpathSync.native(dir)
 }
 
 function applyCdTarget(target, baseDir, physical = false) {
