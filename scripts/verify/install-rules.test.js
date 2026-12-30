@@ -811,11 +811,17 @@ function checkInstallerEntrypoint() {
     "references/skills/implement/SKILL.md",
     "references/skills/implement/references/ticket-delivery.md",
     "references/skills/implement/references/parallel-delivery.md",
+    "references/skills/implement/references/independent-acceptance.md",
     "skills/continuous-learning-v2/SKILL.md",
     "skills/continuous-learning-v2/references/learn-operations.md",
     "skills/continuous-learning-v2/hooks/observe-v2.js",
   ]) {
     assert.equal(fs.existsSync(path.join(agRoot, relRef)), true, `missing expected file: ${relRef}`);
+  }
+  const acceptanceRef = "~/.gemini/config/plugins/claude-everything-workflow/references/skills/implement/references/independent-acceptance.md";
+  for (const caller of ["using-superpowers", "spec-gate", "to-tickets"]) {
+    const installed = read(path.join(agRoot, "skills", caller, "SKILL.md"));
+    assert.ok(installed.includes(acceptanceRef), `${caller} must resolve the relocated acceptance guide`);
   }
   assert.equal(fs.existsSync(path.join(agRoot, "references/skills/continuous-learning-v2")), false);
   // Exposed continuous-learning-v2 observe-v2.js resolves scripts/learning/project-utils cleanly in default and enabled modes.

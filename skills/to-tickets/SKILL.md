@@ -10,6 +10,15 @@ topology does not approve ticket publication or change the approved product scop
 
 ## Gather Context
 
+For a behavior-changing Issue or explicit independent acceptance, obtain or verify
+frozen acceptance per `skills/implement/references/independent-acceptance.md` before slicing.
+Assign every case ID to a ticket before execution. Include the versioned reference,
+due IDs and baseline failures owned by a later ticket or an unintegrated sibling.
+Replay every row on each ticket. Preserve all previously passing rows. At integration
+require all selected tickets' cases to pass. Final delivery requires every case to pass.
+Keep local paths and private evidence out of external trackers. Block if the receiving
+agent cannot retrieve the original checks.
+
 - Read the source artifact and comments completely. A ticket flow may start from an approved Spec, an
   existing issue, or the current conversation; do not create a second detailed implementation plan.
 - Read configured tracker, domain-doc and triage-label sections from

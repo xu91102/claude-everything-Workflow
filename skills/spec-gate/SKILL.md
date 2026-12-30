@@ -22,6 +22,10 @@ Consume only the task goal, risk classification, confirmed grilling handoff deci
 4. Build a decision inventory, locate the highest stable public test seams (prefer existing seams), and separate reversible agent-owned details from user-owned consequential decisions.
 5. Return `NOT_APPLICABLE` or `BLOCKED_BY_UNRESOLVED_DECISION` immediately if applicable.
 
+For behavior-changing Issues or explicit independent acceptance, verify the
+frozen acceptance per `skills/implement/references/independent-acceptance.md` before drafting.
+Keep its reference in the Spec and send its checks to the independent challenger.
+
 ## Spec Schema & Location
 
 Save to `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md` (unless another ignored local workflow path is given). Treat every generated Spec as a local-only artifact: never stage or commit it.

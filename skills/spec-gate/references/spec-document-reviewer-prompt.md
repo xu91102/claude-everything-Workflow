@@ -6,6 +6,11 @@ up front, including units, limits and one behavior that must survive. Exclude ch
 and author advocacy. Report all material gaps together with the smallest decisive checks.
 Do not reopen settled choices or require implementation details that cannot affect the outcome.
 
+For Issue delivery, check each decisive constraint against the actual caller and frozen acceptance.
+Identify where the decision is made and whether the necessary information still exists there.
+Trace inputs across merges and event ordering up to the observable result. Reject a draft
+that cannot satisfy a required case. Never defer a missing design decision as a test detail.
+
 Try to disprove the most consequential assumption. Derive what must hold from the user goal,
 constraints and failure cost. Try a simpler option, then a concrete counterexample involving
 a caller, failure, retry, partial state or compatibility boundary. Would the proposed checks

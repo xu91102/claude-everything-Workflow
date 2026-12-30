@@ -78,9 +78,14 @@ tests through an existing entry point. A new helper or the author's expectation 
 cannot establish the result. Cover target, preservation and boundary behavior at the caller. For each,
 identify the input, expected result, actual assertion and execution evidence. Include deferred checks from plan review
 in the frozen package. Independently exercise them on the candidate before clearance.
+For Issue delivery, inspect the frozen acceptance results first, including the original caller
+and passing controls. Reconcile failed assertions with the actual diff before judging a fix.
 Group inputs that share the same failure mechanism. Run representative variants and
 a valid control together through the caller, keeping each assertion visible even after a failure.
-Report related failures together for one repair within each axis. Rerun the set after changes. Reuse matching raw
+Before requesting one repair per axis, vary the trigger within the same class and include
+the nearest valid lookalike. Report all failing rows together. Rerun the set after changes.
+Compare the full original matrix and added probes by case ID. Review PASS cannot override
+a failed or missing required check. Reuse matching raw
 results on this candidate. One run may cover all three. Probe missing coverage separately. For pure prose or formatting
 report why this does not apply and run the relevant document checks.
 
@@ -94,6 +99,10 @@ Rerun affected probes after edits and check prior passing behavior. Reuse unchan
 For multiple tasks within one disclosure boundary, share only common instructions across
 compatible reviews. Keep each full diff, inputs, probe and verdict linked to its own
 candidate. Missing evidence blocks that task. Preserve role isolation and fresh rechecks.
+
+Keep the full diff. Return matched counts, failed case IDs, expected vs actual, exit code
+and a raw log reference. Fetch specific lines on demand. Reuse evidence only for the
+same inputs, command, environment and candidate. A truncated summary cannot prove PASS.
 
 ## Report and follow-up
 

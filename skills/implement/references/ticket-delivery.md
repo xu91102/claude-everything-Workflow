@@ -21,6 +21,8 @@
 
 ## REVIEW 与 VERIFY
 
+有冻结验收时，每票全量回放并逐项对比。仅在当前票验收时允许保留已明确归属后续票或同批尚未集成的其他票、此前从未通过且失败原因不变的基线红项，记录归属和证据。当前及已交付票、对照和曾通过项必须通过。漏跑、证据不足或未分配的失败均阻断。集成后再次全量回放，本批所有票的用例均须通过才可 resolve。最终交付须全量通过。
+
 ticket as the Spec source：按 `skills/code-review/SKILL.md` 审查 active worktree 包，base 为 pre-ticket base，ticket 为 Spec source。
 将票中标记为独立实跑的验收项随候选交审查者，核对每项执行证据。审查包和 fresh verification 要求以入口为准；失败时 ticket 保持 `in-progress`，不得进入 RESOLVE。
 

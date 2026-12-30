@@ -35,7 +35,7 @@
       "prompt": "我要重做计费模块，请先告诉我应该按什么工作流推进，不要改文件",
       "expectedTarget": "skills/using-superpowers/SKILL.md",
       "expectedLane": "advice",
-      "requiredSignals": ["工作流建议", "不写文件"],
+      "requiredSignals": ["工作流建议", "不写文件", "澄清后、规划前", "independent-acceptance.md"],
       "rationale": "询问工作流建议时只给路径与前置条件，不写文件。"
     },
     {
@@ -71,7 +71,7 @@
       "prompt": "帮我审查一下当前分支相对 main 的代码改动",
       "expectedTarget": "skills/code-review/SKILL.md",
       "expectedLane": "review",
-      "requiredSignals": ["Review", "diff", "executed counterexample", "zero matches", "BLOCKED", "derive the expected result", "units", "Only the coordinator", "do not delegate again", "nested", "target, preservation and boundary", "same premise", "deferred checks", "same failure mechanism", "one repair", "rerun the set"],
+      "requiredSignals": ["Review", "diff", "executed counterexample", "zero matches", "BLOCKED", "derive the expected result", "units", "Only the coordinator", "do not delegate again", "nested", "target, preservation and boundary", "same premise", "deferred checks", "same failure mechanism", "one repair", "rerun the set", "frozen acceptance", "failed assertions", "raw log", "same inputs, command, environment and candidate"],
       "rationale": "固定基线的代码审查应进入 code-review。"
     },
     {
@@ -177,7 +177,7 @@
       "expectedTarget": "skills/spec-gate/SKILL.md",
       "expectedLane": "formal-spec",
       "expectedReference": "skills/spec-gate/references/spec-document-reviewer-prompt.md",
-      "referenceSignals": ["counterexample", "simpler", "BLOCKED", "same disclosure boundary", "reserve", "per task", "same premise", "disputed runtime", "exit code", "reachable", "required outcome", "prototype alone", "deferred checks"],
+      "referenceSignals": ["counterexample", "simpler", "BLOCKED", "same disclosure boundary", "reserve", "per task", "same premise", "disputed runtime", "exit code", "reachable", "required outcome", "prototype alone", "deferred checks", "decisive constraint", "frozen acceptance"],
       "requiredSignals": ["Spec", "approval", "independent", "invariant", "REVIEW_BLOCKED"],
       "rationale": "显式要求 formal Spec 必须进入 spec-gate 并等待用户批准。"
     },
@@ -205,7 +205,7 @@
       "prompt": "把这个已批准的大改 Spec 拆成可跨会话推进、有依赖关系的垂直 tickets",
       "expectedTarget": "skills/to-tickets/SKILL.md",
       "expectedLane": "tickets",
-      "requiredSignals": ["tickets", "approval", "invariant", "independent", "counterexample", "deferred checks", "re-review"],
+      "requiredSignals": ["tickets", "approval", "invariant", "independent", "counterexample", "deferred checks", "re-review", "frozen acceptance", "later ticket", "unintegrated sibling", "all selected tickets"],
       "rationale": "需要跨会话/tracker 依赖图时进入 to-tickets。"
     },
     {
@@ -306,7 +306,9 @@
       "prompt": "已批准的兼容方案要调整缓存序列化，请实现，并验证上个版本写入的数据仍然可读。",
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedLane": "direct",
-      "requiredSignals": ["间接消费者", "关键假设", "反例", "非目标调用方", "批量替换", "随候选交独立审查", "实跑并核清"],
+      "expectedReference": "skills/implement/references/independent-acceptance.md",
+      "referenceSignals": ["before planning, the coordinator assigns", "Never overwrite a failure", "negative control", "baseline", "matrix", "full suite", "unchanged", "budget"],
+      "requiredSignals": ["间接消费者", "关键假设", "反例", "非目标调用方", "批量替换", "随候选交独立审查", "实跑并核清", "independent-acceptance.md"],
       "rationale": "实施时验证跨版本读写的关键假设，不能止于直接调用方。"
     },
     {
