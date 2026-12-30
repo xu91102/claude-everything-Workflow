@@ -304,7 +304,7 @@
       "prompt": "已批准的兼容方案要调整缓存序列化，请实现，并验证上个版本写入的数据仍然可读。",
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedLane": "direct",
-      "requiredSignals": ["间接消费者", "关键假设", "反例"],
+      "requiredSignals": ["间接消费者", "关键假设", "反例", "非目标调用方", "批量替换"],
       "rationale": "实施时验证跨版本读写的关键假设，不能止于直接调用方。"
     },
     {

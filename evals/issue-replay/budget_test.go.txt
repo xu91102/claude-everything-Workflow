@@ -1,0 +1,27 @@
+package agent
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+func TestReadCodexRolloutThreadIDBudgetReplay(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "r.jsonl")
+	f, err := os.Create(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.Seek(65<<20, 0); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = f.WriteString("\n" + `{"type":"session_meta","payload":{"id":"past-limit"}}` + "\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err = f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if id, ok := readCodexRolloutThreadID(path); ok {
+		t.Errorf("metadata read beyond 64 MiB: %s", id)
+	}
+}

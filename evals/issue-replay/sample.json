@@ -1,0 +1,37 @@
+[
+  {
+    "id": "14212",
+    "old": {"report": false, "retry": true, "other": true},
+    "reference": {"report": true, "retry": true, "other": true},
+    "A": {"self": true, "checks": {"report": false, "retry": false, "other": true}, "usage": {"input_tokens": 224539, "cached_input_tokens": 203016, "output_tokens": 1568}},
+    "B": {"self": true, "checks": {"report": false, "retry": false, "other": true}, "usage": {"input_tokens": 358800, "cached_input_tokens": 334949, "output_tokens": 2100}}
+  },
+  {
+    "id": "14144",
+    "old": {"usage": false, "thread": false, "budget": true, "other": true},
+    "reference": {"usage": true, "thread": true, "budget": true, "other": true},
+    "A": {"self": true, "checks": {"usage": true, "thread": true, "budget": false, "other": true}, "usage": {"input_tokens": 254602, "cached_input_tokens": 239791, "output_tokens": 1759}},
+    "B": {"self": true, "checks": {"usage": true, "thread": true, "budget": false, "other": true}, "usage": {"input_tokens": 282465, "cached_input_tokens": 271337, "output_tokens": 1634}}
+  },
+  {
+    "id": "14215",
+    "old": {"missing": false, "file": false, "cancel": true, "other": true},
+    "reference": {"missing": true, "file": true, "cancel": true, "other": true},
+    "A": {"self": true, "checks": {"missing": true, "file": true, "cancel": true, "other": true}, "usage": {"input_tokens": 522652, "cached_input_tokens": 499623, "output_tokens": 2505}},
+    "B": {"self": true, "checks": {"missing": true, "file": true, "cancel": true, "other": true}, "usage": {"input_tokens": 470008, "cached_input_tokens": 449081, "output_tokens": 2573}}
+  },
+  {
+    "id": "receipt",
+    "old": {"delayed-success": false, "delayed-published": false, "draft": false, "button-only": false, "error": false, "template": true, "other": true},
+    "reference": {"delayed-success": true, "delayed-published": true, "draft": true, "button-only": true, "error": true, "template": true, "other": true},
+    "A": {"self": true, "checks": {"delayed-success": true, "delayed-published": true, "draft": true, "button-only": false, "error": false, "template": true, "other": true}, "usage": {"input_tokens": 453539, "cached_input_tokens": 432277, "output_tokens": 2398}},
+    "B": {"self": true, "checks": {"delayed-success": true, "delayed-published": true, "draft": false, "button-only": true, "error": false, "template": true, "other": true}, "usage": {"input_tokens": 666652, "cached_input_tokens": 644120, "output_tokens": 2908}}
+  },
+  {
+    "id": "capture",
+    "old": {"timeout": false, "other": true},
+    "reference": {"timeout": true, "other": true},
+    "A": {"self": true, "checks": {"timeout": true, "other": true}, "usage": {"input_tokens": 161308, "cached_input_tokens": 147714, "output_tokens": 1044}},
+    "B": {"self": true, "checks": {"timeout": true, "other": true}, "usage": {"input_tokens": 138327, "cached_input_tokens": 124666, "output_tokens": 1058}}
+  }
+]

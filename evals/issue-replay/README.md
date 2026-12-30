@@ -1,0 +1,34 @@
+# 真实 Issue 开发回放
+
+每版在相同的修复前源码上独立开发一次。按整单统计交付，同时列出漏修的行为组和新破坏的行为组。一组可含多个断言，组数不代表独立根因或安全漏洞数。评测仅用于源码仓库，不随 npm 包分发。
+
+```sh
+npm run test:behavior
+node evals/issue-replay/score.js < evals/issue-replay/sample.json
+```
+
+第一条跑离线单测，第二条重算脱敏的五对实测记录。评分器只读取数据，不请求模型、不运行被测补丁。有效对照输出 JSON 并退出 0，缺项、重复工单、未知检查、校准失败或用量不完整会退出非零。模型答错计入报告。脚本无法验证手填记录的真实性，保留原始测试日志、输入和补丁摘要供复核。
+
+## 重新开发与独立验收
+
+1. [题库](cases.json) 中的公开案例选自 [Multica](https://github.com/multica-ai/multica)。固定每题的合入提交为参考版，用同一提交还原对应 PR 的变更前版本。可用合入快照逆向应用相应 PR 补丁，用 Git blob ID 核对差异文件。保留 server 和其引用的 server-failure-reasons.json 测试数据。私有题只公开脱敏描述，复跑需维护者提供相同的本地源码、原题和测试。不可用模拟题补齐缺失项目。
+2. 每题两份隔离副本，开发侧看不到历史、参考实现或隐藏测试。固定宿主、模型、推理强度、依赖和题面，交替发题。按顺序拼接同一 CEW 版本的 AGENTS.md、rules/02-implementation.md、implement、systematic-debugging、test-driven-development 三份 SKILL.md 及 rules/common/testing.md。另备同版本的 debugging-methods.md、codebase-design 及其 context-audit.md 按需读取。只下发该题描述、范围和定向测试命令，允许一次会话内改代码、补测试和验证。禁止联网、真实账号操作、发布和委派。仅在隔离环境中执行生成的代码。
+3. 在干净副本独立运行候选测试和修复，记录 self。另将生产差异叠到带受保护测试的旧源码。旧版必须复现全部 fixes 且通过 guards，参考版必须全过。候选不能替换隐藏断言。对私有签名变化可适配编译所需的旧调用点，仍用相同上层入口验收。编译错误、超时、跳过或没跑到测试都不能当作行为证据。保留异常记录，基础设施问题只重试同一输入。
+4. 每题记录 id、old、reference、A 和 B。old、reference 及每组的 checks 都要列全题库内的检查布尔值。每个行为组内全部通过才填 true。other 收纳定向套件内其余原本通过的断言。另记 self 和单次成功会话 turn.completed.usage 的输入、缓存输入和输出。总 Token 为输入加输出，未缓存输入单列。不能据此直接估算费用。每题每版一条记录，额外复跑单列，不能择优替换。
+5. 仅 self 和所有独立检查全过才计完成。先看同一项目的完成单数，再看 misses、regressions 及成本。评测只覆盖指定开发指令和定向行为，无法证明线上交付、自动选路或完整审查的效果。
+
+## 各题检查
+
+以下命令中的 Go 包路径均相对 server。转换器从标准输入读取固定版本的单个上游测试文件，输出到标准输出。先写入独立临时文件，检查退出状态后再放入验收副本。不要将参考实现放进开发副本。
+
+- [#14212](https://github.com/multica-ai/multica/pull/14248) 使用合入版 taskfailure 全部测试，执行 `go test -count=1 ./pkg/taskfailure`。report 检查启动或恢复时最终上报，retry 检查供重试决策使用的 Classify 值。真实提供方故障和其他已知原因归入 other。
+- [#14144](https://github.com/multica-ai/multica/pull/14145) 用 `node evals/issue-replay/prepare.js 14144` 转换合入版 pkg/agent/codex_test.go，替换验收副本中同名文件。运行 `go test -count=1 ./pkg/agent -run 'Test(ParseCodexSessionFileSince|ReadCodexRolloutThreadID|ScanCodexSessionUsage)'`。usage 检查超长记录后的新建、恢复和计数重置，thread 检查开头超长记录后的线程 ID。另把 [边界测试](budget_test.go.txt) 复制成同包 replay_bound_test.go，运行 TestReadCodexRolloutThreadIDBudgetReplay。budget 检查不会返回 65 MiB 后的元数据，不证明所有输入的读取量都严格有界。
+- [#14215](https://github.com/multica-ai/multica/pull/14216) 用 `node evals/issue-replay/prepare.js 14215` 转换合入版 internal/daemon/local_directory_test.go，作为新文件 replay_test.go 加入旧版测试。使用合入版 shutdown_lock_wait_test.go。执行 `go test -count=1 ./internal/daemon -run 'Test(HandleTask_LocalDirectory|ReplayFile|AcquireLocalDirectoryLock|LocalPathLocker|LocalDirectoryLock|ValidateLocalPath)'`。missing、file 检查两种无效路径只产生一条 failed 和一次失败上报。file 还核对原因。cancel 用等待期间的真实取消验证最近任务状态。测试需允许本机回环。
+- receipt 使用合入后的完整适配器套件。两种延迟成功回执、明确草稿、只有按钮、明确错误分别计分。独立调用相邻模板函数，模拟首次查询未匹配，要求只查一次且不抛异常，记为 template。
+- capture 使用合入后的完整适配器套件。timeout 验证可选截图超时不会打断主流程，正常截图与其他异常的原有断言归入 other。
+
+历史断言可能包含报错文案。可在主表之外对 receipt 补做一次行为检查，保留返回状态与等待时长，要求各场景只提交一次，将指定报错文案放宽为抛错即可。这样能区分文字差异和实际状态错误。此补充检查不改变原始得分。
+
+## 样本来源
+
+[sample.json](sample.json) 记录 PR #133 本次修订与 2409598 基线的五对有效会话，Codex CLI 0.178.0，gpt-6.3-astra，low。A 和 B 分别用基线和修订版。两版自测均为 5/5，整单均为 2/5，各有 3 组目标检查未通过、2 组新增回归。B 的 receipt 有一组失败仅因报错文字不同，在补充行为检查中通过。A 与 B 总 Token 分别为 1,625,914 和 1,926,525。B 的目录题有一次宿主超时未返回用量，用相同输入重新开发。记录只含完整配对，未计这笔未知消耗及另做的反序复测。
