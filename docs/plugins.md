@@ -96,7 +96,7 @@ Claude Code / Codex 市场插件不会自动加载随包的 `AGENTS.md` 或注�
 在仓库根目录运行：
 
 ```sh
-npm install --ignore-scripts --no-package-lock
+npm ci --ignore-scripts
 npm run verify
 npm run test:plugins
 claude plugin validate .claude-plugin/plugin.json
