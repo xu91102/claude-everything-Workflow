@@ -51,7 +51,7 @@ npx claude-everything-workflow install --codex-only
 npx claude-everything-workflow install --antigravity-only
 ```
 
-质量 Hook 默认使用 Node.js。若宿主能从 PATH 找到 Bun，可运行 `npx claude-everything-workflow install --hook-runtime=bun`，升级时也要带上该选项。使用 `--hook-runtime=node` 可切回。安装器和市场插件仍使用 Node.js。详见[选择 Hook 运行时](docs/hooks.md#选择-hook-运行时)。
+质量 Hook 默认使用 Node.js。若宿主能从 PATH 找到 Bun 1.4.2 或更高的稳定版，可运行 `npx claude-everything-workflow install --hook-runtime=bun`，升级时也要带上该选项。使用 `--hook-runtime=node` 可切回。安装器和市场插件仍使用 Node.js。详见[选择 Hook 运行时](docs/hooks.md#选择-hook-运行时)。
 
 ### 从源码安装
 

@@ -8,7 +8,7 @@
 
 ## 选择 Hook 运行时
 
-默认使用 Node.js。要让质量 Hook 直接通过 Bun 启动，在宿主的 PATH 中安装 Bun（CI 使用 1.4.2），再通过 CEW CLI 安装。源码安装可将下方的 `npx claude-everything-workflow` 换成 `node bin/claude-everything-workflow.js`。
+默认使用 Node.js。要让质量 Hook 直接通过 Bun 启动，在宿主的 PATH 中安装 Bun 1.4.2 或更高的稳定版（旧版可能忽略禁止加载项目环境文件的参数），再通过 CEW CLI 安装。源码安装可将下方的 `npx claude-everything-workflow` 换成 `node bin/claude-everything-workflow.js`。
 
 ```sh
 npx claude-everything-workflow install --hook-runtime=bun --dry-run

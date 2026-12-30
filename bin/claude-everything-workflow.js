@@ -68,11 +68,15 @@ function runInstall(args) {
     const probe = spawnSync("bun", [
       ...bunArgs(path.join(root, "hooks/runtime")), "-p", "process.versions.bun",
     ], { cwd: root, encoding: "utf8", timeout: 5000 });
-    if (probe.status !== 0 || !probe.stdout.trim().match(/^\d+\.\d+\.\d+/)) {
-      process.stderr.write("Bun is missing or incompatible. Install Bun on PATH or use --hook-runtime=node.\n");
+    // Older Bun versions accept --no-env-file but can still import project Git settings.
+    const version = probe.stdout?.trim();
+    const [major, minor, patch] = (version || "").split(".").map(Number);
+    const supported = major > 1 || (major === 1 && (minor > 4 || (minor === 4 && patch >= 2)));
+    if (probe.status !== 0 || !/^\d+\.\d+\.\d+$/.test(version) || !supported) {
+      process.stderr.write("Install Bun 1.4.2 or newer on PATH or use --hook-runtime=node.\n");
       process.exit(1);
     }
-    process.stdout.write("Hook runtime: Bun (" + probe.stdout.trim() + ")\n");
+    process.stdout.write("Hook runtime: Bun (" + version + ")\n");
   }
   process.env.CEW_INSTALL_HOOK_RUNTIME = useBun ? "bun" : "node";
   args = args.filter(arg => !arg.startsWith("--hook-runtime="));

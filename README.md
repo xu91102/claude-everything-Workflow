@@ -51,7 +51,7 @@ npx claude-everything-workflow install --codex-only
 npx claude-everything-workflow install --antigravity-only
 ```
 
-Quality hooks use Node.js by default. To opt in to Bun, put Bun on the host’s PATH and run `npx claude-everything-workflow install --hook-runtime=bun`. Repeat the flag on upgrades. Use `--hook-runtime=node` to switch back. The installer and marketplace plugins still use Node.js. See [Hook runtime selection](docs/hooks.md#选择-hook-运行时).
+Quality hooks use Node.js by default. To opt in to Bun, put Bun 1.4.2 or a newer stable release on the host’s PATH and run `npx claude-everything-workflow install --hook-runtime=bun`. Repeat the flag on upgrades. Use `--hook-runtime=node` to switch back. The installer and marketplace plugins still use Node.js. See [Hook runtime selection](docs/hooks.md#选择-hook-运行时).
 
 ### Install from source
 

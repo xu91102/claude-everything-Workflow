@@ -33,6 +33,13 @@ test("invalid or missing Hook runtime fails before installation", t => {
   const missing = install(["--hook-runtime=bun"], { PATH: home });
   assert.equal(missing.status, 1);
   assert.match(missing.stderr, /Bun/);
+  if (!windows) {
+    const old = path.join(home, "bun");
+    fs.writeFileSync(old, "#!/bin/sh\necho 1.2.14\n", { mode: 0o755 });
+    const unsupported = install(["--hook-runtime=bun", "--dry-run"], { PATH: home });
+    assert.match(unsupported.stderr, /Bun 1.4.2/);
+    assert.equal(unsupported.status, 1);
+  }
   assert.equal(fs.existsSync(path.join(home, ".claude")), false);
   assert.equal(fs.existsSync(path.join(home, ".codex")), false);
 });
@@ -88,6 +95,7 @@ test("install, run and switch quality hooks in all three hosts", t => {
     });
     assert.ifError(result.error);
     assert.equal(result.status, status, result.stderr);
+    if (status === 0) assert.ok(result.stdout.trim(), `No output from ${command}: ${result.stderr}`);
     return result;
   };
   const content = "try { save() } catch {}";
@@ -95,6 +103,18 @@ test("install, run and switch quality hooks in all three hosts", t => {
   fs.writeFileSync(file, content);
   const warning = invoke(edit.hooks[0], { tool_input: { file_path: file } });
   assert.match(JSON.parse(warning.stdout).hookSpecificOutput.additionalContext, /疑似吞错/);
+  if (!windows) {
+    const alias = path.join(home, "alias");
+    fs.symlinkSync(home, alias, "dir");
+    const viaAlias = { ...edit.hooks[0], command: edit.hooks[0].command.replaceAll("$HOME/", "$HOME/alias/") };
+    const linked = invoke(viaAlias, { tool_input: { file_path: file } });
+    assert.equal(linked.stdout, warning.stdout);
+  }
+  const outside = path.join(project, "outside.js");
+  fs.writeFileSync(outside, 'throw new Error("outside the Hook root")');
+  const rejected = spawnSync("bun", [path.join(home, ".claude/hooks/runtime/run-with-flags.js"),
+    "post:edit:quality", outside, "standard,strict"], { cwd: home, env, input: "{}", encoding: "utf8" });
+  assert.match(rejected.stderr, /Path traversal rejected/);
   const patch = invoke(codex.hooks.PostToolUse[1].hooks[0], {
     tool_name: "apply_patch", tool_input: { command: `*** Begin Patch\n*** Add File: demo.ts\n+${content}\n*** End Patch` },
   });
