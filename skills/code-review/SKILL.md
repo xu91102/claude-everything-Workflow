@@ -59,8 +59,8 @@ The implementing agent must never review its own diff (no self-review mode is of
 Load `references/standards-reviewer-prompt.md` and `references/spec-reviewer-prompt.md` only for the
 reviewer(s) that need them (`independent` receives both; `dual` passes each prompt only to its respective
 subagent). Repository standards override smell heuristics. Each independent context receives only the
-frozen package (base, diff, and task-owned untracked files), relevant rules, confirmed scope, and raw
-verification commands with exit codes/outputs — never pass the implementer's rationale, self-justifications,
+frozen package (base, diff, and task-owned untracked files), relevant rules, confirmed scope, and (for Issue delivery, after probes are sealed)
+raw verification commands with exit codes/outputs — never pass the implementer's rationale, self-justifications,
 or summary of why the change is correct. Reviewers stay read-only and scoped to findings in the frozen
 package, may read surrounding repository files (callers, contracts, configs, and tests) strictly to verify
 claims, and must not influence each other.
@@ -76,10 +76,20 @@ must derive the expected result independently from the original request and call
 Verify the units and scope of limits. Challenge an assumption shared by the patch and its
 tests through an existing entry point. A new helper or the author's expectation alone
 cannot establish the result. Cover target, preservation and boundary behavior at the caller. For each,
-identify the input, expected result, actual assertion and execution evidence. Include deferred checks from plan review
-in the frozen package. Independently exercise them on the candidate before clearance.
-For Issue delivery, inspect the frozen acceptance results first, including the original caller
-and passing controls. Reconcile failed assertions with the actual diff before judging a fix.
+identify the input, expected result, actual assertion and execution evidence.
+
+For Issue delivery, use a fresh reviewer for one Issue and one candidate at a time,
+including rechecks. First give each reviewer the request, contract, base, test interface
+and complete production diff. Keep test changes in the frozen package for the second step.
+Record each reviewer's independently derived inputs and expectations before revealing
+existing cases, results, deferred checks, other proposals or prior findings. Wait for
+all independent proposals. Never share another axis's conclusions.
+
+Then inspect the full diff, frozen acceptance and prior probes. Merge by input and
+expectation, resolve conflicts against the contract and add only missing coverage.
+An exact duplicate is no new coverage. Do not invent a gap. Independently exercise
+the full set including deferred checks on this candidate before clearance.
+Reconcile failed assertions with the actual diff before judging a fix.
 Group inputs that share the same failure mechanism. Run representative variants and
 a valid control together through the caller, keeping each assertion visible even after a failure.
 Before requesting one repair per axis, vary the trigger within the same class and include
@@ -96,9 +106,8 @@ matched case, assertion, expected vs observed outcome and exit code. Compare the
 to establish a regression. A demonstrated defect fails review. Missing execution, unsafe setup,
 zero matches, skipped probes or inconclusive results mean `BLOCKED`, even with a green suite.
 Rerun affected probes after edits and check prior passing behavior. Reuse unchanged evidence only.
-For multiple tasks within one disclosure boundary, share only common instructions across
-compatible reviews. Keep each full diff, inputs, probe and verdict linked to its own
-candidate. Missing evidence blocks that task. Preserve role isolation and fresh rechecks.
+Never batch Issue reviews. Keep each full diff, inputs, probe and verdict linked to
+its own candidate. Missing evidence blocks that task.
 
 Keep the full diff. Return matched counts, failed case IDs, expected vs actual, exit code
 and a raw log reference. Fetch specific lines on demand. Reuse evidence only for the

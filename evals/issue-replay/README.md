@@ -49,3 +49,12 @@ node evals/issue-replay/score.js < evals/issue-replay/sample.json
 - 每次调用沿用 workflow 的线程、子调用与三个用量字段，另记 phase、version、verdict（PASS、FAIL、BLOCKED），按派发顺序排列。cew 从 plan 开始，challenge 核对同一草案，失败可 revise 后再 challenge。pstack 先 investigate 修复前版本再 plan。两组都 develop。cew 的 review 放行后做独立 recheck，pstack 三个 review 并行后 verify 汇总重放，不能带阻塞放行。失败可 repair 后重新审查。开发及其审查用同一候选摘要。完整示例见 [离线测试](paired.test.js)。
 - cew 通过时须有 probes.target、preservation、boundary，每项包括 version、matched、exit、passed 和 evidence（执行记录定位）。按原始日志复核，单靠字段无法证明执行。保留实际失败、未通过和缺口，不能把不完整用量用于比较。
 - [controls.json](controls.json) 单独测排障决策，先看完整技能，再只删除 remove 指定句段，使用完全相同的 repeat 和 format。负对照使用完整技能和 unrelated，预期不触发共同前提验证。controls 按此顺序记录三次调用，observed 记原始动作。只观察该条规则对决策的影响，不折算成真实工单收益。
+
+## 逐单反例与返工
+
+新运行使用 `node evals/issue-replay/round.js <步骤>`，标准输入和输出均为 JSON。[测试](round.test.js) 给出完整请求示例。原有 workflow、paired 仍可复核对应历史账本。
+
+1. 每题每版每席使用新线程。先用 `inherit` 获取开发必须保留的完整矩阵和历史，首轮传空 history。按该矩阵对候选实跑，记录 precheck。仅把 `blind` 的输出发给审查者。id 为工单，version 为候选摘要，issue、source、diff、api 分别为题面、原始调用方、完整生产差异和测试接口。宿主负责隔离上下文、移除测试改动和已知答案，并在所有席位交卷前封存各自提案。
+2. `reveal` 接收同题初始用例 seed、历史轮次 history、固定席数 seats 和当前提案 blind。每席记录 id、version、thread 和 rows。每行是包含输入与期望的 JSON 数组，采用固定的字段顺序。数值按 JavaScript Number 处理，负零、超出安全整数范围的值和需要精确保留的十进制数须使用字符串。宿主还须比对已封存的轮次序列，禁止省略历史。原样去重，added 按席位顺序统计新增行。核对契约，预期冲突先停下澄清。补缺后用 `matrix` 加入 gap 数组，无缺口填空数组。按返回 rows 顺序生成并隔离运行全部断言两次。
+3. `finish` 再传入独立裁决 verdict、precheck 和两份 runs。每份绑定 version、对应阶段的 matrix 摘要、不同的 log 原始日志引用、exit 和顺序一致的 states。继承项初跑失败也记 F。宿主须从实跑结果逐项匹配 PASS 或 FAIL，核对命令、测试文件、版本和原始日志。漏跑、跳过或异常均不能放行。脚本只核对结构和绑定，无法代替原始执行证据或全局线程账本。
+4. 仅 FAIL 可返工。保存本轮 version、blind、gap、verdict、precheck、runs 并追加进 history，保持原始 seed 和席数。开发者必须收到完整 rows、逐行 history 和当前补丁。稳定编号从 0 开始，每行历史自加入时起按轮记录，P 表示本轮适用的执行全部通过，F 表示至少一次失败。不得只发当前 failed。独立复审重复上述步骤，最终交付还须通过独立的项目验收。

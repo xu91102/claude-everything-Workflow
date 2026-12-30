@@ -46,8 +46,8 @@ and consequence for each material gap. Omit style advice.
 
 For a fixed budget, reserve implementation, probes, repairs and fresh rechecks before
 dispatch. Charge each call once including cached input, output and retries. Unknown cost
-blocks a budget claim. Reuse the handoff. Share instructions only within the same role
-and same disclosure boundary. Keep evidence, draft identity and verdict separate per task.
+blocks a budget claim. Reuse the handoff. Even within the same disclosure boundary,
+review one Issue per fresh context. Keep evidence, draft identity and verdict separate per task.
 Never combine authors with reviewers or independent axes required to stay isolated.
 
 Recheck only changed drafts or evidence in a fresh context. If capacity is unavailable,

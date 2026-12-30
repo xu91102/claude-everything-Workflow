@@ -22,9 +22,14 @@ Leave routine edits and advice on their current routes.
    again after repair. Compare each unchanged assertion with the previous run. A changed
    result needs evidence on that revision. An unrun case, failed control, missing log,
    unverified digest or failed requirement blocks delivery even after reviewer PASS.
+5. Before each repair, give the implementer the current diff and every prior failure,
+   including repaired cases. Keep each stable ID, original input, expected outcome
+   and per-revision results. Mark passing cases to preserve. Carry the full matrix
+   forward, including controls and new probes. A failure summary alone is insufficient.
+   If a case fails again, compare both triggers and test the shared assumption before
+   trying another fix. Missing history blocks repair until recovered.
 
 Under a fixed token budget, reserve the entire remaining path before dispatch. Reuse
-the original failing run for TDD. Batch compatible requests within one role and one
-disclosure boundary, keeping inputs, logs, decisions and costs attributable. Count shared
-calls once, including cached input, retries and output. Stop as BLOCKED if the remaining
+the original failing run for TDD. Keep each Issue isolated. Compact repeated logs,
+never the set of assertions or their history. Count each call once, including cached input, retries and output. Stop as BLOCKED if the remaining
 work cannot fit. Never drop tests or independent review to stay under budget.

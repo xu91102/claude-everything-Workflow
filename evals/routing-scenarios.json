@@ -71,7 +71,7 @@
       "prompt": "帮我审查一下当前分支相对 main 的代码改动",
       "expectedTarget": "skills/code-review/SKILL.md",
       "expectedLane": "review",
-      "requiredSignals": ["Review", "diff", "executed counterexample", "zero matches", "BLOCKED", "derive the expected result", "units", "Only the coordinator", "do not delegate again", "nested", "target, preservation and boundary", "same premise", "deferred checks", "same failure mechanism", "one repair", "rerun the set", "frozen acceptance", "failed assertions", "raw log", "same inputs, command, environment and candidate"],
+      "requiredSignals": ["Review", "diff", "executed counterexample", "zero matches", "BLOCKED", "derive the expected result", "units", "Only the coordinator", "do not delegate again", "nested", "target, preservation and boundary", "same premise", "deferred checks", "same failure mechanism", "one repair", "rerun the set", "frozen acceptance", "failed assertions", "raw log", "same inputs, command, environment and candidate", "one Issue", "before revealing", "only missing coverage"],
       "rationale": "固定基线的代码审查应进入 code-review。"
     },
     {
@@ -177,7 +177,7 @@
       "expectedTarget": "skills/spec-gate/SKILL.md",
       "expectedLane": "formal-spec",
       "expectedReference": "skills/spec-gate/references/spec-document-reviewer-prompt.md",
-      "referenceSignals": ["counterexample", "simpler", "BLOCKED", "same disclosure boundary", "reserve", "per task", "same premise", "disputed runtime", "exit code", "reachable", "required outcome", "prototype alone", "deferred checks", "decisive constraint", "frozen acceptance"],
+      "referenceSignals": ["counterexample", "simpler", "BLOCKED", "same disclosure boundary", "reserve", "per task", "same premise", "disputed runtime", "exit code", "reachable", "required outcome", "prototype alone", "deferred checks", "decisive constraint", "frozen acceptance", "one Issue"],
       "requiredSignals": ["Spec", "approval", "independent", "invariant", "REVIEW_BLOCKED"],
       "rationale": "显式要求 formal Spec 必须进入 spec-gate 并等待用户批准。"
     },
@@ -307,8 +307,8 @@
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedLane": "direct",
       "expectedReference": "skills/implement/references/independent-acceptance.md",
-      "referenceSignals": ["before planning, the coordinator assigns", "Never overwrite a failure", "negative control", "baseline", "matrix", "full suite", "unchanged", "budget"],
-      "requiredSignals": ["间接消费者", "关键假设", "反例", "非目标调用方", "批量替换", "随候选交独立审查", "实跑并核清", "independent-acceptance.md"],
+      "referenceSignals": ["before planning, the coordinator assigns", "Never overwrite a failure", "negative control", "baseline", "matrix", "full suite", "unchanged", "budget", "every prior failure", "repaired cases"],
+      "requiredSignals": ["间接消费者", "关键假设", "反例", "非目标调用方", "批量替换", "逐单独立审查者先提交反例", "再揭示验收结果", "保留已修复行为", "实跑并核清", "independent-acceptance.md"],
       "rationale": "实施时验证跨版本读写的关键假设，不能止于直接调用方。"
     },
     {
