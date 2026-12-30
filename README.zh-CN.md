@@ -51,6 +51,8 @@ npx claude-everything-workflow install --codex-only
 npx claude-everything-workflow install --antigravity-only
 ```
 
+CLI 安装时，质量 Hook 优先使用 Bun 1.4.2 或更高的稳定版。找不到兼容的 Bun 时，自动选择 Node.js。可用 `--hook-runtime=node` 指定 Node.js，或用 `--hook-runtime=bun` 要求必须有兼容的 Bun。安装器和市场插件仍使用 Node.js。详见[选择 Hook 运行时](docs/hooks.md#选择-hook-运行时)。
+
 ### 从源码安装
 
 ```sh

@@ -213,13 +213,15 @@ function buildPluginManifest(sourceRoot) {
 }
 
 function buildHooksConfig() {
+  const runtime = process.env.CEW_INSTALL_HOOK_RUNTIME === "bun"
+    ? require("../hooks/runtime/bun").bunCommand(".") : "node";
   return (
     JSON.stringify(
       {
         "cew-exception-handling": {
           PostToolUse: [{
             matcher: "^(write_file|edit_file|write_to_file|replace_file_content|multi_replace_file_content)$",
-            hooks: [{ type: "command", command: "node ./hooks/runtime/post-edit.js antigravity", timeout: 5 }],
+            hooks: [{ type: "command", command: `${runtime} ./hooks/runtime/post-edit.js antigravity`, timeout: 5 }],
           }],
         },
         "cew-commit-quality": {
@@ -229,7 +231,7 @@ function buildHooksConfig() {
               hooks: [
                 {
                   type: "command",
-                  command: "node ./hooks/runtime/antigravity-pre-tool.js",
+                  command: `${runtime} ./hooks/runtime/antigravity-pre-tool.js`,
                   timeout: 15,
                 },
               ],
@@ -521,6 +523,8 @@ function installAntigravity({
     "hooks/runtime/post-edit.js",
     "hooks/commit-quality.js",
     "hooks/runtime/hook-flags.js",
+    "hooks/runtime/bun.js",
+    "hooks/runtime/bunfig.toml",
     "hooks/runtime/antigravity-pre-tool.js",
   ].map((relPath) => {
     const srcPath = path.join(sourceRoot, relPath);

@@ -60,8 +60,10 @@ async function main() {
     }
 
     const pluginRoot = getPluginRoot()
-    const resolvedRoot = path.resolve(pluginRoot)
-    const scriptPath = path.resolve(pluginRoot, relScriptPath)
+    // Bun resolves __dirname to its physical path even when HOME uses a directory alias.
+    const canonical = process.versions.bun ? fs.realpathSync.native : path.resolve
+    const resolvedRoot = canonical(pluginRoot)
+    const scriptPath = canonical(path.resolve(pluginRoot, relScriptPath))
 
     // 路径遍历安全校验
     if (!scriptPath.startsWith(resolvedRoot + path.sep)) {
