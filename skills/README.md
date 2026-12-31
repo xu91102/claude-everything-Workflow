@@ -8,13 +8,12 @@
 
 调用策略登记在 `harness/manifest.json`，由 `npm run verify` 按宿主校验。`implicit` 允许模型在命中描述与正文条件时调用，不等于授权外部写入；本项目需要明确请求的入口接受自然语言，不要求用户再输入 `/name` 或 `$name`；路由不能把任务复杂度当作用户请求。Skill 正文仍按命中后加载，不能把分类索引当作全量加载清单。
 
-实施、审查、E2E 和持续学习依赖的能力允许工作流按条件调用，仍遵守各自的用户请求、同意和写入边界。`handoff`、`triage`、`sharpen` 仅在用户明确请求相应任务时使用；宿主允许模型识别自然语言请求，正文仍限制任务范围。
+实施、审查、E2E 和持续学习依赖的能力允许工作流按条件调用，仍遵守各自的用户请求、同意和写入边界。`handoff`、`triage` 仅在用户明确请求相应任务时使用；宿主允许模型识别自然语言请求，正文仍限制任务范围。
 
 ## Process / 门禁
 
 - `using-superpowers`：工程交付及明确请求的工程工作流的 skill 路由、优先级和完成声明纪律。
-- `grilling`：对计划、设计或重大用户决策进行单问式压力测试。
-- `sharpen`：显式请求时加深任务（顶尖做法、原始材料、方法工具、外部判据），用专业术语与相邻领域重述并改写 prompt。
+- `grilling`：对计划、设计或重大用户决策进行单问式压力测试；明确请求时支持 sharpen/reframe 任务加深、专业术语重述与 prompt 改写（`references/sharpen-and-reframe.md`）。
 - `spec-gate`：显式 formal spec 或高风险任务的零访谈成稿、自审和用户批准门。
 - `to-tickets`：把已批准工作拆成 tracer-bullet tickets 和 blocking graph。
 - `pr`：推送分支与创建 PR 的提交、验证、描述与授权边界流程。

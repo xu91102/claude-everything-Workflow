@@ -120,19 +120,6 @@
       "invocation": "implicit"
     },
     {
-      "name": "sharpen",
-      "path": "skills/sharpen/SKILL.md",
-      "owner": "skills/sharpen/SKILL.md",
-      "version": "0.1.0",
-      "compatibility": [
-        "claude-code",
-        "codex",
-        "antigravity"
-      ],
-      "allowedTools": null,
-      "invocation": "implicit"
-    },
-    {
       "name": "spec-gate",
       "path": "skills/spec-gate/SKILL.md",
       "owner": "skills/spec-gate/SKILL.md",

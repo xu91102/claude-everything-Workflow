@@ -1,15 +1,11 @@
----
-name: sharpen
-description: "Explicit sharpen/reframe: deepen a task, map expert terms, and rewrite prompt."
----
+# Sharpen and Reframe
 
-# Sharpen
-
-Use only when explicitly requested (natural language, `/sharpen`, `$sharpen`, or reframe
-requests). Make the task deeper, not bigger.
-Stay read-only apart from opening sources. Start from the user's own files, code and
+Use only when explicitly requested (natural language requests to sharpen/deepen a task, map
+expert vocabulary or reframe a problem, or rewrite a task prompt). Make the task deeper, not
+bigger. Stay read-only apart from opening sources. Start from the user's own files, code and
 description, not a summary.
 
+Run the requested sections directly in one pass without switching into a multi-turn interview.
 Run Deepen, Reframe and Rewrite in order. If the user asks only to sharpen, run Deepen and
 Rewrite. If the user asks only to reframe, run Reframe and Rewrite.
 

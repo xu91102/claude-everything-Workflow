@@ -1,12 +1,19 @@
 ---
 name: grilling
-description: Challenge a plan or clarify consequential user decisions one question at a time.
+description: Challenge a plan, clarify consequential decisions, or sharpen/reframe a prompt.
 ---
 
 # Grilling
 
 Stay read-only. Clarify the consequential user decision, leaving reversible implementation
 details to the agent. High risk alone does not require an interview.
+
+## Sharpen or reframe (explicit request)
+
+Only when the user explicitly asks to sharpen or deepen a task, map expert vocabulary
+(reframe), or rewrite a task prompt, follow [sharpen and reframe](references/sharpen-and-reframe.md)
+directly instead of running a one-question interview. Do not enter this mode during an
+ordinary decision interview or when resolving `Open user decisions` inline.
 
 ## Start from first principles
 
@@ -38,8 +45,8 @@ If the user stops, list unresolved decisions and stop.
 ## Handoff
 
 Inline, return as soon as the blocker clears, without another confirmation.
-When resolving Open user decisions from sharpen inline, settle only those preference choices
-without re-running sharpen or rewriting the prompt.
+When resolving `Open user decisions` from sharpen/reframe inline, settle only those preference
+choices without re-running sharpen/reframe or rewriting the prompt.
 For an explicit grilling session, follow consequential branches to resolution or delegation.
 At the shared-understanding check, summarize goal, scope, exclusions, choices, acceptance and risks.
 Ask for confirmation and wait. This grants no Spec approval, implementation or publication rights.

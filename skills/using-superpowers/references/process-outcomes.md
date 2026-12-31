@@ -5,12 +5,11 @@
 Use the handoff's risk classification and resume target. Route low-risk work directly.
 For high-risk or formal work with `resume_target: spec-gate`, start a fresh Spec Gate call.
 
-## Sharpen
-
-Present the rewritten prompt and open user decisions once. Do not act on it until the user adopts
-it or asks to continue; then route the rewritten prompt from the top of the router as a new request.
-Resolve open user decisions with grilling inline. Keep experiment-settled choices in the task for
-the delivery or Spec Gate prototype step. Adopting the prompt grants no new scope or external writes.
+For sharpen/reframe output, present the rewritten prompt and open user decisions once. Do not act
+on it until the user adopts it or asks to continue; then route the rewritten prompt from the top
+of the router as a new request. Resolve open user decisions with grilling inline. Keep
+experiment-settled choices in the task for the delivery or Spec Gate prototype step. Adopting the
+prompt grants no new scope or external writes.
 
 ## Spec Gate
 

@@ -176,7 +176,7 @@ assert.equal(implement?.invocation, "explicit-only");
 const routerBody = fs.readFileSync(path.join(root, "skills/using-superpowers/SKILL.md"), "utf8");
 assert.match(routerBody, /-> read-reference skills\/implement\/SKILL\.md/);
 assert.deepEqual(validateNativeRoutes(manifest, routerBody), []);
-for (const name of ["handoff", "triage", "sharpen"]) {
+for (const name of ["handoff", "triage"]) {
   const entry = manifest.skills.find((skill) => skill.name === name);
   assert.equal(entry?.invocation, "implicit", name);
   const body = fs.readFileSync(path.join(root, entry.path), "utf8");

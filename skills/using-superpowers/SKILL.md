@@ -6,14 +6,14 @@ description: Route non-trivial engineering workflows and resume outcomes.
 # Using Superpowers
 
 普通问答、翻译、总结和资料检索直接回答。工程任务只读当前步骤所需的规则和 Skill。
-显式请求按能力描述匹配，`handoff`、`triage`、`sharpen` 和学习系统管理仅在明确请求时使用。
+显式请求按能力描述匹配，`handoff`、`triage` 和学习系统管理仅在明确请求时使用。
 
 ## 选路
 
 ```text
 工作流建议？                      -> 说明路径、前置条件和完成标准，不写文件
 故障、偶发失败或性能回退？         -> skills/systematic-debugging/SKILL.md（预期 TDD RED 回 GREEN）
-要求加深任务、换专业术语重述或改写 prompt（sharpen/reframe）？ -> skills/sharpen/SKILL.md
+明确要求加深任务、换专业术语重述或改写 prompt（sharpen/reframe）？ -> skills/grilling/SKILL.md
 缺少会改变结果的用户决定？         -> skills/grilling/SKILL.md
 已有覆盖当前范围的获批 Spec？      -> 在授权范围内选择下方交付路径
 明确要求正式 Spec（含 brainstorming）或高风险？ -> skills/spec-gate/SKILL.md

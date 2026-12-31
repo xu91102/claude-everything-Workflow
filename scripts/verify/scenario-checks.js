@@ -15,7 +15,7 @@ const laneTargets = new Map([
   ["formal-spec", ["spec-gate"]],
   ["tickets", ["to-tickets"]],
   ["delivery-parallel", ["implement"]],
-  ["explicit-only", ["handoff", "triage", "codebase-design", "continuous-learning-v2", "sharpen"]],
+  ["explicit-only", ["handoff", "triage", "codebase-design", "continuous-learning-v2"]],
   ["design", ["codebase-design"]],
   ["git", ["rules/05-git-workflow.md"]],
   ["verification", ["rules/common/testing.md"]],
