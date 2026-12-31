@@ -5,15 +5,19 @@ rules and surrounding code. Skip issues already enforced by tooling.
 
 ## Test the caller's guarantee first
 
-Derive a counterexample before reading the author's tests. Run it with a nearby control
+Apply the risk-tiered verification method in [Code Review](../SKILL.md): for executable logic,
+derive a counterexample before reading the author's tests and run it with a nearby control
 differing in one condition. Cover the target, boundary and preserved behavior, including
 a non-target consumer for shared changes. Compare outputs and side effects to the base.
-One run may cover several checks.
+One run may cover several checks. For UI/heavy packaged/multi-service changes, audit call-chain
+invariants and real acceptance evidence alongside any feasible lightweight probes. For pure prose
+or Markdown skills, run contract, trigger and reference checks instead of forcing fake runtime probes.
 
 For each explicit constraint identify what the caller can observe. Try an input that passes
 the patch's check yet violates the requirement. For limits, hold the checked quantity fixed
 and grow the actual resource consumed. Show where work stops. Never invent a threshold.
-Unverified required constraints block clearance.
+Where requirements are genuinely ambiguous, report the ambiguity for user decision rather than
+treating a guess as a confirmed defect. Unverified required constraints block clearance.
 
 Trace partial failure after earlier successful effects. Check retries, stale concurrent
 results, cancellation, cleanup and error propagation. Logging, default values or cleanup
@@ -39,13 +43,14 @@ to change one module, speculative abstractions, deep navigation, empty wrappers 
 inherited behavior. Check for redundant comments, unreachable fallbacks, broad error handlers,
 mock-only assertions and filler. Treat speculative concerns as advisory.
 
-Apply [Code Review](../SKILL.md) severity and evidence requirements. Return
+Apply [Code Review](../SKILL.md) severity and evidence requirements. After finding one defect,
+keep checking independent risks and report confirmed findings together. Return
 
 ```text
 STATUS: PASS | FAIL | BLOCKED
 PROBES: cases and execution evidence, or reason inapplicable
 FINDINGS:
-- [Critical | Important | Minor] defect | hard-rule | smell — file:line — evidence, risk, smallest correction
+- [Critical | Important | Minor] defect | hard-rule | smell — file:line — basis, evidence, risk, smallest correction
 CHECKS_NOT_RUN:
 - ...
 ```

@@ -249,12 +249,27 @@ function escapeRegExp(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+const ANTIGRAVITY_MANAGED_RULES = [
+  "01-base.md",
+  "02-implementation.md",
+  "05-git-workflow.md",
+  "common/testing.md",
+];
+const ANTIGRAVITY_MANAGED_REFERENCES = [
+  "git-worktrees.md",
+  "external-actions.md",
+];
+
+function alternationOf(items) {
+  return [...new Set(items)].sort((a, b) => b.length - a.length).map(escapeRegExp).join("|");
+}
+
 function rewriteAntigravityReferences(
   text,
-  relocatedSkillNames = [...ANTIGRAVITY_RELOCATED_SKILL_OVERRIDES, "implement"],
+  { relocatedSkillNames, activeSkillNames, managedRules, managedReferences, rewriteTopRefs = false },
 ) {
   let updated = text;
-  const relocatedAlternation = [...new Set(relocatedSkillNames)].map(escapeRegExp).join("|");
+  const relocatedAlternation = alternationOf(relocatedSkillNames);
   if (relocatedAlternation) {
     const relocatedPattern = new RegExp(
       `(?<![A-Za-z0-9_./-])skills\\/(${relocatedAlternation})\\/((?:[A-Za-z0-9_<>/-]+(?:\\.[A-Za-z0-9_<>-]+)*\\/?)?)`,
@@ -264,6 +279,29 @@ function rewriteAntigravityReferences(
       relocatedPattern,
       (_, skill, rest) => `${PLUGIN_HOME_REF}/references/skills/${skill}/${rest}`,
     );
+  }
+  const activeAlternation = alternationOf(activeSkillNames);
+  if (activeAlternation) {
+    const activePattern = new RegExp(
+      `(?<![A-Za-z0-9_./-])skills\\/(${activeAlternation})\\/((?:[A-Za-z0-9_<>/-]+(?:\\.[A-Za-z0-9_<>-]+)*\\/?)?)`,
+      "g",
+    );
+    updated = updated.replace(
+      activePattern,
+      (_, skill, rest) => `${PLUGIN_HOME_REF}/skills/${skill}/${rest}`,
+    );
+  }
+  const ruleAlternation = alternationOf(managedRules);
+  if (ruleAlternation) {
+    const rulePattern = new RegExp(`(?<![A-Za-z0-9_./-])rules\\/(${ruleAlternation})(?![A-Za-z0-9_./-])`, "g");
+    updated = updated.replace(rulePattern, (_, rule) => `${PLUGIN_HOME_REF}/references/rules/${rule}`);
+  }
+  if (rewriteTopRefs) {
+    const refAlternation = alternationOf(managedReferences);
+    if (refAlternation) {
+      const refPattern = new RegExp(`(?<![A-Za-z0-9_./-])references\\/(${refAlternation})(?![A-Za-z0-9_./-])`, "g");
+      updated = updated.replace(refPattern, (_, ref) => `${PLUGIN_HOME_REF}/references/${ref}`);
+    }
   }
   return updated;
 }
@@ -505,7 +543,24 @@ function installAntigravity({
   const pluginRoot = assertNoSymlinkAncestors(homeDir);
   log(`${dryRun ? "[dry-run] " : ""}Installing Antigravity plugin to ${pluginRoot}`);
 
-  const { relocatedSkillNames, retiredCommandSkills } = resolveAntigravitySkillPlan(sourceRoot);
+  const { relocatedSkillNames, retiredCommandSkills, exposedSkills } = resolveAntigravitySkillPlan(sourceRoot);
+  const activeSkillNames = exposedSkills.map((skill) => skill.name);
+  const managedRules = [
+    ...new Set([
+      ...ANTIGRAVITY_MANAGED_RULES,
+      ...collectDirectoryFiles(path.join(sourceRoot, "rules"))
+        .map((item) => item.relPath)
+        .filter((relPath) => relPath.endsWith(".md")),
+    ]),
+  ];
+  const managedReferences = [
+    ...new Set([
+      ...ANTIGRAVITY_MANAGED_REFERENCES,
+      ...collectDirectoryFiles(path.join(sourceRoot, "references"))
+        .map((item) => item.relPath)
+        .filter((relPath) => relPath.endsWith(".md")),
+    ]),
+  ];
   const refFiles = collectDirectoryFiles(path.join(sourceRoot, "references"), "references");
   const skillFiles = collectDirectoryFiles(path.join(sourceRoot, "skills"), "skills")
     .filter((item) => item.relPath !== "skills/README.md")
@@ -600,13 +655,20 @@ function installAntigravity({
     log,
   });
 
-  const transformForHost = (_relative, text) =>
-    rewriteAntigravityReferences(text, relocatedSkillNames);
+  const transformForHost = (relative, text) =>
+    rewriteAntigravityReferences(text, {
+      relocatedSkillNames,
+      activeSkillNames,
+      managedRules,
+      managedReferences,
+      rewriteTopRefs:
+        !relative.startsWith("skills/") && !relative.startsWith("references/skills/"),
+    });
 
   for (const item of [...refFiles, ...skillFiles, ...learningFiles, ...hookFiles]) {
     let content = fs.readFileSync(item.srcPath);
     if (
-      (item.relPath.startsWith("skills/") || item.relPath.startsWith("references/skills/")) &&
+      (item.relPath.startsWith("skills/") || item.relPath.startsWith("references/")) &&
       item.relPath.endsWith(".md")
     ) {
       content = transformForHost(item.relPath, content.toString("utf8"));

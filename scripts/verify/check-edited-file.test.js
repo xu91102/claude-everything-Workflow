@@ -479,6 +479,63 @@ test("Antigravity appends to the current result and never replaces missing or fa
   const safe = { name: "edit_file", args: { Path: "file.ts", Target: after, Replacement: before } };
   assert.equal(ag({ toolCall: safe, result: "ok" }).stdout, "{}");
   assert.equal(ag({ toolCall: { ...safe, name: "read_file" }, result: "" }).stdout, "{}");
+
+  const batchBad = {
+    name: "edit_file",
+    args: {
+      Path: "src/service.ts",
+      Edits: [
+        { Target: "const a = 1;", Replacement: "const a = 2;" },
+        { Target: before, Replacement: after },
+      ],
+    },
+  };
+  assert.match(JSON.parse(ag({ toolCall: batchBad, result: "Updated" }).stdout).overwriteResult, /^Updated\n.*疑似吞错/);
+  const batchSafe = {
+    name: "edit_file",
+    args: {
+      Path: "src/service.ts",
+      Edits: [
+        { Target: "const a = 1;", Replacement: "const a = 2;" },
+        { Target: after, Replacement: before },
+      ],
+    },
+  };
+  assert.equal(ag({ toolCall: batchSafe, result: "Updated" }).stdout, "{}");
+
+  for (const scratchPath of ["tmp/acceptance/run-1/smoke.mjs", ".tmp/acceptance/check.ts", "app/tmp/acceptance/a.js"]) {
+    assert.equal(ag({ toolCall: { name: "write_file", args: { Path: scratchPath, Content: after } }, result: "ok" }).stdout, "{}");
+  }
+  assert.equal(
+    runNative(JSON.stringify({
+      tool_name: "apply_patch",
+      tool_input: { command: "*** Begin Patch\n*** Add File: tmp/acceptance/run-1/smoke.mjs\n+try { x(); } catch {}\n*** End Patch" },
+    }), "codex").stdout,
+    "",
+  );
+  for (const nonScratchPath of [
+    "/var/tmp/cew-test/src/app.ts",
+    "/tmp/acceptance/smoke.mjs",
+    "/var/tmp/acceptance/smoke.mjs",
+    "/private/tmp/acceptance/smoke.mjs",
+    "C:\\tmp\\acceptance\\smoke.mjs",
+    "tmp/acceptance/../../src/app.ts",
+  ]) {
+    assert.match(
+      JSON.parse(ag({ toolCall: { name: "write_file", args: { Path: nonScratchPath, Content: after } }, result: "ok" }).stdout).overwriteResult,
+      /疑似吞错/,
+      nonScratchPath,
+    );
+  }
+  assert.match(
+    JSON.parse(
+      runNative(JSON.stringify({
+        tool_name: "apply_patch",
+        tool_input: { command: "*** Begin Patch\n*** Add File: tmp/acceptance/../../src/app.ts\n+try { x(); } catch {}\n*** End Patch" },
+      }), "codex").stdout,
+    ).hookSpecificOutput.additionalContext,
+    /疑似吞错/,
+  );
 });
 
 test("native post-edit skips invalid input, minimal profile and disabled checks", (t) => {

@@ -53,20 +53,28 @@ Repository rules take priority over heuristics.
 
 ## Verify behavior
 
-For behavior changes, including agent instructions, Standards must design and run a counterexample
-and its control through the real entry point as described in the Standards prompt. Use the exact
-frozen candidate (index only for `--staged`) in an authorized disposable copy or isolated runner.
-Keep the reviewed tree untouched. No secrets or external writes. For pure prose or formatting,
-explain why this is inapplicable and run document checks.
+Match verification method to change risk and artifact type:
 
-Record candidate, command, matched case, assertion, expected and actual outcomes, exit code
-and raw evidence. Reproduce behavioral findings. Confirmed defects fail review. Missing or unsafe
-execution, zero matches, skips or inconclusive required evidence mean `BLOCKED`.
+- **Executable logic, libraries, parsers, APIs or hooks**: Standards must design and run a counterexample
+  and its control through the real entry point as described in the Standards prompt. Use the exact
+  frozen candidate (index only for `--staged`) in an authorized disposable copy or isolated runner.
+  Keep the reviewed tree untouched. No secrets or external writes.
+  Record candidate, command, matched case, assertion, expected and actual outcomes, exit code
+  and raw evidence. Reproduce behavioral findings. Confirmed defects fail review. Missing or unsafe
+  execution, zero matches, skips or inconclusive required evidence mean `BLOCKED`.
+- **UI, desktop, multi-service or heavy packaged changes**: verify call-chain invariants, shared-caller
+  preservation, assertion validity and real acceptance evidence from `skills/feature-acceptance/SKILL.md`
+  rather than duplicating full builds inside a read-only reviewer; run lightweight executable probes where
+  feasible without external writes. Missing required acceptance evidence is `BLOCKED`.
+- **Pure prose, Markdown skills, static docs or config**: justify omitting runtime counterexample probes
+  and run structural, contract, trigger and path/reference checks instead of blocking for no runtime probe.
 
 ## Report and recheck
 
-Report mode, base, scope source, checks omitted and remaining risks. Keep findings and
-severities separate for Standards and Spec.
+After a failure, keep checking other independent risks. Report mode, base, scope source, checks omitted
+and remaining risks. Separate confirmed findings by axis and severity for Standards and Spec.
+Distinguish confirmed defects (cite requirement, contract or protected baseline) from unconfirmed
+requirement ambiguity; escalate ambiguity for explicit user decision rather than patching back and forth.
 
 - **Critical** blocks for correctness, security, authorization, data loss or corruption,
   unrequested breaking behavior or missing core requirements.
@@ -80,6 +88,8 @@ Use the same base and updated package. Recheck affected axes, both when scope, s
 or assumptions change. Reuse valid evidence for unchanged inputs.
 
 After repair replay affected tests and accumulated counterexamples with controls. Compare by case.
+If rework replaces the underlying mechanism instead of making a small patch, re-verify original
+requirements and previously passing regression checks alongside the new fix.
 New failures and regressions each block clearance. Preserve confirmed failures as regression
 tests where feasible. Review never replaces acceptance or required verification.
 

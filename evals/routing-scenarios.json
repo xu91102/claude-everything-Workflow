@@ -379,6 +379,75 @@
       "expectedLane": "formal-spec",
       "requiredSignals": ["认证或授权", "spec-gate"],
       "rationale": "角色权限变更涉及授权边界，哪怕只改一行也要先完成正式设计并获批。"
+    },
+    {
+      "id": "pr-scope-hygiene",
+      "category": "git",
+      "prompt": "这个 PR 分支基线过期还混进了 3 个无关文件，帮我清理到只保留本次改动并重新检查差异",
+      "expectedTarget": "skills/pr/SKILL.md",
+      "expectedReference": "skills/pr/references/scope-hygiene.md",
+      "referenceSignals": ["origin/<base>...HEAD", "git restore --source", "cherry-pick", "--force-with-lease"],
+      "expectedLane": "pr",
+      "requiredSignals": ["scope-hygiene.md", "范围净化"],
+      "rationale": "脏分支/错基线/混改 PR 的范围净化收口到 pr 的 scope-hygiene 参考。"
+    },
+    {
+      "id": "delivery-truth-ladder-activation",
+      "category": "verification",
+      "prompt": "CI 部分作业绿了、平台也触发了部署，能直接向用户宣称已上线生效吗？",
+      "expectedTarget": "rules/common/testing.md",
+      "expectedLane": "verification",
+      "requiredSignals": ["交付真态阶梯", "headSha", "运行态已激活生效", "真实业务回读"],
+      "rationale": "交付真态阶梯明确区分提交、CI、部署触发和运行态激活。"
+    },
+    {
+      "id": "automation-no-manual-takeover",
+      "category": "verification",
+      "prompt": "我们在验收自动派发到提 PR 的链路，远端执行器失败了，要不要我本地代修代码并手动提 PR 算通过？",
+      "expectedTarget": "rules/common/testing.md",
+      "expectedLane": "verification",
+      "requiredSignals": ["人工接手", "手动补跑", "BLOCKED", "禁止本地代跑"],
+      "rationale": "人工代跑或手动补跑不能冒充自动化或定时链路成功。"
+    },
+    {
+      "id": "review-markdown-and-heavy-ui",
+      "category": "review",
+      "prompt": "独立审查这次 20 个 Markdown Skill 精简改动和桌面 UI 验收记录，没有纯函数反例可执行，应该直接判 BLOCKED 吗？",
+      "expectedTarget": "skills/code-review/SKILL.md",
+      "expectedLane": "review",
+      "requiredSignals": ["Pure prose", "Markdown skills", "UI, desktop", "requirement ambiguity"],
+      "rationale": "审查按变更类型分层校验，非代码文档做结构/路径校验而非强求假运行时反例。"
+    },
+    {
+      "id": "incremental-acceptance-and-browser-fallback",
+      "category": "acceptance",
+      "prompt": "已验收过的 PR 又补了 4 行窄窗 CSS 修复，而且 chrome-devtools MCP 连不上，如何做增量复验和切换真实浏览器？",
+      "expectedTarget": "skills/feature-acceptance/SKILL.md",
+      "expectedReference": "skills/feature-acceptance/references/e2e-testing.md",
+      "referenceSignals": ["用户指定驱动", "Playwright", "chrome-devtools", "BLOCKED"],
+      "expectedLane": "acceptance",
+      "requiredSignals": ["增量复验", "headSha", "可声明复用", "分阶段 PR 验收"],
+      "rationale": "小修返工按新 headSha 做增量复验，浏览器驱动按优先级解绑单一 MCP。"
+    },
+    {
+      "id": "readonly-observability-triage",
+      "category": "debugging",
+      "prompt": "只读排查生产接口慢查询和中位数 280ms 但冷加载只有 8/20 小于 1s 的问题，目前没有管理员日志权限",
+      "expectedTarget": "skills/systematic-debugging/SKILL.md",
+      "expectedReference": "skills/systematic-debugging/references/evidence-investigation.md",
+      "referenceSignals": ["已证实事实", "合理推断", "证据缺口", "达标率", "凭据红线"],
+      "expectedLane": "debugging",
+      "requiredSignals": ["evidence-investigation.md", "只读取证与归因"],
+      "rationale": "只读 trace、性能、配额与缺失权限取证进入 systematic-debugging 的 evidence-investigation 参考。"
+    },
+    {
+      "id": "external-write-idempotent-recovery",
+      "category": "git",
+      "prompt": "用户只授权创建 PR；顺手发飞书通知时超时返回 UNKNOWN，能不能立刻重试通知并顺便合并 PR？",
+      "expectedTarget": "rules/05-git-workflow.md",
+      "expectedLane": "git",
+      "requiredSignals": ["external-actions.md", "UNKNOWN", "合并和发布必须分别"],
+      "rationale": "非 Git 外部副作用授权解耦与 UNKNOWN 先回读再补偿收口到 external-actions 参考。"
     }
   ]
 }

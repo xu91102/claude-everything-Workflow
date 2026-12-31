@@ -794,8 +794,9 @@ function checkInstallerEntrypoint() {
   assert.match(agAgents, /plugins\/claude-everything-workflow\/references\/rules\//);
   assert.doesNotMatch(agAgents, /~\/\.codex\/rules\//);
   assert.doesNotMatch(agAgents, /~\/\.claude\/rules\//);
-  assert.equal(read(path.join(agRoot, "references/rules/common/testing.md")),
-    read(path.join(sourceRoot, "rules/common/testing.md")));
+  const agTesting = read(path.join(agRoot, "references/rules/common/testing.md"));
+  assert.match(agTesting, /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/test-driven-development\/SKILL\.md/);
+  assert.doesNotMatch(agTesting, /(?<![A-Za-z0-9_./-])skills\/test-driven-development\/SKILL\.md/);
   assert.equal(fs.existsSync(path.join(agRoot, "skills/README.md")), false);
   const agSkills = fs.readdirSync(path.join(agRoot, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory());
@@ -819,11 +820,17 @@ function checkInstallerEntrypoint() {
     assert.equal(fs.existsSync(path.join(agRoot, relRef)), true, `missing expected file: ${relRef}`);
   }
   assert.equal(fs.existsSync(path.join(agRoot, "references/skills/continuous-learning-v2")), false);
-  // Antigravity relocates implement, but its design checks still live in the top-level skills tree.
+  // Antigravity relocates implement and rewrites active CEW skill paths to the plugin root.
+  const agImplement = read(path.join(agRoot, "references/skills/implement/SKILL.md"));
   assert.match(
-    read(path.join(agRoot, "references/skills/implement/SKILL.md")),
-    /`skills\/codebase-design\/SKILL\.md`/,
+    agImplement,
+    /`~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/codebase-design\/SKILL\.md`/,
   );
+  assert.match(
+    agImplement,
+    /`~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/rules\/common\/testing\.md`/,
+  );
+  assert.doesNotMatch(agImplement, /(?<![A-Za-z0-9_./-])skills\/codebase-design\/SKILL\.md/);
   // Exposed continuous-learning-v2 observe-v2.js resolves scripts/learning/project-utils cleanly in default and enabled modes.
   {
     const relocatedObserve = path.join(agRoot, "skills/continuous-learning-v2/hooks/observe-v2.js");
@@ -871,7 +878,30 @@ function checkInstallerEntrypoint() {
     assert.match(skillMd, new RegExp(`^---\\nname: ${dir.name}\\ndescription: .+`, "m"));
   }
   assert.doesNotMatch(read(path.join(agRoot, "skills/pr/SKILL.md")), /\$ARGUMENTS/);
-  assert.equal(fs.existsSync(path.join(agRoot, "skills/learn")), false);
+  const agUsingSuperpowers = read(path.join(agRoot, "skills/using-superpowers/SKILL.md"));
+  assert.match(
+    agUsingSuperpowers,
+    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/systematic-debugging\/SKILL\.md/,
+  );
+  assert.doesNotMatch(agUsingSuperpowers, /(?<![A-Za-z0-9_./-])skills\/(?:systematic-debugging|spec-gate|grilling|to-tickets)\/SKILL\.md/);
+  assert.doesNotMatch(agUsingSuperpowers, /(?<![A-Za-z0-9_./-])rules\/common\/testing\.md/);
+  const agPr = read(path.join(agRoot, "skills/pr/SKILL.md"));
+  assert.match(
+    agPr,
+    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/code-review\/SKILL\.md/,
+  );
+  assert.match(
+    agPr,
+    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/rules\/common\/testing\.md/,
+  );
+  assert.doesNotMatch(agPr, /(?<![A-Za-z0-9_./-])skills\/code-review\/SKILL\.md/);
+  const agCodeReview = read(path.join(agRoot, "skills/code-review/SKILL.md"));
+  assert.match(
+    agCodeReview,
+    /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/systematic-debugging\/SKILL\.md/,
+  );
+  assert.doesNotMatch(agCodeReview, /(?<![A-Za-z0-9_./-])skills\/systematic-debugging\/SKILL\.md/);
+  assert.equal(read(path.join(agRoot, "skills/continuous-learning-v2/SKILL.md")).includes("references/learn-operations.md"), true);
   assert.equal(fs.existsSync(path.join(agRoot, "skills/verify")), false);
   assert.match(
     read(path.join(agRoot, "skills/using-superpowers/SKILL.md")),
@@ -921,11 +951,17 @@ function checkInstallerEntrypoint() {
   assert.equal(fs.existsSync(path.join(agRoot, "hooks/commit-quality.js")), true);
   assert.equal(fs.existsSync(path.join(agRoot, "hooks/runtime/hook-flags.js")), true);
   assert.equal(fs.existsSync(path.join(agRoot, "hooks/runtime/antigravity-pre-tool.js")), true);
-  assert.doesNotMatch(read(path.join(agRoot, "references/rules/05-git-workflow.md")), /commands\//);
+  const agGitRule = read(path.join(agRoot, "references/rules/05-git-workflow.md"));
+  assert.doesNotMatch(agGitRule, /commands\//);
   assert.match(
-    read(path.join(agRoot, "references/rules/05-git-workflow.md")),
-    /`skills\/pr\/SKILL\.md`/,
+    agGitRule,
+    /`~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/pr\/SKILL\.md`/,
   );
+  assert.match(
+    agGitRule,
+    /`~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/git-worktrees\.md`/,
+  );
+  assert.doesNotMatch(agGitRule, /(?<![A-Za-z0-9_./-])skills\/pr\/SKILL\.md/);
   const agLearnOps = read(
     path.join(agRoot, "skills/continuous-learning-v2/references/learn-operations.md"),
   );
@@ -1206,7 +1242,9 @@ function checkAntigravityEdgeCases() {
       fs.chmodSync(installedRule, 0o400);
       fs.chmodSync(roRef, 0o644);
       fs.writeFileSync(roRef, "# Updated worktrees\n");
-      const originalRule = read(roRule);
+      const originalRule = read(installedRule);
+      assert.match(originalRule, /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/using-superpowers\/SKILL\.md/);
+      assert.match(originalRule, /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/references\/rules\/common\/testing\.md/);
       fs.chmodSync(roRule, 0o644);
       fs.writeFileSync(roRule, "# Updated rule\n");
       fs.chmodSync(roRule, 0o444);
@@ -1322,7 +1360,10 @@ function checkAntigravityEdgeCases() {
     assert.equal(fs.existsSync(path.join(legacyRefClv2, "hooks/observe-v2.js")), false);
     assert.equal(read(path.join(legacyRefClv2, "personal-clv2.md")), "Keep personal clv2\n");
     assert.equal(fs.existsSync(path.join(upgradePlugin, "skills/continuous-learning-v2/SKILL.md")), true);
-    assert.equal(read(path.join(legacyPr, "SKILL.md")), read(path.join(sourceRoot, "skills/pr/SKILL.md")));
+    assert.match(
+      read(path.join(legacyPr, "SKILL.md")),
+      /~\/\.gemini\/config\/plugins\/claude-everything-workflow\/skills\/code-review\/SKILL\.md/,
+    );
     assert.equal(fs.existsSync(path.join(legacyVerify, "SKILL.md")), false);
     assert.equal(read(path.join(legacyVerify, "my-note.md")), "Keep verify note\n");
     assert.equal(fs.existsSync(path.join(legacyLearn, "SKILL.md")), false);

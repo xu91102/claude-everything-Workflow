@@ -2,6 +2,8 @@
 'use strict'
 
 const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
 const { isHookEnabled } = require('./runtime/hook-flags')
 
 const CODE_TARGET_LINES = 800
@@ -217,6 +219,20 @@ function supportsCatchCheck(filePath) {
     return typeof filePath === 'string' && /^\.(?:[cm]?[jt]s|[jt]sx)$/.test(getExtension(filePath))
 }
 
+function isAcceptanceScratchPath(filePath) {
+    if (typeof filePath !== 'string' || !filePath) return false
+    const posix = path.posix.normalize(filePath.replace(/\\/g, '/'))
+    if (!/(^|\/)(?:tmp|\.tmp)\/acceptance(\/|$)/i.test(posix)) return false
+    const osTmp = path.posix.normalize(os.tmpdir().replace(/\\/g, '/')).replace(/\/+$/, '')
+    if (osTmp && (posix === osTmp || posix.toLowerCase().startsWith(osTmp.toLowerCase() + '/'))) {
+        return false
+    }
+    const sysTempRoot =
+        /^(?:\/(?:private\/|var\/)?tmp|[a-z]:\/(?:windows\/)?tmp|[a-z]:\/users\/[^/]+\/appdata\/local\/temp|\/var\/folders\/[^/]+\/[^/]+\/t)\//i
+    if (sysTempRoot.test(posix)) return false
+    return true
+}
+
 function checkEditedFile(raw, patterns, size, exceptions = false) {
     let payload
     try {
@@ -231,7 +247,7 @@ function checkEditedFile(raw, patterns, size, exceptions = false) {
     const ext = getExtension(filePath)
     const checkPatterns = patterns && ext && !/^\.(md|json|txt)$/.test(ext)
     const checkSize = size && CODE_EXTENSIONS.has(ext)
-    const checkExceptions = exceptions && supportsCatchCheck(filePath)
+    const checkExceptions = exceptions && supportsCatchCheck(filePath) && !isAcceptanceScratchPath(filePath)
     if (!checkPatterns && !checkSize && !checkExceptions) return { exitCode: 0 }
 
     let content
@@ -295,5 +311,5 @@ function runCli(check) {
     process.stdin.on('error', () => process.exit(0))
 }
 
-module.exports = { run, checkEditedFile, runCli, exceptionWarning, supportsCatchCheck }
+module.exports = { run, checkEditedFile, runCli, exceptionWarning, supportsCatchCheck, isAcceptanceScratchPath }
 if (require.main === module) runCli(run)

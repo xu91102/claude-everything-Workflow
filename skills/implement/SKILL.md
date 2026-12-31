@@ -10,7 +10,7 @@ disable-model-invocation: true
 
 ## 范围与隔离
 
-- 低风险任务以已明确的范围和验收要求为准（`direct-scope contract`），正式设计以已批准 Spec 为准。
+- 动手前按 `rules/01-base.md` Scope Gate 核对已确认的目标、拟改面、不动面和验收要求（低风险为 `direct-scope contract`，正式设计为已批准 Spec）；跨层扩范围先停下再确认。
 - 普通任务不建票、不写 tracker。执行已有任务按 [单票交付](references/ticket-delivery.md) 核实并领取可执行任务（frontier）。路由选择并行时再读 [并行交付](references/parallel-delivery.md)。
 - 按 `rules/05-git-workflow.md` 隔离，记录基点 `git rev-parse HEAD`，保护无关改动。仅跑必要基线，已有失败单列对照。
 
