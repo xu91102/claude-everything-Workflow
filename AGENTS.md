@@ -17,7 +17,7 @@
 
 ## 规则按需加载
 
-- 按需读取，不默认全量加载 `rules/` 或 `rules/common/`；先查项目根 `rules/`，否则按宿主回退（Antigravity `~/.gemini/config/plugins/claude-everything-workflow/references/rules/`、Codex `~/.codex/rules/`、Claude `~/.claude/rules/` 与 `~/.claude/references/rules/`），个人修改优先。
+- 按需读取，不默认全量加载 `rules/` 或 `rules/common/`；先查项目根 `rules/`，否则按当前宿主全局规则目录回退，个人修改优先。
 - `01-base.md`：执行原则、第一性原则与流程边界
 - `02-implementation.md`：架构兼容、错误处理、代码规模与安全禁止项
 - `05-git-workflow.md`：Worktree 分支开发、提交格式、PR 契约与外部写操作边界

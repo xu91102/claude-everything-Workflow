@@ -743,6 +743,15 @@ function checkInstallerEntrypoint() {
   assert.match(claudeBootstrap, /^@AGENTS\.md$/m);
   assert.ok(claudeBootstrap.includes("~/.claude/references/rules/"),
     "Claude's installed entry must locate on-demand rules outside the startup directory");
+  const claudeAgents = read(path.join(profile, ".claude/AGENTS.md"));
+  assert.match(claudeAgents, /~\/\.claude\/rules\//);
+  assert.match(claudeAgents, /~\/\.claude\/references\/rules\//);
+  assert.doesNotMatch(claudeAgents, /~\/\.codex\/rules\//);
+  assert.doesNotMatch(claudeAgents, /~\/\.gemini\//);
+  const codexAgents = read(path.join(profile, ".codex/AGENTS.md"));
+  assert.match(codexAgents, /~\/\.codex\/rules\//);
+  assert.doesNotMatch(codexAgents, /~\/\.claude\//);
+  assert.doesNotMatch(codexAgents, /~\/\.gemini\//);
   for (const host of [".claude", ".codex"]) {
     assert.equal(read(path.join(profile, host, "references/git-worktrees.md")),
       read(path.join(sourceRoot, "references/git-worktrees.md")));

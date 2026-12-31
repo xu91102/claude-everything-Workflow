@@ -360,7 +360,6 @@ function Install-ClaudeWorkflow {
 
     Remove-ObsoleteWorkflowPaths -Destination $dest
     Copy-ConfigFile -Source (Join-Path $RootDir "CLAUDE.md") -Destination (Join-Path $dest "CLAUDE.md") -InstallRoot $dest
-    Copy-ConfigFile -Source (Join-Path $RootDir "AGENTS.md") -Destination (Join-Path $dest "AGENTS.md") -InstallRoot $dest
     $settingsPath = Join-Path $dest "settings.json"
     Copy-ClaudeSettings -Source (Join-Path $RootDir "settings.json") -Destination $settingsPath -InstallRoot $dest
     Install-SharedDirs -Destination $dest
@@ -379,7 +378,6 @@ function Install-CodexWorkflow {
         -Action { New-Item -ItemType Directory -Path $dest -Force | Out-Null }
 
     Remove-ObsoleteWorkflowPaths -Destination $dest
-    Copy-ConfigFile -Source (Join-Path $RootDir "AGENTS.md") -Destination (Join-Path $dest "AGENTS.md") -InstallRoot $dest
     Install-SharedDirs -Destination $dest
     Install-WorkflowRules -Destination $dest -HostName "codex"
     Remove-RetiredSkills -Destination $dest
