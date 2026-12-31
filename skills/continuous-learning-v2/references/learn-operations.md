@@ -22,7 +22,7 @@ evolve [--domain <name>] [--apply]
 | `projects` | 查看 Continuous Learning 项目注册表 | 否 |
 | `promote` | 预览 project instinct 到 global instinct 的推广 | 否 |
 | `prune` | 清理人工明确标记删除、拒绝或归档的 instinct | 否 |
-| `evolve` | 按倒金字塔评估模式优先下沉硬门禁，其次演化为 hook、rule 或 skill | 否 |
+| `evolve` | 优先用代码或自动检查固化模式 | 否 |
 
 ## `eval`
 
@@ -87,7 +87,7 @@ evolve [--domain <name>] [--apply]
 优先读取 `skills/learn/<category>/` 中已确认的模式，instinct 和 observations 只作为候选证据来源。
 
 1. 聚类相似触发条件、动作和证据。
-2. 按“信任倒金字塔”从高确定性到低确定性评估固化层级：
+2. 按下列顺序选择最可靠的做法：
    1. 目标项目架构、接口或类型约束（从根源阻断错误状态）；
    2. 目标项目自定义 Lint、静态分析、CI 门禁或回归测试；
    3. 确定性 Hook；

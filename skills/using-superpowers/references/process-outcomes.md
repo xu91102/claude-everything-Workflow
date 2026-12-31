@@ -1,44 +1,27 @@
 # Process Outcomes
 
-Read only for a grilling/Spec outcome or a cross-session handoff. Routing belongs to
-`skills/using-superpowers/SKILL.md`; this reference owns the outcome handling details.
+## Grilling
 
-## Grilling handoff
+Use the handoff's risk classification and resume target. Route low-risk work directly.
+For high-risk or formal work with `resume_target: spec-gate`, start a fresh Spec Gate call.
 
-Read `Risk classification` and `Resume target`. A non-formal task returns to direct or another narrow
-process. A high-risk/formal task with `resume_target: spec-gate` enters a fresh Spec Gate call.
+## Spec Gate
 
-## Spec Gate ready
+Use the [Spec protocol](../../spec-gate/references/spec-protocol.md) for fields, decision
+conflicts and tracker publication.
 
-`READY_FOR_USER_REVIEW` means the local artifact passed self-review but is not approved. Present the
-path and wait for explicit approval. Approval returns to the router, which selects a delivery topology
-from the approved scope without waiting for the user to name the next Skill.
+- `NOT_APPLICABLE` — Select the shortest applicable route.
+- `BLOCKED_BY_UNRESOLVED_DECISION` — End this drafting call. Preserve decisions and evidence.
+  Check for a conflict before asking anything. Show a compact decision map and use grilling
+  inline for the missing question. Wait for an answer or explicit delegation, then use the
+  updated handoff above. Never resume a partial draft or infer approval from silence.
+- `READY_FOR_USER_REVIEW` — Present the saved path and decision/risk summary once.
+  Wait for explicit approval. Then follow the tracker protocol and select delivery within
+  approved scope without asking the user to name a Skill.
 
-## Spec Gate blocked
-
-`BLOCKED_BY_UNRESOLVED_DECISION` ends the current Spec drafting call and returns to the router:
-
-1. Preserve the confirmed decisions and evidence; do not draft through an unresolved decision.
-2. Show a compact decision map and use grilling inline to ask the missing consequential question within
-   the user's authorized task; do not ask whether to continue clarification.
-3. Wait for the user's answer or explicit delegation. Silence is not a decision or approval.
-4. Once resolved, route into a new Spec Gate with the updated handoff; do not resume the old call stack.
-   The resulting Spec still needs user approval before implementation.
-5. If the user pauses or ends the task, stop. A new scope or external action still requires its own
-   authorization; clarification does not expand the original request.
-
-If the same confirmed `decision_id` blocks again with unchanged evidence, report a `Spec Gate contract conflict`.
-Do not repeat the question. Only reversal evidence or an invalidated premise can reopen it.
-
-## Spec Gate not applicable
-
-`NOT_APPLICABLE` returns to the router. Select the shortest applicable path without asking the
-originating Skill to recommend a successor.
+Stop if the user pauses or ends the task. Clarification grants no new scope or external writes.
 
 ## Cross-session handoff
 
-When the current context is leaving its reliable reasoning zone,
-recommend a handoff and wait for the user's request or acceptance before creating the temporary
-document. A clear natural-language request is sufficient; do not require command syntax.
-The handoff ends the current flow; a fresh session references the returned path and enters the router.
-Do not substitute handoff for durable Specs, ADRs, tickets, or verification evidence.
+If context is running short, recommend a [handoff](../../handoff/SKILL.md).
+Follow its consent and cleanup rules. Keep durable decisions in Specs, ADRs or tickets.

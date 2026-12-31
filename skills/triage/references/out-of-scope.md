@@ -10,5 +10,5 @@ One file represents one concept and contains:
 - prior request links.
 
 When a related request arrives, surface the record and ask the maintainer whether the decision still
-holds. On confirmation, append the request and close it. On reconsideration, update/delete the record
-and resume normal triage. Temporary lack of time is a deferral, not a durable rejection.
+holds. Apply the [triage confirmation rules](../SKILL.md) to appending and closing, or updating or
+deleting the record when the maintainer reconsiders. Resume normal triage after reconsideration. Temporary lack of time is a deferral, not a durable rejection.

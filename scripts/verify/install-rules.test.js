@@ -811,6 +811,7 @@ function checkInstallerEntrypoint() {
     "references/skills/implement/SKILL.md",
     "references/skills/implement/references/ticket-delivery.md",
     "references/skills/implement/references/parallel-delivery.md",
+    "skills/codebase-design/SKILL.md",
     "skills/continuous-learning-v2/SKILL.md",
     "skills/continuous-learning-v2/references/learn-operations.md",
     "skills/continuous-learning-v2/hooks/observe-v2.js",
@@ -818,6 +819,11 @@ function checkInstallerEntrypoint() {
     assert.equal(fs.existsSync(path.join(agRoot, relRef)), true, `missing expected file: ${relRef}`);
   }
   assert.equal(fs.existsSync(path.join(agRoot, "references/skills/continuous-learning-v2")), false);
+  // Antigravity relocates implement, but its design checks still live in the top-level skills tree.
+  assert.match(
+    read(path.join(agRoot, "references/skills/implement/SKILL.md")),
+    /`skills\/codebase-design\/SKILL\.md`/,
+  );
   // Exposed continuous-learning-v2 observe-v2.js resolves scripts/learning/project-utils cleanly in default and enabled modes.
   {
     const relocatedObserve = path.join(agRoot, "skills/continuous-learning-v2/hooks/observe-v2.js");

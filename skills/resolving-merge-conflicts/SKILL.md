@@ -5,21 +5,14 @@ description: Resolve active merge/rebase conflicts hunk by hunk.
 
 # Resolving Merge Conflicts
 
-1. Inspect the exact Git state, merge base, conflicting paths and pending commits. Do not abort,
-   reset or discard either side.
-2. For each side, trace intent to primary sources: commit messages, diffs, tests, issue/PR references,
-   specifications and surrounding code.
-3. Resolve one hunk at a time:
-   - preserve both intents when compatible;
-   - when incompatible, follow the stated merge/rebase goal and documented contract;
-   - report the trade-off;
-   - do not invent unrelated behavior.
-4. Search for semantic conflicts outside marker lines: renamed symbols, duplicated migrations,
-   mismatched schemas, tests or configuration.
-5. Run the repository's formatting, type, test and build checks in risk order. Fix only breakage caused
-   by the integration.
-6. Show the resolved files, intent decisions, checks and remaining risks.
-7. Stage, commit or continue the merge/rebase only when the user's request already authorizes those Git
-   mutations; otherwise stop with the exact commands/actions awaiting approval.
-
-Never use `git reset --hard`, destructive checkout, broad clean or `--abort` as a shortcut.
+1. Inspect the active merge or rebase, its base, pending commits and conflicting paths.
+   Trace each side's intent through history, diffs, tests, issues, PRs and contracts.
+2. Resolve each hunk preserving both intents where compatible. Otherwise follow the stated
+   goal and documented contract, explain the trade-off and avoid unrelated changes.
+3. Check for semantic conflicts outside markers, including renames, duplicate migrations,
+   mismatched schemas, tests and configuration.
+4. Run project formatting, type, test and build checks by risk. Fix only integration failures.
+   Report resolved files, decisions, verification and remaining risks.
+5. Stage, commit or continue only with authorization for that action. Otherwise list the
+   exact pending commands. Never discard either side via destructive checkout, broad clean,
+   `git reset --hard` or `--abort` as a shortcut.

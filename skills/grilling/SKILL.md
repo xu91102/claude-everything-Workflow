@@ -5,51 +5,41 @@ description: Challenge a plan or clarify consequential user decisions one questi
 
 # Grilling
 
-## Boundary
+Stay read-only. Clarify the consequential user decision, leaving reversible implementation
+details to the agent. High risk alone does not require an interview.
 
-- Check relevant decisions, code, docs, logs and history first. Resolve empirical unknowns with the smallest authorized read-only probe or in-memory prototype. If blocked, report the gap and its impact. Never ask the user to guess technical facts.
-- Ask only about user intent or decisions that materially affect the goal, scope, architecture or acceptance. Handle reversible implementation details yourself. High risk alone does not trigger an interview.
-- Stay read-only. Do not generate or approve a Spec, implement code or own workflow continuation.
+## Start from first principles
 
-## Existing Confirmed Handoff
+- Separate the desired outcome from the proposed solution. Derive an observable success
+  check, what must stay true, and which assumption matters most by priority and failure cost.
+- Check decisions, code, docs, logs and history. Resolve empirical questions with the smallest
+  authorized read-only probe or in-memory prototype. Report gaps and impact if blocked.
+- Honor confirmed choices and delegated defaults. Reopen only on recorded reversal evidence
+  or an invalid premise. A new preference or alternative alone changes nothing.
 
-Treat confirmed decisions and delegated defaults from an existing handoff as approved input. Do not re-ask them.
+## Ask one question at a time
 
-Reopen one decision only when its recorded reversal evidence appears or an underlying premise is invalidated. A merely available alternative or changed agent preference is not new evidence.
+Start with the most consequential gap. Wait for the answer and reassess after each new fact.
+See [interview examples](references/interview-examples.md) for difficult cases.
 
-## Interview Loop
+- **Unclear intent** — Ask an open-ended question about the pain or failure in the user's words.
+  Give no options, example answers or recommendations. State a strongly supported guess tentatively.
+- **Questionable premise** — Explain the specific conflict, separating evidence from inference.
+  Confirm the problem and need before comparing solutions.
+- **Open value** — Ask for the missing constraint without suggesting a number, range or tier.
+- **Finite choice** — Compare two or three viable, mutually exclusive options by trade-off.
+  Recommend one with reasons and reversal evidence. Flag weak evidence. If only one works, explain why.
 
-Address the most consequential gap. Skip settled points. Start from first principles. Separate the outcome from the proposed solution. Derive the smallest
-observable success check and what must stay true from facts and user constraints. Challenge the
-costliest assumption first. Resolve conflicts by explicit priorities and failure cost, asking only
-when the trade-off belongs to the user. Ask at most one question per turn and wait.
-
-| Gap | Response |
-| --- | --- |
-| Unclear intent | Ask an open-ended question in the user's words about the pain, motivation or what would count as failure. Give no options, example answers or recommendations. Avoid assuming an experience. If context strongly suggests the goal, first state it in one tentative sentence for correction. |
-| Questionable premise | Point out the specific conflict, blind spot or untested assumption that could change the plan. Distinguish evidence from inference. Check whether the feature is needed and agree on the problem before discussing solutions. |
-| Clear goal, open value | Ask directly for the missing user constraint (such as a budget cap) without suggesting values, ranges or tiers. |
-| Clear goal, finite user choice | Only compare options when real, mutually exclusive alternatives exist. Present two or three viable choices with trade-offs, a recommendation, rationale and reversal evidence. Mark recommendations based on weak evidence as tentative. If only one path is viable, recommend it directly and explain why. |
-
-Reassess after each answer or new fact. Prune irrelevant branches and return to open discovery if the goal becomes unclear. For difficult cases, see [interview examples](references/interview-examples.md).
-
-- Accept the user's choice without repeated persuasion. Record what would reopen the accepted choice, even when it differs from the recommendation.
-- On “you decide,” adopt the recommended default for that choice only and mark it delegated. Keep the prior recommendation unless new evidence invalidates it. If none exists, justify the default you choose. Silence grants nothing.
-- If the user ends the session, stop and list unresolved decisions.
-
-## Modes
-
-### Inline uncertainty mode
-
-Resolve only the router's blocking decision. As soon as it is settled or delegated, return the handoff without another confirmation.
-
-### Explicit grilling session
-
-When asked to “grill me” or challenge an idea, follow consequential branches until resolved or delegated. At the shared-understanding gate, briefly summarize the goal, scope, exclusions, decisions, acceptance criteria and remaining risks. Ask for confirmation and wait. Confirmation establishes understanding only. It grants no Spec approval or permission to implement or publish.
+Accept the answer. “You decide” delegates only this choice. Use the recommended default unless
+new evidence invalidates it, or justify a new default if none exists. Silence grants nothing.
+If the user stops, list unresolved decisions and stop.
 
 ## Handoff
 
-All cross-Skill results use this structure:
+Inline, return as soon as the blocker clears, without another confirmation.
+For an explicit grilling session, follow consequential branches to resolution or delegation.
+At the shared-understanding check, summarize goal, scope, exclusions, choices, acceptance and risks.
+Ask for confirmation and wait. This grants no Spec approval, implementation or publication rights.
 
 ```text
 Goal: <user outcome and observable check>
@@ -60,12 +50,13 @@ Route context:
 - Resume target:
 Resolved decisions:
 - Decision: <accepted value>
-  Reversal evidence: <evidence or condition that reopens it>
+  Reversal evidence: <condition for reopening>
 Delegated defaults:
 - Default: <accepted default>
-  Reversal evidence: <evidence or condition that reopens it>
+  Reversal evidence: <condition for reopening>
 Rejected alternatives:
 Remaining risks:
 ```
 
-Return to `skills/using-superpowers/SKILL.md` with the router's original classification. Low-risk work returns for direct or narrow routing. Set `resume_target: spec-gate` exactly when classified high-risk/formal. After `BLOCKED_BY_UNRESOLVED_DECISION`, return the resolved decision and updated handoff for a fresh Spec Gate call. Never call Spec Gate directly, resume incomplete drafting or approve the Spec.
+Return the updated handoff to `skills/using-superpowers/SKILL.md` with the original classification.
+Set `resume_target: spec-gate` only for high-risk or formal work. The router owns continuation.

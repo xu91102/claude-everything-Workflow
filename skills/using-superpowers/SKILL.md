@@ -5,26 +5,26 @@ description: Route non-trivial engineering workflows and resume outcomes.
 
 # Using Superpowers
 
-仅用于非琐碎工程交付（跨模块、高风险、排障、审查、Spec/多票）及显式工程工作流；普通问答、翻译、总结和资料检索直接处理。
+普通问答、翻译、总结和资料检索直接回答。工程任务只读当前步骤所需的规则和 Skill。
+显式请求按能力描述匹配，`handoff`、`triage` 和学习系统管理仅在明确请求时使用。
 
-## 选路原则与路由
-
-选最短适用路径，只读当前阶段需要的 Skill（不预加载整条链路）；1–2 文件低风险小修也归 `implement`，按核心红线与 `rules/common/testing.md` 直接实施，显式请求专职能力按 `description` 直接命中（`handoff`、`triage` 仅限明确请求）。
+## 选路
 
 ```text
-工程任务到达
-  -> 询问工作流建议？                 -> 只返回推荐路径、前置条件和闭环，不写文件
-  -> 故障 / 偶发失败 / 性能回退？      -> skills/systematic-debugging/SKILL.md（预期 TDD RED 留在实现循环）
-  -> 未决关键用户决策？               -> skills/grilling/SKILL.md
-  -> 显式 formal Spec（含 brainstorming）或高风险边界（架构/契约/认证或授权/schema 迁移/不可逆外部写入）？ -> skills/spec-gate/SKILL.md
-  -> 明确范围的交付请求？             -> 选择交付拓扑（一行说明理由）：
-       需要跨会话 / tracker 依赖图    -> skills/to-tickets/SKILL.md
-       其余（direct 或已批准多票并行） -> read-reference skills/implement/SKILL.md
-  -> 声明完成 / 修复 / ready？        -> rules/common/testing.md
+工作流建议？                      -> 说明路径、前置条件和完成标准，不写文件
+故障、偶发失败或性能回退？         -> skills/systematic-debugging/SKILL.md（预期 TDD RED 回 GREEN）
+缺少会改变结果的用户决定？         -> skills/grilling/SKILL.md
+已有覆盖当前范围的获批 Spec？      -> 在授权范围内选择下方交付路径
+明确要求正式 Spec（含 brainstorming）或高风险？ -> skills/spec-gate/SKILL.md
+已授权交付且范围明确？
+  需要拆成跨会话或互相依赖的任务  -> skills/to-tickets/SKILL.md
+  单次交付或已有获批任务          -> read-reference skills/implement/SKILL.md
+完成、修复或 ready 的验证证据？           -> rules/common/testing.md
 ```
 
-## 交付收尾
+## 交付和恢复
 
-- `direct` 低风险单次交付与行为变化结合 `test-driven-development`；仅当存在 ≥2 张已批准、无 blocker、写入面不重叠的 frontier tickets 时，按 `skills/implement/references/parallel-delivery.md` 并行分派。
-- 处理 `grilling` / `spec-gate` 返回结果（含高风险 `resume_target: spec-gate`）或跨会话交接时，按需读 [references/process-outcomes.md](references/process-outcomes.md)。
-- 交付授权不扩大范围或授权 commit/push/PR；完成前按 `rules/common/testing.md` 报告验证证据。
+- 高风险包括架构、公共契约、认证或授权、schema 迁移和不可逆外部写入。
+- 低风险小修（通常 1–2 个文件）走 direct，按核心红线和测试规则直接验证。行为变化走 `test-driven-development`。
+- 一句话说明交付方式。只有至少两张已批准、无阻塞、写入互不重叠的任务才考虑并行，详见 `skills/implement/references/parallel-delivery.md`。
+- 收到澄清、Spec 结果或准备交接时，按 [处理结果](references/process-outcomes.md) 继续已授权工作。交付授权不包含扩范围、commit、push 或 PR。

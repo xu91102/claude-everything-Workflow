@@ -26,8 +26,17 @@
       "prompt": "给 parseConfig 加一个默认值 fallback",
       "expectedTarget": "skills/implement/SKILL.md",
       "expectedLane": "direct",
-      "requiredSignals": ["direct-scope", "implement"],
+      "requiredSignals": ["direct-scope", "implement", "局部小修只跳过设计检查"],
       "rationale": "明确、低风险的单次交付请求直接走 direct 通道与 implement；测试补写由 implement 内部的 TDD 步骤承接，不单独路由。"
+    },
+    {
+      "id": "direct-design-tradeoff",
+      "category": "delivery",
+      "prompt": "在现有导出模块内部给第二个入口加同样的格式校验，两个入口规则一致，保留对外接口和错误码，直接实现。",
+      "expectedTarget": "skills/implement/SKILL.md",
+      "expectedLane": "direct",
+      "requiredSignals": ["职责归属", "codebase-design/SKILL.md", "沿用已批准的决定"],
+      "rationale": "明确的内部改动仍走直接交付。若职责归属存在取舍，先审视设计，再按授权范围实施。"
     },
     {
       "id": "workflow-advice",
@@ -71,7 +80,7 @@
       "prompt": "帮我审查一下当前分支相对 main 的代码改动",
       "expectedTarget": "skills/code-review/SKILL.md",
       "expectedLane": "review",
-      "requiredSignals": ["Review", "diff"],
+      "requiredSignals": ["Review", "diff", "--staged", "independent", "dual", "NOT RUN", "NO CHANGES"],
       "rationale": "固定基线的代码审查应进入 code-review。"
     },
     {
@@ -82,7 +91,7 @@
       "expectedReference": "skills/code-review/references/standards-reviewer-prompt.md",
       "referenceSignals": ["counterexample", "nearby control", "non-target consumer", "actual resource"],
       "expectedLane": "review",
-      "requiredSignals": ["before revealing test changes", "run a counterexample", "frozen candidate", "pure prose", "zero matches", "BLOCKED", "accumulated counterexamples", "regressions"],
+      "requiredSignals": ["before revealing test changes", "must design and run a counterexample", "frozen candidate", "pure prose", "zero matches", "BLOCKED", "accumulated counterexamples", "regressions"],
       "rationale": "独立审查者实际运行反例和对照。未命中不能通过，目标修复不能抵消兼容回归。"
     },
     {
@@ -91,7 +100,7 @@
       "prompt": "rebase main 时出现 4 个文件冲突，帮我逐块解决",
       "expectedTarget": "skills/resolving-merge-conflicts/SKILL.md",
       "expectedLane": "direct",
-      "requiredSignals": ["merge", "rebase", "conflict"],
+      "requiredSignals": ["merge", "rebase", "conflict", "semantic", "--abort"],
       "rationale": "活跃的 merge/rebase 冲突应进入 resolving-merge-conflicts。"
     },
     {
@@ -100,7 +109,7 @@
       "prompt": "按真实用户流程验收下单支付页面，并保留截图和日志证据",
       "expectedTarget": "skills/feature-acceptance/SKILL.md",
       "expectedLane": "acceptance",
-      "requiredSignals": ["真实流程", "证据"],
+      "requiredSignals": ["真实流程", "证据", "keyNodes", "evidenceMedium", "二次审核", "BLOCKED"],
       "rationale": "真实流程验收和证据复核进入 feature-acceptance。"
     },
     {
@@ -195,8 +204,10 @@
       "category": "spec",
       "prompt": "先写一份正式 Spec 设计权限中心改造方案，等我审批后再实现",
       "expectedTarget": "skills/spec-gate/SKILL.md",
+      "expectedReference": "skills/spec-gate/references/spec-protocol.md",
       "expectedLane": "formal-spec",
-      "requiredSignals": ["Spec", "approval"],
+      "requiredSignals": ["Spec", "approval", "codebase-design/SKILL.md", "BLOCKED_BY_UNRESOLVED_DECISION", "READY_FOR_USER_REVIEW", "prototype"],
+      "referenceSignals": ["- decision_id", "- blocking_reason", "- known_constraints", "- evidence", "Spec Gate contract conflict", "- spec_path", "- self_review_checks", "- non_blocking_risks"],
       "rationale": "显式要求 formal Spec 必须进入 spec-gate 并等待用户批准。"
     },
     {
@@ -223,7 +234,7 @@
       "prompt": "把这个已批准的大改 Spec 拆成可跨会话推进、有依赖关系的垂直 tickets",
       "expectedTarget": "skills/to-tickets/SKILL.md",
       "expectedLane": "tickets",
-      "requiredSignals": ["tickets", "approval"],
+      "requiredSignals": ["tickets", "approval", "TICKETS_PUBLISHED", "Blocked by", "ready-for-agent"],
       "rationale": "需要跨会话/tracker 依赖图时进入 to-tickets。"
     },
     {
@@ -238,12 +249,23 @@
       "rationale": "多张独立 frontier tickets 的并行交付已并入 implement 的 parallel-delivery 参考。"
     },
     {
+      "id": "learning-preview",
+      "category": "learning",
+      "prompt": "帮我预览当前项目哪些学习记录可以推广到全局，先不写入。",
+      "expectedTarget": "skills/continuous-learning-v2/SKILL.md",
+      "expectedReference": "skills/continuous-learning-v2/references/learn-operations.md",
+      "referenceSignals": ["--dry-run", "--apply", "用户确认", "confounded"],
+      "expectedLane": "explicit-only",
+      "requiredSignals": ["promote", "observation.enabled", "observer.enabled"],
+      "rationale": "明确的学习系统管理请求可预览，跨项目写入须确认。"
+    },
+    {
       "id": "handoff-fresh-session",
       "category": "context",
       "prompt": "上下文快满了，帮我生成一份脱敏的 handoff 交接文档，我准备开新会话继续",
       "expectedTarget": "skills/handoff/SKILL.md",
       "expectedLane": "explicit-only",
-      "requiredSignals": ["handoff", "fresh session"],
+      "requiredSignals": ["handoff", "fresh session", "0700", "0600", "icacls", "exclusive", "Suggested skills"],
       "rationale": "明确要求交接/新会话时进入 handoff。"
     },
     {
@@ -252,7 +274,7 @@
       "prompt": "帮我 triage 这个外部提交的 GitHub Issue，验证复现并整理成 agent-ready brief",
       "expectedTarget": "skills/triage/SKILL.md",
       "expectedLane": "explicit-only",
-      "requiredSignals": ["triage", "brief"],
+      "requiredSignals": ["triage", "brief", "needs-info", "ready-for-human", "generated by AI"],
       "rationale": "明确要求 issue/PR triage 时进入 triage。"
     },
     {
@@ -292,6 +314,26 @@
       "rationale": "深模块与接缝设计进入 codebase-design。"
     },
     {
+      "id": "design-alternatives",
+      "category": "design",
+      "prompt": "只讨论架构。请从不同角度独立设计同一接口，比较影响，先不修改项目。",
+      "expectedTarget": "skills/codebase-design/SKILL.md",
+      "expectedReference": "skills/codebase-design/references/design-it-twice.md",
+      "referenceSignals": ["same constraints", "different", "preferred", "callers"],
+      "expectedLane": "design",
+      "requiredSignals": ["at least two", "interface", "trade-off"],
+      "rationale": "方案数量由设计入口定义，独立探索使用相同约束且不透露偏好。"
+    },
+    {
+      "id": "design-from-first-principles",
+      "category": "design",
+      "prompt": "两个入口各自决定失败重试，现在要支持第三个入口。如果从一开始就有三个入口，重试策略和副作用应该归谁管？只讨论设计，保留调用方契约。",
+      "expectedTarget": "skills/codebase-design/SKILL.md",
+      "expectedLane": "design",
+      "requiredSignals": ["from day one", "assumptions", "callers", "compatible step", "within scope", "does not authorize implementation"],
+      "rationale": "从约束重审职责，比较现状和可选设计，给出兼容的增量路径。设计讨论不授权改动。"
+    },
+    {
       "id": "completion-evidence-gate",
       "category": "verification",
       "prompt": "改动写完了，准备告诉用户已经修复并可以提交 PR",
@@ -315,7 +357,7 @@
       "prompt": "改动和验证都做完了，帮我提交、推送分支并创建一个 Ready PR",
       "expectedTarget": "skills/pr/SKILL.md",
       "expectedLane": "pr",
-      "requiredSignals": ["Ready for review", "PR"],
+      "requiredSignals": ["Ready for review", "PR", "Draft", "独立", "已暂存"],
       "rationale": "用户明确要求推送分支并创建 PR 时，路由进入 skills/pr/SKILL.md。"
     },
     {

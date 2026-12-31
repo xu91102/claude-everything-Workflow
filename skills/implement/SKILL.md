@@ -6,16 +6,17 @@ disable-model-invocation: true
 
 # Implement
 
-由 `using-superpowers` 分派（直接调用先回 router）。咨询不授权实施。
+由 `using-superpowers` 分派。直接调用、仅咨询、验收不明、关键决策未定或高风险未批时返回路由。
 
 ## 范围与隔离
 
-- 明确低风险任务组成 `direct-scope contract`；正式设计以已批准 Spec 为准。验收不明、决策未定或高风险未批时返回 router。
-- 普通任务不建票、不写 tracker；ticket 任务读 [ticket-delivery](references/ticket-delivery.md) 核实 frontier 并 claim，仅当路由确认 ≥2 张无阻塞、无写入重叠的 frontier tickets 时读 [parallel-delivery](references/parallel-delivery.md) 并行交付。
-- 按 `rules/05-git-workflow.md` 隔离，记基点 `git rev-parse HEAD` 并保护无关改动。只跑必要基线，无关失败单列，收尾对照。
+- 低风险任务以已明确的范围和验收要求为准（`direct-scope contract`），正式设计以已批准 Spec 为准。
+- 普通任务不建票、不写 tracker。执行已有任务按 [单票交付](references/ticket-delivery.md) 核实并领取可执行任务（frontier）。路由选择并行时再读 [并行交付](references/parallel-delivery.md)。
+- 按 `rules/05-git-workflow.md` 隔离，记录基点 `git rev-parse HEAD`，保护无关改动。仅跑必要基线，已有失败单列对照。
 
 ## 实施与验收
 
-1. 按 `rules/02-implementation.md` 追调用方，用测试或反例护住易误改行为，不写逐文件计划。
-2. 按 `test-driven-development` 最小实现：预期 RED 继续 GREEN，意外失败交 `systematic-debugging`。
-3. 按 `rules/common/testing.md` 验收；ticket 须验收与独立审查通过后 resolve。推送/建 PR 前须按 `skills/code-review/SKILL.md` 独立审查（禁自审），不擅自扩范围或执行外部写入。
+1. 按 `rules/02-implementation.md` 追调用方，用测试或反例保护原行为。
+   涉及职责归属、数据模型或调用关系的取舍时，按 `skills/codebase-design/SKILL.md` 重审方案。沿用已批准的决定，无设计取舍的局部小修只跳过设计检查。
+2. 行为变化按 `test-driven-development` 最小实现。意外失败交 `systematic-debugging`。
+3. 按 `rules/common/testing.md` 验收。关闭 ticket、推送或建 PR 前须通过 `skills/code-review/SKILL.md` 独立审查。外部写入须有相应授权。

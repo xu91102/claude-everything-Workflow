@@ -1,13 +1,12 @@
 # 可重跑 E2E 测试
 
-仅在需要新增或维护可提交、可在 CI 重跑的 E2E / Playwright 测试，或处理 E2E 不稳定性时读取。这里负责把需求落到项目已有的可重复测试入口；通用示例和配置细节见 [playwright-patterns.md](playwright-patterns.md)，命中具体问题时再读取。
+用于可重跑的 E2E / Playwright 测试和不稳定性排查。仅交互验证时直接看“浏览器验证”。
 
 ## 先发现项目现状
 
 1. 读取 `package.json`、lockfile、CI 配置和现有测试目录，确认包管理器与脚本。
 2. 查找 `playwright.config.*`、`tests/e2e/`、`e2e/`、`BASE_URL`、启动命令和测试数据准备方式。
 3. 优先使用项目已有依赖和 `npx playwright test`；缺少浏览器时再处理安装。
-4. 交互式探索和定位用 chrome-devtools MCP 连接用户已打开的 Chrome（`--autoConnect`），不新开浏览器；细节见下方“浏览器验证”，它不替代最终测试或报告。
 
 ## 执行契约
 
@@ -19,7 +18,7 @@
 
 ## 浏览器验证
 
-- 需要登录态时复用已有会话；连接失败不另开浏览器绕过。
+- 交互探索用 chrome-devtools MCP（`--autoConnect`）复用用户已打开的 Chrome 和已有登录态。连接失败不另开浏览器绕过。
 - 操作前确认目标页面，不关闭或修改无关页面。
 - 可复跑测试使用独立测试登录态，不依赖用户日常会话。
 
