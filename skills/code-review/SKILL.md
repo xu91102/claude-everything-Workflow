@@ -50,18 +50,36 @@ record the downgrade and remaining risk in the report), and never override expli
 Reassess if the scope grows or verification exposes a gap. Review never replaces required tests.
 
 The implementing agent must never review its own diff (no self-review mode is offered).
-Load `references/standards-reviewer-prompt.md` and `references/spec-reviewer-prompt.md` only for the
+Load the [Standards](references/standards-reviewer-prompt.md) and [Spec](references/spec-reviewer-prompt.md) prompts only for the
 reviewer(s) that need them (`independent` receives both; `dual` passes each prompt only to its respective
 subagent). Repository standards override smell heuristics. Each independent context receives only the
-frozen package (base, diff, and task-owned untracked files), relevant rules, confirmed scope, and raw
-verification commands with exit codes/outputs — never pass the implementer's rationale, self-justifications,
-or summary of why the change is correct. Reviewers stay read-only and scoped to findings in the frozen
+frozen package, relevant rules, confirmed scope and raw verification commands with exit codes/outputs.
+For behavior changes, give Standards the request, caller contract, base and behavior diff first.
+Record its independent inputs and expectations before revealing test changes and results, then
+review the complete package. Never pass the implementer’s rationale or conclusions. Reviewers stay read-only and scoped to findings in the frozen
 package, may read surrounding repository files (callers, contracts, configs, and tests) strictly to verify
 claims, and must not influence each other.
 
 Lack of agent capacity is never a reason to fall back to self-review. If parallelism is unavailable during
 `dual` review, run dual axes sequentially in fresh isolated contexts. If no independent context is
 available, return `BLOCKED`, mark review `NOT RUN`, and do not claim completion.
+
+## Execute a counterexample
+
+For behavior changes, including changes to agent instructions, the Standards reviewer must design
+and run a counterexample through the real entry point. Use the exact frozen candidate (index only
+for `--staged`) in an authorized disposable copy or direct an isolated runner. Keep the reviewed
+tree untouched. No secrets or external writes. For pure prose or formatting, explain why this
+does not apply and run the relevant document checks.
+
+Record the candidate, command, matched case, assertion, expected and actual outcomes, exit code
+and raw evidence. Reproduce behavioral findings before confirming them. A demonstrated defect
+fails review. Missing or unsafe execution, zero matches, skips or inconclusive required evidence
+mean `BLOCKED`, even with a green suite. Existing scope and hard-rule checks still apply.
+
+On repair, replay the affected regression suite and accumulated counterexamples with their
+controls. Compare by case. New failures and regressions each block clearance regardless of fixes.
+Keep confirmed failures as project regression tests where feasible.
 
 ## Report and follow-up
 

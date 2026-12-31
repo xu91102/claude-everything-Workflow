@@ -8,16 +8,23 @@ override the baseline. Skip issues already enforced by automated tooling.
 
 ## Check observable defects first
 
-Trace a changed path from its caller to the result and side effects. Identify a guarantee callers
-rely on. Try to break it with a concrete input, failure or ordering of events. Follow the values
-through the code, including what happens when a step fails after earlier steps succeeded.
+For behavior changes, derive a counterexample from the caller contract before reading the
+author's tests. Run it and a nearby control that differs in one condition. Cover the target,
+boundary and preserved behavior, including a non-target consumer for shared changes. A single
+run can cover several checks. Compare preserved outputs and side effects with the base.
+
+For each explicit constraint, identify the observable at the caller that enforces it. Try an
+input that satisfies the patch's check while violating the constraint. For limits, hold the
+checked quantity fixed and grow the actual resource consumed. Show where work stops.
+An unverified required constraint blocks clearance. Never invent a threshold.
+
+Trace each changed path through partial failures, including earlier successful effects.
 Where relevant, check retries, stale concurrent results, cancellation and resource cleanup.
 Follow exceptions and rejected promises to the caller responsible for handling them. Check that
 empty handlers, logging or default returns cannot hide unexpected failures or turn them into
 success. Verify that cleanup preserves the original error. A cleanup-only `try…finally` is valid.
 
-Compare with the base. Distinguish regressions from pre-existing defects that still affect the
-requested behavior. For each defect, cite the changed path, trigger, expected and actual outcome,
+Distinguish regressions from pre-existing defects that still affect the requested behavior. For each defect, cite the changed path, trigger, expected and actual outcome,
 and the smallest check that would expose it. Check whether existing tests would catch it.
 Put unresolved evidence gaps under CHECKS_NOT_RUN. Missing coverage alone does not prove a defect.
 
@@ -67,6 +74,7 @@ Return:
 
 ```text
 STATUS: PASS | FAIL | BLOCKED
+PROBES: cases and execution evidence per Code Review, or reason inapplicable
 FINDINGS:
 - [Critical | Important | Minor] defect | hard-rule | smell — file:line — evidence, risk, smallest correction
 CHECKS_NOT_RUN:
