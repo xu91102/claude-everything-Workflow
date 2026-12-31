@@ -379,6 +379,24 @@
       "expectedLane": "formal-spec",
       "requiredSignals": ["认证或授权", "spec-gate"],
       "rationale": "角色权限变更涉及授权边界，哪怕只改一行也要先完成正式设计并获批。"
+    },
+    {
+      "id": "sharpen-deepen-task",
+      "category": "framing",
+      "prompt": "这个任务帮我 sharpen 一下：先说顶尖从业者会怎么做、从什么原始材料入手，再改写我的 prompt",
+      "expectedTarget": "skills/sharpen/SKILL.md",
+      "expectedLane": "explicit-only",
+      "requiredSignals": ["top professional", "rawest material", "Experiment-settled choices", "Open user decisions"],
+      "rationale": "显式要求加深任务或改写 prompt 时通过 read-reference 加载 sharpen。"
+    },
+    {
+      "id": "reframe-expert-vocabulary",
+      "category": "framing",
+      "prompt": "教我这个方向的专业术语，借鉴相邻领域，再用新词重写我的需求描述（reframe）",
+      "expectedTarget": "skills/sharpen/SKILL.md",
+      "expectedLane": "explicit-only",
+      "requiredSignals": ["8 to 12 terms", "neighboring fields", "where the analogy breaks", "Open every link", "Cut any citation"],
+      "rationale": "显式要求用专业术语和相邻领域重述问题时通过 read-reference 加载 sharpen。"
     }
   ]
 }

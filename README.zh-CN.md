@@ -188,7 +188,7 @@ npm run pack:dry-run
 
 ## 致谢
 
-项目参考了 [Everything Claude Code](https://github.com/affaan-m/everything-claude-code)、[Superpowers](https://github.com/obra/superpowers) 和 [Matt Pocock 的 skills](https://github.com/mattpocock/skills)，并按本项目的工作流进行适配。
+项目参考了 [Everything Claude Code](https://github.com/affaan-m/everything-claude-code)、[Superpowers](https://github.com/obra/superpowers)、[Matt Pocock 的 skills](https://github.com/mattpocock/skills) 和 [Cursor pstack](https://github.com/cursor/plugins/tree/main/pstack)，并按本项目的工作流进行适配。
 
 ## 许可证
 

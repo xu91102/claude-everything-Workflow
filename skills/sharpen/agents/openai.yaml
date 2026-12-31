@@ -1,0 +1,5 @@
+interface:
+  display_name: "Sharpen"
+  short_description: "Deepen and reframe a task, then rewrite the prompt."
+policy:
+  allow_implicit_invocation: false

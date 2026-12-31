@@ -26,6 +26,10 @@ apply the [design checks](../codebase-design/SKILL.md) before choosing a solutio
 Test consequential runtime, API or state-machine assumptions with a minimal throwaway
 prototype before relying on them.
 
+When the request is thin or the domain is unfamiliar, answer the Deepen questions in
+`skills/sharpen/SKILL.md` and fold the answers into scope and acceptance before choosing a
+solution. Do not run Reframe or rewrite the user's prompt inside Spec Gate.
+
 Keep the Spec proportional. Record scope, behavior, constraints, decisions, risks and recovery.
 Map each acceptance criterion to a repeatable check at the highest stable public interface available.
 For public contracts, authorization or persistent schemas, include compatibility, failure

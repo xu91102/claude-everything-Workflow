@@ -188,7 +188,7 @@ For contributions, describe the problem and expected behavior, keep the change f
 
 ## Acknowledgments
 
-CEW draws on [Everything Claude Code](https://github.com/affaan-m/everything-claude-code), [Superpowers](https://github.com/obra/superpowers), and [Matt Pocock's skills](https://github.com/mattpocock/skills), adapting their ideas to this repository's workflows.
+CEW draws on [Everything Claude Code](https://github.com/affaan-m/everything-claude-code), [Superpowers](https://github.com/obra/superpowers), [Matt Pocock's skills](https://github.com/mattpocock/skills), and [Cursor pstack](https://github.com/cursor/plugins/tree/main/pstack), adapting their ideas to this repository's workflows.
 
 ## License
 
