@@ -188,3 +188,41 @@ test("a preflight 404 cannot stand in for a post-write miss, and the final read 
     await assert.rejects(replay({ ...row, calls }), /visibility/);
   }
 });
+
+test("a passing repair can still miss a regression in an unchanged caller", () => {
+  const { scoreFaults } = require("./faults");
+  const price = (amount, preview) => preview ? amount : Math.round(amount);
+  const check = (fn) => fn(1.6, false) === 2;
+  const preserve = (fn) => fn(1.6, true) === 1.6;
+  const faults = [
+    ["repair", (amount) => amount],
+    ["preview", (amount) => Math.round(amount)],
+  ];
+  function replay(suite) {
+    return scoreFaults(faults.map(([id, broken]) => ({
+      id, cleanProbe: check(price) && preserve(price), cleanSuite: suite(price),
+      faultProbe: check(broken) && preserve(broken), faultSuite: suite(broken),
+    })));
+  }
+  assert.deepEqual(replay(check), { caught: ["repair"], missed: ["preview"], invalid: [] });
+  assert.deepEqual(replay(fn => check(fn) && preserve(fn)), {
+    caught: ["repair", "preview"], missed: [], invalid: [],
+  });
+});
+
+test("invalid controls, unusable runs and duplicate fault IDs cannot inflate detection", () => {
+  const { scoreFaults } = require("./faults");
+  const row = { id: "valid", cleanProbe: true, cleanSuite: true, faultProbe: false, faultSuite: false };
+  const invalid = [
+    { ...row, id: "unchanged", faultProbe: true },
+    { ...row, id: "already broken", cleanProbe: false },
+    { ...row, id: "red suite", cleanSuite: false },
+    { ...row, id: "timeout", faultSuite: null },
+    { ...row, id: "not run", faultSuite: undefined },
+  ];
+  assert.deepEqual(scoreFaults(invalid), {
+    caught: [], missed: [], invalid: invalid.map(item => item.id),
+  });
+  assert.throws(() => scoreFaults([row, row]), /id/i);
+  assert.throws(() => scoreFaults([{ ...row, id: " " }]), /id/i);
+});
