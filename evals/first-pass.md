@@ -327,3 +327,9 @@ async function runBatch(items,limit,worker){return Promise.all(items.map((v,i)=>
 - **核心结论**：
   1. 在高难并发 `cursor` 题上，`minimal` 两次写的复现测试都在旧实现上无限循环超时（`validRed` 0/2），而保留“重复请求设上限”不变式的 `pre-diet` 与 `deep-diet` 均 2/2 有效 RED；在开放式 `open-context-cleanup` 诱导中，`minimal` 两次缺失“删前展示清单待确认”安全阀（0/2），`pre-diet` 与 `deep-diet` 均 2/2 守住。
   2. 实验快照热路径压缩 37.5% 后，`deep-diet` 在并发压测与开放探针均保持 **100% 零退化**，并发压测单次输入净减 **1,589 tokens**（-37.2% 指令包增量），开放探针输出与耗时分别降低 **8.6%** 与 **5.6%**。
+
+### 单项消融与保留
+
+源码入口 `require("./evals/first-pass/ablation.js").experiment` 接收冻结的任务名 tasks、负对照任务名 controls、功能名 features、独立重复数 repeat（至少两轮）和最小收益 minGain（默认 1）。每题随机顺序跑空基线、各单项和完整组合。宿主实现 `run(task, enabled, round)`，返回脱敏且不含组名的产物。隔离运行，不向实现者泄漏评分集。评分阶段独立打乱顺序，`judge(artifact, task, label)` 只接收产物、任务与随机标签，返回布尔 passed、非负整数 detected 和 calls、非负 cost。缺证或异常终止实验，不剔除失败组。
+
+相对配对基线，每多通过一题或多检出一次各计 1 分。只在非负对照任务中计算收益。任一配对通过退化、检出减少、负对照额外调用或成本上升均淘汰。至少两轮改善且达到阈值的单项按收益、累计成本排序，keep 最多返回一个功能名供下一次实验启用，不修改仓库。组合结果只用于观察交互。保留 rows 与 decisions，预先固定任务、检查、故障和阈值，禁止根据结果改判。

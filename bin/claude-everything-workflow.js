@@ -19,6 +19,11 @@ function main() {
     return;
   }
 
+  if (command === "accept") {
+    require("../skills/feature-acceptance/scripts/accept.cjs").main(args);
+    return;
+  }
+
   if (command === "verify") {
     runNodeScript("scripts/verify-harness.js", args);
     return;
@@ -141,6 +146,7 @@ function printHelp() {
 Usage:
   cew install [--claude-only|--codex-only|--antigravity-only] [--hook-runtime=node|bun] [--dry-run]
   cew verify
+  cew accept [--run] [--base ref] [--high-risk]
 
 Quality hooks prefer stable Bun 1.4.2+ on PATH and fall back to Node.js at install time.
 Use --hook-runtime=bun to require Bun or --hook-runtime=node to skip the probe.

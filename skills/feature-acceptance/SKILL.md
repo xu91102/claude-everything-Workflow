@@ -13,6 +13,8 @@ description: "建立或维护项目验收与 Playwright E2E，执行真实流程
 
 ## 项目验收与 E2E 能力
 
+- **按改动验收**：优先复用可信项目入口。已授权的独立工作区可用 `cew accept --run` 自动选测试，默认只预览。小修复用项目测试，复杂改动优先已有独立验收，缺证不得判通过。仅接入或排障时读[变更验收](references/change-loop.md)。
+
 - **建立 / 维护验收能力**：读取 [项目验收能力](references/project-verification.md)，复用目标项目的驱动与测试入口，生成或更新项目本地操作说明和功能地图，并实际跑通。
 - **可重跑 E2E / Playwright**：需要新增、维护可在 CI 重跑的浏览器测试，或在根因确认后修复不稳定用例时，读取 [可重跑 E2E 测试](references/e2e-testing.md)（按需再读 [playwright-patterns.md](references/playwright-patterns.md)）。
 - **浏览器交互验证**：用 chrome-devtools MCP 复用用户已登录的 Chrome，不新开浏览器；细节见 [可重跑 E2E 测试](references/e2e-testing.md) 的“浏览器验证”。

@@ -11,7 +11,7 @@
 - 优先项目已有命令和覆盖率要求。中间步骤和常规小修做覆盖改动面的最小验证。跨模块、高风险、发布或 PR 前运行完整相关质量门。纯文档或配置整理用解析、差异或现有校验器检查。
 - 新功能、修复、重构行为变化和公共 API 变化按 `skills/test-driven-development/SKILL.md` 验证。除目标结果外，按风险检查调用方应保留的行为和副作用。
 - 复杂或高风险时按需验证异常输入、边界数值、并发重复、部分失败重试、特殊路径、权限、资源或依赖失败、历史数据与用户改动。关键路径合并前须覆盖或明确缺口。
-- 项目要求真实流程时用 `skills/feature-acceptance/SKILL.md` 复用验收入口和功能地图。普通验证不建脚手架。Playwright 与已登录 Chrome 见 `skills/feature-acceptance/references/e2e-testing.md`。
+- 项目要求真实流程时用 `skills/feature-acceptance/SKILL.md` 复用验收入口和功能地图。项目已接入变更验收入口时，交付前对当前改动执行该入口，失败按证据返工，缺证或达到上限不得判通过。普通验证不建脚手架。Playwright 与已登录 Chrome 见 `skills/feature-acceptance/references/e2e-testing.md`。
 
 ## PR 前质量门
 
