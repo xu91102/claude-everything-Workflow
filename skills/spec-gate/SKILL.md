@@ -26,9 +26,10 @@ apply the [design checks](../codebase-design/SKILL.md) before choosing a solutio
 Test consequential runtime, API or state-machine assumptions with a minimal throwaway
 prototype before relying on them.
 
-When the request is thin or the domain is unfamiliar, ground methods and acceptance in raw
-primary artifacts, concrete tools and an external verifiable check without widening scope.
-Return `BLOCKED_BY_UNRESOLVED_DECISION` if a consequential user preference emerges.
+When the request is colloquial, thin or in an unfamiliar domain, anchor it in the 2–4 domain
+terms, raw primary artifacts, concrete tools and external verifiable check that most improve
+the design without widening scope. Return `BLOCKED_BY_UNRESOLVED_DECISION` if multiple
+materially different problem interpretations or a consequential user preference emerge.
 
 Keep the Spec proportional. Record scope, behavior, constraints, decisions, risks and recovery.
 Map each acceptance criterion to a repeatable check at the highest stable public interface available.

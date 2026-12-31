@@ -39,6 +39,7 @@ Rewrite the user's prompt or description using the sections run above (the deepe
 Deepen, the new words from Reframe, or both). Have the rewritten prompt ask the agent to
 prototype any choice an experiment can settle and recommend an option based on what it
 observed. Leave product or preference choices that no experiment can settle to the user.
+Write the rewritten prompt for the target task itself, without repeating sharpen/reframe meta-instructions.
 
 ## Handoff
 
@@ -47,7 +48,7 @@ scope or external writes.
 
 ```text
 Rewritten prompt: <prompt>
-Experiment-settled choices: <choice -> prototype to run>
+Experiment-settled choices: <choice -> prototype to run, omit if none>
 Open user decisions: <preference choices, omit if none>
 Dropped citations: <terms whose source could not be confirmed, omit if none>
 ```

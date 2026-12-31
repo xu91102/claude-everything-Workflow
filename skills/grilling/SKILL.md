@@ -24,6 +24,10 @@ ordinary decision interview or when resolving `Open user decisions` inline.
   probe or in-memory prototype. Report gaps and impact if blocked.
 - Honor confirmed choices and delegated defaults. Reopen only on recorded reversal evidence
   or an invalid premise. A new preference or alternative alone changes nothing.
+- When a request is colloquial or vague, translate it into the 2–4 domain terms, standard
+  problem framing and verifiable criteria that most change the outcome (explaining terms inline,
+  without widening scope). Only pause to disambiguate when 2–3 materially different problem
+  interpretations exist; skip for clear tasks.
 
 ## Ask one question at a time
 

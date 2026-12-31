@@ -13,7 +13,7 @@
 ## Process / 门禁
 
 - `using-superpowers`：工程交付及明确请求的工程工作流的 skill 路由、优先级和完成声明纪律。
-- `grilling`：对计划、设计或重大用户决策进行单问式压力测试；明确请求时支持 sharpen/reframe 任务加深、专业术语重述与 prompt 改写（`references/sharpen-and-reframe.md`）。
+- `grilling`：对计划、设计、多义模糊需求或重大用户决策进行单问式压力测试与专业术语消歧；明确请求时支持 sharpen/reframe 任务加深、专业术语重述与 prompt 改写（`references/sharpen-and-reframe.md`）。
 - `spec-gate`：显式 formal spec 或高风险任务的零访谈成稿、自审和用户批准门。
 - `to-tickets`：把已批准工作拆成 tracer-bullet tickets 和 blocking graph。
 - `pr`：推送分支与创建 PR 的提交、验证、描述与授权边界流程。

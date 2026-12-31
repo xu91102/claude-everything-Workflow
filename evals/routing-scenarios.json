@@ -401,6 +401,15 @@
       "expectedLane": "needs-decision",
       "requiredSignals": ["reframe", "sharpen-and-reframe.md", "expert vocabulary"],
       "rationale": "显式请求用专业术语和相邻领域重述问题时并入 grilling 及其 sharpen-and-reframe 参考。"
+    },
+    {
+      "id": "vague-colloquial-disambiguate",
+      "category": "decision",
+      "prompt": "帮我把搜索改聪明点、列表滑起来别卡，但我不确定该优先改排序召回还是前端渲染",
+      "expectedTarget": "skills/grilling/SKILL.md",
+      "expectedLane": "needs-decision",
+      "requiredSignals": ["行业专业术语", "多义歧义", "colloquial or vague", "2–4 domain terms", "skip for clear tasks"],
+      "rationale": "口语化且存在多种专业解读的模糊需求应先自动锚定专业术语并在 grilling 消歧，明确小修与简单问答跳过。"
     }
   ]
 }

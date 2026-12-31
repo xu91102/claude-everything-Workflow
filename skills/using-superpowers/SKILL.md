@@ -6,6 +6,7 @@ description: Route non-trivial engineering workflows and resume outcomes.
 # Using Superpowers
 
 普通问答、翻译、总结和资料检索直接回答。工程任务只读当前步骤所需的规则和 Skill。
+需求口语化、含糊或缺少领域方法与判据时，先用 2–3 行锚定 2–4 个行业专业术语、成熟方法与可验证判据（不扩范围）再按下方选路推进；若存在多义歧义先入 `skills/grilling/SKILL.md` 消歧。需求明确、改动清晰或简单问答跳过。
 显式请求按能力描述匹配，`handoff`、`triage` 和学习系统管理仅在明确请求时使用。
 
 ## 选路
