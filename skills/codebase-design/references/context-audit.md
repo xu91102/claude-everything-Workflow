@@ -1,28 +1,29 @@
 # Context & Rules Audit
 
-Use this 4-step workflow when a target repository's `AGENTS.md`, `CLAUDE.md`, rule files, project skills, or architecture docs have grown bloated or contradictory. Do not delete or overwrite files without explicit user confirmation.
+Use when project instructions, rules, skills or architecture docs overlap or conflict.
 
-## 1. Inventory & Three-Bucket Classification
+## 1. Inventory
 
-List every instruction, rule, project skill, and architecture doc in the target repository along with its line count and byte size. Break down every distinct claim or rule into one of three buckets:
+Record paths, line counts and bytes. For each claim identify its owner and classify it.
 
-- **Bucket A — Restates Code or Types (Delete)**: rules that merely repeat directory layout, function signatures, type definitions, or framework defaults already discoverable from the repository.
-- **Bucket B — Mechanically Enforceable (Shift-Left & Delete Prose)**: formatting, forbidden APIs/imports, naming, debug leftovers, schema/migration invariants, or test gates that can be enforced by compilers, types, custom linters, tests, or CI checks.
-- **Bucket C — Irreducible Judgment Call (Keep Lean)**: non-obvious architectural boundaries, product trade-offs, authorization/release gates, or domain invariants that tooling cannot infer. Keep only the shortest unambiguous phrasing.
+- Discoverable in code or types — remove redundant descriptions.
+- Mechanically enforceable — prefer compiler, lint, test or CI checks.
+- Requires judgment — keep the shortest clear rule for domains, architecture, trade-offs,
+  authorization or releases.
 
-## 2. Prune & Shift-Left
+## 2. Shift-Left
 
-- Translate Bucket B items into concrete compiler flags, linter rules, automated tests, or CI checks in the target repository.
-- Draft an explicit deletion/consolidation manifest showing each removed/trimmed file, the corresponding Bucket B code guardrail (if any), and the retained Bucket C rules.
-- **Confirmation gate**: Present the manifest and wait for explicit user approval before deleting or overwriting repository documentation.
+List proposed removals and consolidations by file, matching automated checks and retained
+decisions. Present the scope and obtain explicit user approval before deleting or overwriting
+documentation. Reuse approval already covering the changes.
 
 ## 3. Blinded Ablation
 
-Verify that pruning did not create blind spots by evaluating representative tasks under blinded arms (full historical instructions vs. pruned instructions vs. minimal baseline) with fresh sessions:
+Use fresh sessions, identical representative tasks and protected checks. Compare original,
+pruned and minimal instructions when appropriate. Measure first-pass correctness, independent
+acceptance, rework, unnecessary pauses or tests and token use. Cover reproducible regressions
+with deterministic checks. Restore guidance where checks cannot express the decision.
 
-- Compare first-pass correctness, independent acceptance pass rate, rework count, unnecessary pauses/over-testing, and token usage.
-- If a removed rule causes a reproducible regression, convert that failure into a deterministic check first (Shift-Left); restore prose only when static or test enforcement is infeasible.
+## 4. Global configuration
 
-## 4. Global Configuration Check
-
-Remind the maintainer to audit user-level global rules, skills, and MCP server instructions outside the repository to ensure stale personal configs do not silently re-pollute the context window.
+Remind the maintainer to check user-level rules, skills and MCP instructions for stale copies.

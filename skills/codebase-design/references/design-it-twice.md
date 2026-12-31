@@ -1,17 +1,13 @@
-# Design It Twice
+# Compare interfaces independently
 
-Use when one interface choice will materially affect callers, testability or long-term locality.
+Use the [design checks](../SKILL.md) when an interface affects callers, testing or future changes.
 
-1. Frame constraints, dependencies, current coupling and the behavior that must stay stable.
-2. Generate at least three materially different interface designs:
-   - minimum surface and maximum leverage;
-   - maximum flexibility;
-   - simplest common caller;
-   - ports-and-adapters shape when a remote dependency exists.
-3. For each design include interface, usage, hidden implementation, adapter strategy and trade-offs.
-4. Compare depth, locality, seam placement, compatibility and test surface.
-5. Recommend one design or a justified hybrid.
+1. Give every design the same constraints, dependencies and behavior to preserve.
+2. Explore a different goal for each design. Try the smallest interface, the simplest common
+   call or a real variation in dependencies. Add another option only if it changes the trade-off.
+3. Show a caller example for each. Compare what callers must know, what stays hidden,
+   how a change spreads, how to test it and how to migrate.
+4. Recommend one design or justify combining parts.
 
-Independent subagents may generate alternatives when the active runtime and user authorization allow
-delegation. Give each only the same constraints and a different design objective; do not leak a
-preferred answer.
+When independent exploration is authorized and supported, give each agent one objective.
+Keep the preferred answer and the other proposals private until comparison.

@@ -6,74 +6,19 @@ version: 2.1.0
 
 # Continuous Learning v2.1
 
-本 skill 只保留使用决策和关键边界；实现细节在 `scripts/learning/`、`hooks/`、`references/learn-operations.md` 和 `config.json` 中。
+仅用于明确管理学习系统的请求，包括观察 Hook 排障、审查或迁移学习记录（instinct）、跨项目推广和评估复用方式。其他 Hook 配置和一般学习问题不触发。
 
-## 何时使用
+## 数据与授权
 
-- 配置或排查学习系统的自动观察 Hook。
-- 查看、审查、迁移 project/global instincts。
-- 判断 project instinct 是否应推广到 global。
-- 评估 instinct 是否应优先下沉为目标项目的架构/类型/Lint/测试/CI 门禁，最后才考虑演化为 hook、rule 或 skill。
-
-其他 Hook 配置和一般知识学习问题不触发本 skill。
-
-## 核心模型
-
-- **Observation**：Hook 记录工具调用，默认写入 `${XDG_DATA_HOME:-~/.local/share}/ecc-homunculus/projects/<project-id>/observations.jsonl`。
-- **Project instinct**：默认作用域，只服务当前项目，避免跨项目污染。
-- **Global instinct**：经用户确认后才跨项目应用。
-- **Confidence**：`0.3/0.5/0.7/0.9`，不会因时间自动衰减；长期未观察只进入待审查。
-- **Promotion**：先执行 `promote --dry-run`（调用 `scripts/learning/promote.js`）预览，再由用户确认是否 `--apply`。
-
-## 数据布局
-
-```text
-${XDG_DATA_HOME:-~/.local/share}/ecc-homunculus/
-├── projects.json
-├── projects/<project-id>/
-│   ├── observations.jsonl
-│   └── instincts/{personal,inherited}/
-└── global/
-    └── instincts/{personal,inherited}/
-```
-
-旧版 `~/.claude/homunculus/instincts` 作为 legacy 来源兼容；需要迁移时先 dry-run。
+- `config.json` 中 `observer.enabled` 和 `observation.enabled` 默认关闭。只有后者明确启用且对应 Hook 档位生效时，`hooks/observe-v2.js` 才记录工具调用。
+- 数据根目录为 `${XDG_DATA_HOME:-~/.local/share}/ecc-homunculus/`。用 `projects` 查看注册表 `projects.json`，项目数据在 `projects/<project-id>/` 下。原始 `observations.jsonl` 仅作本地证据，禁止共享。
+- 学习记录默认限当前项目，项目和全局目录各有 `instincts/{personal,inherited}/`。置信度为 0.3、0.5、0.7、0.9，久未观察只标为待审查，不自动降低或删除。
+- 不自动导入、导出、推广或删除。跨项目先运行 `promote --dry-run`，经用户确认后才可 `--apply`。
 
 ## 操作
 
-直接用自然语言提出以下学习管理需求（原斜杠命令已退役）；参数与确认边界见 [references/learn-operations.md](references/learn-operations.md)。
+按 [操作参考](references/learn-operations.md) 选择评估、查询、推广、清理或复用操作。能用类型、测试或 CI 约束的行为优先在项目中验证。
 
-| 操作 | 作用 |
-| --- | --- |
-| `eval` | 从当前会话提取可复用模式，保存前走质量门 |
-| `status --review` | 调用 `scripts/learning/review-confidence.js` 审查 project/global/legacy instincts |
-| `projects` | 调用 `scripts/learning/projects.js` 查看项目注册表 |
-| `promote --dry-run` | 调用 `scripts/learning/promote.js` 预览 project -> global |
-| `evolve` | 聚类 instinct，按倒金字塔优先下沉硬门禁，其次 hook/rule/skill |
-| `prune` | 只清理人工标记删除、拒绝或归档的 instinct |
-
-## 脚本入口
-
-- `skills/continuous-learning-v2/hooks/observe-v2.js`：Hook 观察入口。
-- `scripts/learning/project-utils.js`：项目检测、数据根目录、注册表和 frontmatter 工具。
-- `scripts/learning/review-confidence.js`：置信度审查报告。
-- `scripts/learning/projects.js`：项目注册表。
-- `scripts/learning/promote.js`：项目直觉推广预览/应用。
-- `scripts/learning/migrate-homunculus.js`：legacy 迁移，默认 dry-run。
-
-## 安全边界
-
-- 默认不启用后台 observer；`observer.enabled` 保持 `false`，避免额外 token 和误学习。
-- 工具观察记录也默认关闭。仅当 `observation.enabled` 明确设为 `true` 且 Hook 在启用的档位中运行时才采集。
-- 不自动导入、导出、推广或删除 instinct。
-- 不把 raw observations 当作可共享知识；共享前只处理 instinct。
-- 不把 project instinct 自动提升为 global。
-
-## 迁移
-
-```bash
-node scripts/learning/migrate-homunculus.js --dry-run
-node scripts/learning/migrate-homunculus.js --scope project --apply
-```
-
-迁移只复制，不删除旧数据。需要全局化时先运行 `--scope global --dry-run`。
+从旧目录 `~/.claude/homunculus/instincts` 迁移时先运行
+`node scripts/learning/migrate-homunculus.js --dry-run`。
+项目迁移使用 `--scope project`，全局迁移先用 `--scope global --dry-run`，确认后才将预览改为 `--apply`。只复制，保留旧数据。

@@ -5,66 +5,19 @@ description: Split approved scope into vertical tickets; wait for approval.
 
 # To Tickets
 
-The router may select this Skill after the user authorizes a defined delivery scope; selecting a ticket
-topology does not approve ticket publication or change the approved product scope.
+Read the approved Spec, issue or conversation and all relevant comments. Use tracker, domain
+and label settings from `docs/agent-workflow/project-context.md` or confirmed context.
+Missing configuration does not block drafting. Preserve approved choices and return
+consequential gaps to the router.
 
-## Gather Context
+## Split by behavior
 
-- Read the source artifact and comments completely. A ticket flow may start from an approved Spec, an
-  existing issue, or the current conversation; do not create a second detailed implementation plan.
-- Read configured tracker, domain-doc and triage-label sections from
-  `docs/agent-workflow/project-context.md` when present, or use confirmed repository/session settings.
-- A missing configuration file does not block drafting. Before publication, resolve the target,
-  required labels and permissions from existing evidence or ask only for missing values; do not
-  invent an external tracker or require a setup Skill/configuration file.
-- Do not reopen approved product decisions. Return unresolved consequential decisions to the router.
-
-If the codebase has not been explored, inspect only the affected area to learn established domain terms,
-existing ADRs and possible prefactoring. Do not turn that exploration into per-file implementation notes.
-
-## Draft Tracer Bullet Vertical Slices
-
-Break work into tracer bullet slices, not layer-by-layer batches.
-
-Each ticket:
-
-- delivers a narrow but complete path across every required layer;
-- is independently demoable or verifiable;
-- fits one fresh context window;
-- states acceptance criteria through public behavior;
-- declares every ticket that blocks it.
-
-Ticket bodies must describe the delivered behavior from the user's perspective. Do not include specific
-file paths, line numbers, code snippets, or a layer-by-layer implementation list: these details go stale
-and a fresh implementer can discover them from the codebase. Exception: keep the smallest decision-rich
-snippet from a prototype when prose cannot preserve a verified state machine, reducer, schema or type
-shape; label it as prototype evidence.
-
-Use prefactoring first only when it makes later behavior slices possible. A wide mechanical refactor may
-use expand–migrate–contract tickets when no individual vertical slice can remain green.
-
-Build a dependency graph and reject:
-
-- cycles;
-- blockers that do not truly gate the dependent ticket;
-- horizontal “all schema”, “all API”, or “all UI” tickets;
-- speculative tickets outside the approved scope.
-
-## Review Gate
-
-Present the numbered draft with title, blocked-by list, delivered behavior and acceptance criteria. Ask
-whether the acceptance criteria, granularity and blocking edges are correct, and whether any ticket should
-merge or split. Do not publish before approval.
-
-## Publish
-
-- **Local tracker**: write one file per ticket under the configured feature directory, blockers first.
-- **External tracker**: show exact repository/project, titles, labels and relationship mutations; obtain
-  explicit confirmation, then create blockers first and use native dependencies when available.
-
-Never modify or close a parent issue unless separately requested.
-
-## Ticket Shape
+Inspect only unfamiliar affected code, domain terms and architecture decisions.
+Each ticket should deliver one verifiable user outcome across the necessary layers
+and fit one fresh session. Include only real dependencies. Reject cycles, speculative work
+and batches split purely by layer. Start with refactoring only when it enables delivery.
+For a wide mechanical refactor that cannot stay green in slices, split introduction,
+migration and removal into reversible steps.
 
 ```markdown
 # <NN> — <Title>
@@ -78,7 +31,20 @@ Never modify or close a parent issue unless separately requested.
 - [ ] <publicly verifiable behavior>
 ```
 
-Return:
+Omit file paths, line numbers, snippets and per-file plans. Keep minimal labeled prototype
+evidence only when prose loses a verified state machine, reducer, schema or type constraint.
+
+## Approve and publish
+
+Present the numbered drafts. Ask about acceptance, size, dependencies and any merges
+or splits. Wait for approval. Confirm missing targets, labels and permissions.
+Publish blockers first.
+
+- Local tracker — Write one file per ticket in the configured feature directory.
+- External tracker — Show project, titles, labels and relationship changes. Obtain explicit
+  confirmation of those writes. Use native dependencies where supported.
+
+Leave parent issues untouched unless separately requested. Return
 
 ```text
 TICKETS_PUBLISHED
@@ -89,5 +55,5 @@ TICKETS_PUBLISHED
 - next implementable tickets
 ```
 
-An approved ticket is an implementation contract. The `implement` Skill may execute one frontier ticket
-in one fresh context without regenerating a project plan.
+The frontier contains open, unclaimed, unblocked tickets. Pass approved tickets to
+`implement` within the authorized scope without creating another plan.

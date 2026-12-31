@@ -16,6 +16,11 @@ assert.deepEqual(context.errors, [], `scenario checks failed:\n${context.errors.
 const data = JSON.parse(fs.readFileSync(path.join(root, SCENARIOS_PATH), "utf8"));
 const manifest = JSON.parse(fs.readFileSync(path.join(root, "harness/manifest.json"), "utf8"));
 
+const targets = new Set(data.scenarios.map((scenario) => scenario.expectedTarget));
+for (const skill of manifest.skills) {
+  assert.ok(targets.has(skill.path), `missing routing scenario for ${skill.path}`);
+}
+
 function checkMutation(id, changes, read = context.read) {
   const scenarios = data.scenarios.map((s) => (s.id === id ? { ...s, ...changes } : s));
   return validateScenarios({ ...data, scenarios }, { exists: context.exists, read, manifest });

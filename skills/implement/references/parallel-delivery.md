@@ -1,104 +1,47 @@
 # Parallel Delivery
 
-仅当 router 为已授权范围选择 `implement` 的并行模式时读取；单张 ticket 的交付步骤见
-[ticket-delivery.md](ticket-delivery.md)，共用的隔离、审查和验证见 `skills/implement/SKILL.md`。
+Use [ticket delivery](ticket-delivery.md) for eligibility, claims, permissions and final
+branch checks. The controller owns selection, isolation, review, integration, tracker
+changes and user communication.
 
-Run several independent frontier tickets in parallel without reintroducing a long implementation plan.
-Each fresh subagent receives one approved ticket, discovers current code details itself, and returns evidence
-for review. The controller owns ticket selection, worktree isolation, review, tracker mutations and user
-communication.
+## Select and isolate
 
-## When to Use
+Choose at least two approved, unclaimed `ready-for-agent` tickets on the unblocked
+frontier. Each must fit one fresh context. Explain why parallel work helps. If dependencies,
+files, migrations, release boundaries or external state overlap or are uncertain, work
+serially. Never create extra tickets to fill slots.
 
-Use only when all of the following are true:
-
-- the router is executing a user-authorized delivery scope and records why SDD is safer or faster than
-  serial delivery;
-- at least two selected tickets are `ready-for-agent`, unclaimed and have no unresolved blocker;
-- the tickets do not modify the same files, shared migration, release boundary or external state;
-- each ticket can finish in one fresh subagent context.
-
-Announce the selected topology and its reason in one line, then continue. Otherwise deliver one ticket
-serially with `implement`. Do not manufacture extra tickets merely to justify parallelism.
-
-## Prepare
-
-1. Read the full source ticket and its blocker status; record its acceptance criteria and the user-approved
-   scope.
-2. Confirm the selected tickets form the frontier and have no overlapping write surface. If overlap is
-   uncertain, run them sequentially.
-3. Create one clean controller-owned integration worktree at the common base, plus one separate worktree
-   and branch per ticket using `rules/05-git-workflow.md`. The integration worktree is the only
-   delivery target; do not share a checkout between implementers.
-4. Record the common base and every worktree path. The integration worktree must have no unrelated dirty
-   or untracked files before the first diff is applied.
-5. Do not generate a detailed implementation plan, task brief file, or code skeleton. The ticket is the
-   implementation contract.
+Read full tickets and blockers. Under `rules/05-git-workflow.md` create a clean integration
+worktree and a separate branch and worktree per ticket at one recorded base. Record paths.
+Keep the integration worktree free of unrelated changes. It is the only delivery target.
 
 ## Dispatch
 
-For each ticket, dispatch one fresh subagent with only:
+Give each fresh subagent its full ticket, absolute worktree path, base, purpose, confirmed
+interfaces and completed blockers. No separate plan or code skeleton.
 
 ```text
-Ticket: <reference and full body>
-Worktree: <absolute path>
-Base: <commit>
-Context: <why this behavior exists, confirmed interfaces, and completed blockers>
-
-Implement only this ticket. Inspect the current code to choose files and implementation details.
-Use test-driven-development for behavior changes. Keep the ticket's acceptance criteria as the
-source of truth; do not expand scope or start another ticket.
-
-Do not stage, commit, push, open a PR, claim/resolve/comment on a tracker, or perform any other external
-mutation. Leave only this ticket's worktree diff, including task-owned untracked files.
-
-Before reporting, run focused verification and report the diff for the controller's review:
-- status: DONE | BLOCKED | NEEDS_DECISION
-- changed files and tests run
-- task-owned untracked files created since dispatch
-- RED/GREEN evidence when TDD applied
-- unresolved risk or assumption
+Implement only this ticket. Discover the files yourself. Use test-driven-development for
+behavior changes. Stop on a consequential decision and return it to the controller.
+Do not stage, commit, push, open a PR, change the tracker or perform external writes.
+Leave the complete diff in your worktree. Run focused verification. Return DONE, BLOCKED
+or NEEDS_DECISION with changed and new files, tests, RED/GREEN evidence and remaining risks.
 ```
 
-If an agent finds a consequential decision, stop that ticket and return it to `using-superpowers`; do not
-let a parallel worker decide it unilaterally.
+Return unresolved choices to `using-superpowers`.
 
 ## Review, Integrate and Resolve
 
-1. Review each completed ticket against its ticket body and its worker review package. That package must
-   include tracked, staged, unstaged and task-owned untracked files from the recorded worker base. Run the
-   ticket's required verification, then use `skills/code-review/SKILL.md`; the ticket is the Spec source.
-2. For each ticket that passes, generate an applyable binary patch from its recorded worker base. Record
-   task-owned untracked files before and after dispatch, then append a `git diff --binary --no-index`
-   patch for every new untracked file. Apply both tracked and untracked patches with a three-way apply to
-   the controller-owned integration worktree. Never copy files between worktrees.
-3. Confirm every applied tracked and task-owned untracked file is present in the integration worktree, run
-   `git diff --check`, and run the ticket's integration-sensitive verification. An apply conflict or
-   regression keeps that ticket `in-progress`; do not resolve it or silently discard its worker diff.
-4. After every selected ticket is integrated, use `skills/code-review/SKILL.md` against the complete
-   integration worktree package from the common base. Include its tracked, staged, unstaged and
-   task-owned untracked files, and give every selected ticket body as the combined Spec source. Then run
-   the combined verification required by the selected tickets. Do not resolve any selected ticket until
-   this integrate-and-verify gate passes.
-5. Update a local tracker only for integrated tickets that pass the gate. External claim, comment or close
-   operations still require the confirmation specified by `implement`.
-6. Refresh the graph after every resolve and return it to the router. The router may select the next
-   topology only for frontier tickets that remain inside the same user-authorized delivery scope.
-
-## Boundaries
-
-- One fresh subagent owns one ticket and one separate worktree.
-- Do not generate a detailed implementation plan or depend on file-by-file instructions.
-- Do not parallelize tickets with a real dependency, overlapping files, shared migrations or shared external
-  side effects.
-- Do not auto-commit, push, open a PR or close an external Issue. A topology choice does not authorize
-  external tracker mutation or a new product scope.
-- Keep the integration worktree and its uncommitted, task-owned diff as the handoff target until the user
-  separately authorizes commit, push, PR or cleanup.
-
-## Example
-
-Tickets `01` and `02` are both unblocked and modify different packages. The router selects parallel mode, creates one
-integration worktree plus two worker worktrees, then dispatches two fresh subagents. Each implements and
-verifies only its own ticket. Review both worker diffs, apply passing diffs to the integration worktree, and
-run the combined gate before resolving either ticket or returning the unlocked frontier to the router.
+1. Verify and independently review each completed working tree against its ticket using
+   `skills/code-review/SKILL.md`. Include staged, unstaged and task-owned untracked files.
+2. For passing tickets, generate a binary diff from the recorded base. Append
+   `git diff --binary --no-index` patches for new untracked files. Use three-way patch
+   application in the integration worktree. Never copy files between worktrees.
+3. Confirm all intended files and edits, run `git diff --check` and the affected integration
+   checks. Conflicts or regressions leave the ticket in progress with its diff intact.
+4. After all selected tickets are integrated, independently review the complete integration
+   worktree against the common base and every selected ticket. Run combined verification.
+   No ticket may close before both gates pass.
+5. Update only passing integrated tickets under the single-ticket authorization rules.
+   Refresh dependencies after each closure and return to the router. Keep the integration
+   diff and worktree pending separate authorization for further Git actions.

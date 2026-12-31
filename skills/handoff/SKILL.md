@@ -5,53 +5,27 @@ description: Create redacted handoff doc for an explicit fresh session.
 
 # Handoff
 
-Bridge one context window to a fresh session without copying the repository or mutating project files.
+Use only for an explicitly requested or accepted fresh session. Natural language, `/handoff`
+and `$handoff` all count. Use compaction for continuing the same conversation.
 
-## Preconditions
+## Write one private Markdown file
 
-- Use only for an explicitly requested fresh session. Built-in compaction is for continuing
-  the same conversation at a phase boundary.
-- Create the handoff only when the user explicitly requests it or accepts a concrete handoff proposal.
-  Ordinary language, `/handoff`, and `$handoff` are valid requests; do not require repeated invocation.
-- Resolve the operating system's temporary directory with the available runtime and create a unique
-  private subdirectory accessible only to the current user; fail closed if isolation cannot be enforced
-  or verified. On POSIX, enforce mode `0700`. On Windows, create the subdirectory under the current user's
-  profile temp directory (`os.tmpdir()` / `%TEMP%`) and tighten ACLs via `icacls` (remove inheritance and
-  grant full control only to the current user) when shared temp locations are used. Do not write the
-  handoff into the repository, tracker, home directory, or a guessed path.
+1. Resolve the OS temp directory at runtime. Create a unique user-only directory and verify
+   isolation before writing. On POSIX use `0700`. On Windows use profile temp
+   (`os.tmpdir()` or `%TEMP%`), removing inheritance and granting only the current user full
+   control with `icacls` where shared. Stop if privacy cannot be verified. Never use a guessed
+   path, the repo, tracker or home directory as the destination.
+2. Use a unique name and exclusive creation (`wx` or `O_CREAT | O_EXCL`). Never overwrite
+   or follow an existing path. Restrict access before writing (`0600` or inherited user-only ACL).
+3. Record objective, next focus, progress, decisions, constraints, permissions, blockers,
+   open decisions, risks, relevant repository/worktree/branch, verification results and next actions.
+   Include only necessary skills under `Suggested skills`. Link durable artifacts by exact path,
+   URL, commit or ticket ID and explain relevance instead of copying them.
+4. Mark uncertainty. Redact credentials, tokens, private keys, personal data and sensitive output.
 
-## Build the document
+## Return and stop
 
-Create one uniquely named Markdown file inside that private directory using exclusive creation (`wx` /
-`O_CREAT | O_EXCL`) and restrict access to the current user before writing content (mode `0600` on POSIX;
-inherited user-only ACL on Windows). Never overwrite or follow an existing path. Include:
-
-1. current objective and intended next-session focus;
-2. completed work and current status;
-3. confirmed decisions, constraints, and user authorizations;
-4. unresolved decisions, blockers, and remaining risks;
-5. repository/worktree/branch state when relevant;
-6. verification already run and its exact outcome;
-7. the smallest concrete next actions;
-8. a `Suggested skills` section naming only skills the next session should load.
-
-Do not duplicate content already preserved in Specs, plans, ADRs, tickets, commits, diffs, or research
-artifacts. Reference each durable artifact by exact path, URL, commit, or ticket identifier and summarize
-only why it matters.
-
-Redact secrets, credentials, tokens, private keys, personal data, and unrelated sensitive output. Do not
-invent missing facts. Mark uncertainty explicitly.
-
-## Return contract
-
-After writing, verify that the file exists and is readable. Return:
-
-- the exact path;
-- the intended next-session focus;
-- instructions to open a fresh session and reference that path;
-- instructions for the fresh session to delete the handoff after consumption, remove its now-empty
-  private directory, and verify both removals;
-- any information intentionally omitted or redacted.
-
-Do not continue the old workflow after returning the handoff. The fresh session re-enters
-`skills/using-superpowers/SKILL.md` and loads the suggested skills from disk before acting.
+Verify readability. Give the exact path, next focus, omissions and instructions to open a fresh
+session with that path. The new session reads the document, deletes it and its empty private
+directory, verifies both removals, then enters `skills/using-superpowers/SKILL.md` and reads
+the suggested skills from disk before acting. End the old workflow.

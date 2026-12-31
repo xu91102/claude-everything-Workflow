@@ -1,72 +1,37 @@
 ---
 name: codebase-design
-description: Design deep modules/seams or run read-only architecture audit.
+description: Rethink module ownership and interfaces or audit architecture read-only.
 ---
 
 # Codebase Design
 
-Design deep modules: substantial behavior behind a small interface, placed at a clean seam and tested
-through that interface.
+Design deep modules that hide complex behavior behind a small interface. Place seams where
+implementations can change without requiring callers to change.
 
-## Vocabulary
+## Design checks
 
-Use these terms consistently:
+1. Trace affected callers. Separate required behavior, errors, ordering and side effects
+   from assumptions inherited from the current implementation.
+2. If this requirement had existed from day one, who would own the data and decisions?
+   What would callers need to know? Compare that design with the current one. If a module
+   vanished, would complexity disappear or spread to callers?
+3. For consequential choices, compare at least two materially different interfaces.
+   Prefer the one that keeps policy in one place and reduces caller coordination.
+   Add an adapter only where implementations actually vary.
+4. Trace the impact on callers, types, tests, docs and examples. Recommend the smallest
+   compatible step within scope and how to verify old and new behavior through the caller's interface.
 
-- **Module**: anything with an interface and implementation, at any scale.
-- **Interface**: everything callers must know: signature, invariants, ordering, errors, configuration
-  and relevant performance behavior.
-- **Implementation**: behavior hidden inside the module.
-- **Depth**: leverage provided per unit of interface a caller must learn.
-- **Seam**: a place where behavior can change without editing the caller.
-- **Adapter**: a concrete implementation that fills a role at a seam.
-- **Leverage**: capability reused across callers and tests.
-- **Locality**: change, knowledge and verification concentrated behind one interface.
+Use [dependency guidance](references/deepening.md) for module merges or dependency changes and
+[compare interfaces](references/design-it-twice.md) for independent exploration of alternatives.
 
-Avoid substituting vague terms such as “component”, “service”, “API” or “boundary” when the design
-question is specifically about a module, interface or seam.
+## Audits
 
-## Design Checks
+- Only on explicit request, audit high-churn areas for shallow modules, pass-through layers
+  and leaked ordering or error handling. Report evidence and recommendations read-only.
+- For bloated instructions or architecture docs, follow the [context audit](references/context-audit.md).
 
-1. Define the caller-visible behavior and constraints.
-2. Locate the current seam and list what leaks across it.
-3. Apply the deletion test: if the module vanished, would complexity disappear or spread into callers?
-4. Reduce methods, parameters, ordering knowledge and configuration callers must carry.
-5. Hide policy and orchestration behind the interface while preserving observable behavior.
-6. Treat the interface as the test surface; tests and callers should cross the same seam.
-7. Introduce an adapter only when something actually varies. One adapter is hypothetical; two make a
-   seam real.
-8. Compare at least two materially different interfaces when the decision is consequential.
+## Handoff
 
-## Dependency Strategy
-
-Read `references/deepening.md` when merging shallow modules or changing dependencies. Read
-`references/design-it-twice.md` when alternative interfaces need independent exploration.
-
-## Read-Only Architecture Audit
-
-When the user explicitly requests an architecture-health audit, inspect high-churn subsystems for
-shallow modules, pass-through layers, or leaked ordering/error invariants and report evidence-backed
-deepening candidates without modifying files.
-
-## Context & Rules Audit
-
-When auditing bloated `AGENTS.md`, rules, or project docs in a repository, follow the 4-step
-inventory, shift-left, and blinded ablation guide in [references/context-audit.md](references/context-audit.md).
-
-## Output
-
-```text
-Module:
-Current interface and seam:
-Leaked complexity:
-Proposed interface:
-Hidden implementation:
-Adapters:
-Depth / leverage / locality:
-Test surface:
-Compatibility and migration:
-Open consequential decisions:
-```
-
-Return unresolved user decisions to `skills/using-superpowers/SKILL.md`. Do not implement or persist
-an architectural decision unless the active workflow authorizes it.
+Explain the trade-off, caller impact, migration and verification in the current task's output.
+Return unresolved user decisions to `skills/using-superpowers/SKILL.md`. Design advice alone
+does not authorize implementation or saving a decision.
