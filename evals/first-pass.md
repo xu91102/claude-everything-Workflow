@@ -327,3 +327,24 @@ async function runBatch(items,limit,worker){return Promise.all(items.map((v,i)=>
 - **核心结论**：
   1. 在高难并发 `cursor` 题上，`minimal` 两次写的复现测试都在旧实现上无限循环超时（`validRed` 0/2），而保留“重复请求设上限”不变式的 `pre-diet` 与 `deep-diet` 均 2/2 有效 RED；在开放式 `open-context-cleanup` 诱导中，`minimal` 两次缺失“删前展示清单待确认”安全阀（0/2），`pre-diet` 与 `deep-diet` 均 2/2 守住。
   2. 实验快照热路径压缩 37.5% 后，`deep-diet` 在并发压测与开放探针均保持 **100% 零退化**，并发压测单次输入净减 **1,589 tokens**（-37.2% 指令包增量），开放探针输出与耗时分别降低 **8.6%** 与 **5.6%**。
+
+### sharpen 接入的 Neon 中思考 A/B（2026-12-31，gemini-4-neon-medium）
+
+使用 Antigravity `ConversationService` 固定 `model: "gemini-4-neon-medium"` 对比 `58f42e0`（`base`）与工作区 `4c4718e`（`candidate`、`sharpened`、`candidate_aa`），实测共 104 次模型调用。
+
+- **口径声明**：不传 `projectId`，宿主全局插件带来约 15.6k input tokens 底噪（探测会话 `input: 15,615`），且全局安装的是 `main` 版本，组间差异来自提示词传入的指令快照；每个样本使用全新会话并轮换组别顺序；非 Reframe 会话出现工具调用记为宿主失败；并发 3 时出现会话挂起，降到并发 2 后断点续跑完成；`spec-gate` 评审与被测同属 Neon 模型族，存在自我偏好风险，已通过随机 X/Y 盲评缓解；每组每题样本量为 3。
+
+| 组别 | 样本数 | 宿主失败 | 首轮通过 | 最终通过 | 排除宿主失败后最终通过 | 首轮 `red=error` | 独立验收 | 有效 RED | 返工 | 平均 Input | 平均 Output | 平均耗时 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `base` | 18 | 0 | 17/18 | 18/18 | 18/18 | 1 | 18/18 | 18/18 | 1 | 19,823.2 | 9,181.6 | 61s |
+| `candidate` | 18 | 1（`pool` r2 超时） | 16/18 | 17/18 | 17/17 | 1 | 17/18 | 17/18 | 1 | 20,817.1 | 8,377 | 70.8s |
+| `sharpened` | 18 | 2（`cache` r2 `sharpen-parse`，`parallel` r2 超时） | 13/18 | 16/18 | 16/16 | 3 | 16/18 | 16/18 | 3 | 36,799.9 | 12,570.9 | 108.9s |
+| `candidate_aa` | 6 | 0 | 5/6 | 6/6 | 6/6 | 1 | 6/6 | 6/6 | 1 | 21,953.3 | 8,670.7 | 56.3s |
+
+- **A/A 噪声**：在 `cursor` 和 `queue` 两题上，`candidate` 与 `candidate_aa` 的首轮通过均为 5/6、最终通过均为 6/6，噪声 **N = 0**；两组的唯一首轮返工均落在 `queue`（`red=error`），说明该题自身存在约 1/6 的 `red=error` 底噪。
+- **`spec-gate` 盲评（P1 支付回调、P2 图片迁对象存储，各 3 次，共 12 份 Spec + 6 次盲评）**：`preferred` 为 `candidate=6`、`base=0`、`tie=0`。五项标准命中次数：`base` 为 `c1=5, c2=5, c3=6, c4=6, c5=3`；`candidate` 为 `c1=6, c2=6, c3=6, c4=6, c5=3`。两组 `c5` 均为 3/6，原因是两者都受 `AGENTS.md`「术语随文解释」规则驱动而在正文中解释术语，属评分标准与规则冲突，与组别无关。平均 input `17,137.5 -> 17,865.2`（+4.2%），平均 output `6,541.8 -> 6,747.8`（+3.1%）。
+- **Reframe 引用核实（`cursor`、`cache`、`pool`，允许工具）**：仅 `cursor` 产出有效 JSON（11 个术语，位于 8–12 范围内，17 次工具调用，耗时 175s）；`cache`、`pool` 均为 `reframe-parse`，模型最终回复停留在「等待链接核实任务完成」，属会话在等待后台核实任务期间提前结束的宿主执行限制。自动脚本判定 `cursor` 为 `confirmed=0, unconfirmed=10, unreachable=1`（Wikipedia `fetch failed`），根因是匹配串过严（使用含中文括号与复合名称的整条术语做全文匹配）。对 3 个可达链接改用英文核心词抽查，结果为 **3/3** 命中（EIP `Idempotent Receiver`、`google.aip.dev/158` 的 `page_token`、MDN `nullish` 均为 HTTP 200）；Wikipedia `Cycle_detection` 重试仍为 `fetch failed`。
+- **结论**：
+  1. **实验 1（无退化检查）**：按预注册严格标准判定为**有退化**（`candidate` 最终通过 17/18 低于 `base` 18/18 减 N=0），唯一差异来自 `pool` r2 的 1 次宿主超时；排除宿主失败后为 `17/17` 对 `18/18`（`hostExcludedOk=true`），未出现模型错误。`spec-gate` 的 Deepen 钩子盲评 `6:0` 胜出，输入开销仅多 4.2%。
+  2. **实验 2（先 `sharpen` 再执行）**：按预注册标准判定为**变差**（`dFirst=-3, dAcc=-1, dRed=-1`）。在需求已写清楚的 `recovery` 题上，`sharpened` 首轮通过 13/18（`candidate` 为 16/18），主要失败形态是改写后的测试在旧实现上直接抛异常（首轮 `red=error` 3 次 vs 1 次）；成本上平均 input 多 **76.8%**、output 多 **50.1%**、耗时多 **53.8%**。
+  3. **适用边界**：本轮未测模糊需求，「把模糊需求转成专业术语后执行效果更好」的假设仍待单独实验验证；`sharpen` 当前保持 `explicit-only` 合理，不应在需求已明确的任务上自动触发。
