@@ -799,7 +799,7 @@ function checkInstallerEntrypoint() {
   assert.equal(fs.existsSync(path.join(agRoot, "skills/README.md")), false);
   const agSkills = fs.readdirSync(path.join(agRoot, "skills"), { withFileTypes: true })
     .filter((entry) => entry.isDirectory());
-  assert.equal(agSkills.length, 14);
+  assert.equal(agSkills.length, 15);
   for (const relocated of ["implement", "to-spec", "learn", "verify"]) {
     assert.equal(
       fs.existsSync(path.join(agRoot, "skills", relocated)),
@@ -815,10 +815,12 @@ function checkInstallerEntrypoint() {
     "skills/continuous-learning-v2/SKILL.md",
     "skills/continuous-learning-v2/references/learn-operations.md",
     "skills/continuous-learning-v2/hooks/observe-v2.js",
+    "skills/sharpen/SKILL.md",
   ]) {
     assert.equal(fs.existsSync(path.join(agRoot, relRef)), true, `missing expected file: ${relRef}`);
   }
   assert.equal(fs.existsSync(path.join(agRoot, "references/skills/continuous-learning-v2")), false);
+  assert.equal(fs.existsSync(path.join(agRoot, "references/skills/sharpen")), false);
   // Antigravity relocates implement, but its design checks still live in the top-level skills tree.
   assert.match(
     read(path.join(agRoot, "references/skills/implement/SKILL.md")),

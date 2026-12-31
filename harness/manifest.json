@@ -130,7 +130,7 @@
         "antigravity"
       ],
       "allowedTools": null,
-      "invocation": "explicit-only"
+      "invocation": "implicit"
     },
     {
       "name": "spec-gate",

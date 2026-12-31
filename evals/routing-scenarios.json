@@ -387,7 +387,7 @@
       "expectedTarget": "skills/sharpen/SKILL.md",
       "expectedLane": "explicit-only",
       "requiredSignals": ["top professional", "rawest material", "Experiment-settled choices", "Open user decisions"],
-      "rationale": "显式要求加深任务或改写 prompt 时通过 read-reference 加载 sharpen。"
+      "rationale": "显式请求加深任务或改写 prompt 时进入 sharpen。"
     },
     {
       "id": "reframe-expert-vocabulary",
@@ -396,7 +396,7 @@
       "expectedTarget": "skills/sharpen/SKILL.md",
       "expectedLane": "explicit-only",
       "requiredSignals": ["8 to 12 terms", "neighboring fields", "where the analogy breaks", "Open every link", "Cut any citation"],
-      "rationale": "显式要求用专业术语和相邻领域重述问题时通过 read-reference 加载 sharpen。"
+      "rationale": "显式请求用专业术语和相邻领域重述问题时进入 sharpen。"
     }
   ]
 }

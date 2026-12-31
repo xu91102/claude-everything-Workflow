@@ -12,8 +12,9 @@ details to the agent. High risk alone does not require an interview.
 
 - Separate the desired outcome from the proposed solution. Derive an observable success
   check, what must stay true, and which assumption matters most by priority and failure cost.
-- Check decisions, code, docs, logs and history. Resolve empirical questions with the smallest
-  authorized read-only probe or in-memory prototype. Report gaps and impact if blocked.
+- Check raw primary artifacts (code, docs, logs, decisions and history) rather than
+  pre-digested summaries. Resolve empirical questions with the smallest authorized read-only
+  probe or in-memory prototype. Report gaps and impact if blocked.
 - Honor confirmed choices and delegated defaults. Reopen only on recorded reversal evidence
   or an invalid premise. A new preference or alternative alone changes nothing.
 
@@ -37,6 +38,8 @@ If the user stops, list unresolved decisions and stop.
 ## Handoff
 
 Inline, return as soon as the blocker clears, without another confirmation.
+When resolving Open user decisions from sharpen inline, settle only those preference choices
+without re-running sharpen or rewriting the prompt.
 For an explicit grilling session, follow consequential branches to resolution or delegation.
 At the shared-understanding check, summarize goal, scope, exclusions, choices, acceptance and risks.
 Ask for confirmation and wait. This grants no Spec approval, implementation or publication rights.

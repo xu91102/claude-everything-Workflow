@@ -1,13 +1,14 @@
 ---
 name: sharpen
-description: Deepen a task and reframe it with expert vocabulary, then rewrite the prompt. Use for sharpen or reframe requests.
-disable-model-invocation: true
+description: "Explicit sharpen/reframe: deepen a task, map expert terms, and rewrite prompt."
 ---
 
 # Sharpen
 
-Make the task deeper, not bigger. Stay read-only apart from opening sources. Start from the
-user's own files, code and description, not a summary.
+Use only when explicitly requested (natural language, `/sharpen`, `$sharpen`, or reframe
+requests). Make the task deeper, not bigger.
+Stay read-only apart from opening sources. Start from the user's own files, code and
+description, not a summary.
 
 Run Deepen, Reframe and Rewrite in order. If the user asks only to sharpen, run Deepen and
 Rewrite. If the user asks only to reframe, run Reframe and Rewrite.
@@ -38,10 +39,10 @@ If sources cannot be opened, say so instead of guessing. No padding.
 
 ## Rewrite
 
-Rewrite the user's prompt with the new words so it asks for exactly the deeper task. Have the
-rewritten prompt ask the agent to prototype any choice an experiment can settle and recommend
-an option based on what it observed. Leave product or preference choices that no experiment can
-settle to the user.
+Rewrite the user's prompt or description using the sections run above (the deeper task from
+Deepen, the new words from Reframe, or both). Have the rewritten prompt ask the agent to
+prototype any choice an experiment can settle and recommend an option based on what it
+observed. Leave product or preference choices that no experiment can settle to the user.
 
 ## Handoff
 
