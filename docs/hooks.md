@@ -42,11 +42,11 @@ npx claude-everything-workflow install
 空块、只有注释、只有 `return` 或直接返回布尔值、`null`、`undefined`、`[]` 时提示疑似吞错。允许仅清理资源的 `try…finally`。
 每次只提示首处，退出码为 0，不阻止编辑或提交。用 `ECC_DISABLED_HOOKS=post:edit:exception-handling` 单独停用。
 
-- [Claude Code](https://code.claude.com/docs/en/hooks) 通过编辑 Hook 检查最终内容，用 `additionalContext` 提醒模型。
-- [Codex](https://learn.chatgpt.com/docs/hooks) 的原生 `PostToolUse` 逐段比较 `apply_patch` 补丁，使用同一反馈字段。市场插件和 npm 安装器任选其一。后者保留已有 `~/.codex/hooks.json` 个人配置。首次使用或变更后需在 `/hooks` 审阅并信任。
-- [Antigravity](https://antigravity.google/docs/hooks/?tab=cli) 检查 `write_file`、`edit_file` 及旧版写入和替换工具。若宿主提供 `result`，在原结果后追加提示。旧版未提供时仅写 stderr，保留工具输出。
+- [Claude Code](https://code.claude.com/docs/en/hooks) 同时注册编辑检查（`PostToolUse`）和提交前检查（`PreToolUse`），通过 `additionalContext` 提醒模型。
+- [Codex](https://learn.chatgpt.com/docs/hooks) 当前通过 `.codex-plugin/hooks.json` / `~/.codex/hooks.json` 仅注册原生 `PostToolUse`（`apply_patch` 补丁检查，使用同一反馈字段）；提交前密钥和 `--no-verify` 门禁依赖目标项目 Git Hook 与规则。市场插件和 npm 安装器任选其一。后者保留已有 `~/.codex/hooks.json` 个人配置。首次使用或变更后需在 `/hooks` 审阅并信任。
+- [Antigravity](https://antigravity.google/docs/hooks/?tab=cli) 同时注册提交前检查（`PreToolUse`）和编辑检查（`PostToolUse`：`write_file`、`edit_file` 含批量 `Edits` 数组及旧版写入和替换工具）。若宿主提供 `result`，在原结果后追加提示。旧版未提供时仅写 stderr，保留工具输出。
 
-Codex 和 Antigravity 仅分析工具输入中的代码片段。Shell 写文件、缺少上下文的局部替换、超长输入或复杂语法可能漏报。合法降级也可能触发提示，审查时仍需沿调用链确认异常处理方。
+三个宿主均跳过项目内 `tmp/acceptance/` 与 `.tmp/acceptance/` 临时验收脚本的吞错提示（不跳过系统临时目录或普通测试文件）。Codex 和 Antigravity 仅分析工具输入中的代码片段。Shell 写文件、缺少上下文的局部替换、超长输入或复杂语法可能漏报。合法降级也可能触发提示，审查时仍需沿调用链确认异常处理方。
 
 ## 权限
 

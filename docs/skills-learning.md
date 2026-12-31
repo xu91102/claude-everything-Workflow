@@ -19,6 +19,8 @@
 
 默认不后台学习。先通过 `continuous-learning-v2` 执行评估预览（`eval --preview`）；确认可复用后保存到 `skills/learn/<category>/`。观察、instinct 和 `observations.jsonl` 只是候选证据，最终可复用学习产物以该分类目录为准。
 
+`continuous-learning-v2` 保持 opt-in 并兼容 Claude Code 既有配置；在 Codex、Antigravity 等已具备原生记忆或会话回溯能力的宿主上无需启用，避免重复维护两套记忆。
+
 ## 外部 Skill
 
 先识别真实失败模式，再映射到现有 Rule、Skill 或 Hook；优先吸收重复能力，不整段复制外部仓库。只有触发、退出、验证和复用价值稳定后才演化正式能力；涉及索引、发布或安装时同步验证脚本。

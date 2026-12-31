@@ -2,7 +2,7 @@
 'use strict'
 
 const { isHookEnabled } = require('./hook-flags')
-const { exceptionWarning, runCli, supportsCatchCheck } = require('../check-edited-file')
+const { exceptionWarning, isAcceptanceScratchPath, runCli, supportsCatchCheck } = require('../check-edited-file')
 
 // Keep patch hunks separate. Joining unrelated context can fabricate an empty handler.
 function* patchEdits(command) {
@@ -19,7 +19,8 @@ function* patchEdits(command) {
             after = []
             if (line.startsWith('*** ')) {
                 const header = /^\*\*\* (?:Add File|Update File|Move to): (.+)$/.exec(line)
-                eligible = supportsCatchCheck(header?.[1].trim())
+                const target = header?.[1].trim()
+                eligible = supportsCatchCheck(target) && !isAcceptanceScratchPath(target)
             }
         } else if (eligible) {
             if (line.startsWith(' ') || line.startsWith('-')) before.push(line.slice(1))
@@ -31,7 +32,8 @@ function* patchEdits(command) {
 
 function* antigravityEdits({ toolCall, error }) {
     const args = toolCall?.args
-    if (error || !supportsCatchCheck(args?.Path ?? args?.TargetFile)) return
+    const filePath = args?.Path ?? args?.TargetFile
+    if (error || !supportsCatchCheck(filePath) || isAcceptanceScratchPath(filePath)) return
     switch (toolCall.name) {
         case 'write_file':
         case 'write_to_file': {
@@ -42,7 +44,11 @@ function* antigravityEdits({ toolCall, error }) {
         case 'edit_file':
         case 'replace_file_content':
         case 'multi_replace_file_content': {
-            const edits = toolCall.name === 'multi_replace_file_content' ? args.ReplacementChunks : [args]
+            const edits = toolCall.name === 'multi_replace_file_content'
+                ? args.ReplacementChunks
+                : toolCall.name === 'edit_file' && Array.isArray(args?.Edits)
+                    ? args.Edits
+                    : [args]
             if (!Array.isArray(edits)) return
             for (const edit of edits) {
                 const before = edit?.Target ?? edit?.TargetContent
