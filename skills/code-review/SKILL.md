@@ -7,10 +7,10 @@ description: Independent read-only diff review; dual-axis for high risk.
 
 ## Freeze the scope
 
-Use the user request, approved Spec or ticket and subsequent approvals. Check matching
-tracker or durable records as needed. Never infer requirements from the diff or the author's
-plan. Reuse the supplied scope and base, including a pre-ticket or pre-delivery base.
-Resolve it with `git rev-parse`. Only explicit `--staged` needs no base.
+Use the user request, approved Spec or ticket and later approvals. Check tracker or durable
+records as needed. Never infer requirements from the diff or author's plan. Reuse the supplied
+scope and base (even pre-ticket or pre-delivery). Resolve the base with `git rev-parse`.
+Only explicit `--staged` needs no base.
 
 | Scope | Evidence |
 | --- | --- |
@@ -18,16 +18,14 @@ Resolve it with `git rev-parse`. Only explicit `--staged` needs no base.
 | Active worktree | `git diff <base>` including staged and unstaged edits |
 | Staged only | `git diff --cached` (HEAD to index), excluding unstaged and untracked files |
 
-Include all task-owned untracked files for worktree review. Exclude unrelated edits explicitly. Prioritize behavior and security. Inspect shipped changes,
-acceptance baselines and resolved dependency versions, sources and integrity even if manifests
-are unchanged. Skip detailed inspection of generated files, snapshots or lockfiles only for
-verified mechanical changes. List exclusions and reasons under `CHECKS_NOT_RUN`.
+For worktrees include all task-owned untracked files. Exclude unrelated edits. Prioritize
+behavior and security. Check shipped changes, acceptance baselines and resolved dependency
+versions, sources and integrity even with unchanged manifests. Only verified mechanical changes
+to generated files, snapshots or lockfiles may skip detailed review. Justify exclusions in `CHECKS_NOT_RUN`.
 
-- Intentionally empty package → `NO CHANGES`. Missing required base, unverifiable critical change
-  or missing required acceptance evidence → `BLOCKED`.
+- Intentionally empty package → `NO CHANGES`. Missing required base → `BLOCKED`.
 - Standalone review without confirmed requirements → Spec `NOT RUN`. Delivery still needs acceptance.
-- Apply `rules/02-implementation.md` to shared logic. Unrequested changes fail Spec even with
-  green tests. Missing required preservation evidence blocks clearance.
+- Apply `rules/02-implementation.md` to shared logic. Unrequested changes fail Spec even with green tests.
 
 ## Assign independent reviewers
 
@@ -54,25 +52,35 @@ Repository rules take priority over heuristics.
 ## Verify behavior
 
 For behavior changes, including agent instructions, Standards must design and run a counterexample
-and its control through the real entry point as described in the Standards prompt. Use the exact
-frozen candidate (index only for `--staged`) in an authorized disposable copy or isolated runner.
-Keep the reviewed tree untouched. No secrets or external writes. For pure prose or formatting,
-explain why this is inapplicable and run document checks.
+and control through the real entry point. Use the frozen candidate (index only for `--staged`)
+in an authorized disposable copy or isolated runner. Keep the reviewed tree untouched.
+No secrets or external writes. For pure prose or formatting, justify omitting probes
+and run document checks.
 
-Record candidate, command, matched case, assertion, expected and actual outcomes, exit code
-and raw evidence. Reproduce behavioral findings. Confirmed defects fail review. Missing or unsafe
-execution, zero matches, skips or inconclusive required evidence mean `BLOCKED`.
+Record candidate, command, matched case, assertion, expected and actual results, exit code
+and raw evidence. Reproduce behavioral findings.
+
+For a non-unique result, show identical visible inputs requiring different correct results.
+Clear it only if requirements permit the fallback and a real test confirms it is reasonable.
+Still test decidable cases and prohibited behavior.
 
 ## Report and recheck
 
-Report mode, base, scope source, checks omitted and remaining risks. Keep findings and
-severities separate for Standards and Spec.
+Report mode, base, scope source, omissions and risks. Separate findings by axis and severity.
 
-- **Critical** blocks for correctness, security, authorization, data loss or corruption,
-  unrequested breaking behavior or missing core requirements.
-- **Important** blocks for failure paths, scope creep, unrequested changes, misleading or
-  weakened checks, hard rule violations or demonstrated maintenance risks.
-- **Minor** covers advisory observations and clarity improvements.
+Any confirmed defect → `FAIL` (**Critical** or **Important**). For each, cite the requirement,
+confirmed contract or protected baseline behavior. Give repro input, control, expected result with
+source and actual difference. Preferences or conjecture alone never justify `FAIL`.
+
+Otherwise `BLOCKED` for a pending key decision, missing input without approved handling or
+unverified requirements (including acceptance and preservation). Missing or unsafe execution,
+zero matches, skips or inconclusive required evidence also block. List gaps or questions.
+
+- **Critical** — correctness, security, authorization, data loss or corruption, unrequested
+  breaking behavior or missing core requirements.
+- **Important** — failure paths, scope creep, unrequested changes, misleading or weakened
+  checks, hard rule violations or demonstrated maintenance risks.
+- **Minor** — advice and clarity improvements.
 
 Fix blockers or supply objective counterevidence for independent recheck. The implementer
 cannot clear them. Escalate disputed findings with evidence for explicit user decision.

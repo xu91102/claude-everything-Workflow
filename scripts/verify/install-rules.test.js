@@ -126,6 +126,7 @@ function checkPromotedImplementationRule() {
   for (const [label, expectedHash] of [
     ["v0.2.24", "83ea558be04af50d6f7f844d7e78aadc089da443b9eba58738e286b8b5345466"],
     ["v0.2.27", "cd5662294fde605a492bae6d036de053751cd159790a1e50872d370c2ed6848f"],
+    ["v0.2.29–v0.2.30", "54a94e2e7b09ca17386d2a0ee71311b11f7b024cac83aa7627633bfe458f53ee"],
   ]) {
     assert.ok(
       legacyManifest.files[filename].includes(expectedHash),
