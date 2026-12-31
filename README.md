@@ -51,6 +51,8 @@ npx claude-everything-workflow install --codex-only
 npx claude-everything-workflow install --antigravity-only
 ```
 
+The CLI prefers Bun 1.4.2 or a newer stable release for quality hooks. If Bun is missing or incompatible, it selects Node.js. Use `--hook-runtime=node` to force Node.js or `--hook-runtime=bun` to require Bun. The installer and marketplace plugins still use Node.js. See [Hook runtime selection](docs/hooks.md#选择-hook-运行时).
+
 ### Install from source
 
 ```sh
