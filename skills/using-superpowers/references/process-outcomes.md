@@ -10,11 +10,14 @@ process. A high-risk/formal task with `resume_target: spec-gate` enters a fresh 
 
 ## Spec Gate ready
 
-`READY_FOR_USER_REVIEW` means the local artifact passed self-review but is not approved. Present the
+`READY_FOR_USER_REVIEW` means the local artifact passed independent review but is not approved. Present the
 path and wait for explicit approval. Approval returns to the router, which selects a delivery topology
 from the approved scope without waiting for the user to name the next Skill.
 
 ## Spec Gate blocked
+
+`REVIEW_BLOCKED` stops delivery. Restore independent review capacity or missing evidence and
+recheck the draft. Do not enter grilling for a tooling failure or substitute user approval.
 
 `BLOCKED_BY_UNRESOLVED_DECISION` ends the current Spec drafting call and returns to the router:
 

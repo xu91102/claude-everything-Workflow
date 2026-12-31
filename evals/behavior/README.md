@@ -1,5 +1,7 @@
 # 离线行为回归
 
+真实仓库的整单开发、隐藏回归和 Token 对照见 [Issue 开发回放](../issue-replay/README.md)。
+
 在源码目录执行 `npm run test:behavior`。只需要 Node.js 和 npm，不需要安装项目依赖、登录模型、访问网络或获取 Git 历史。PR 和 main 的 `verify` 作业都在安装依赖前运行这一步。失败会让作业退出，发布仍由原有的 main 条件和前置作业控制。
 
 ## 这项检查能说明什么

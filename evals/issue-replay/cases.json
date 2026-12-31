@@ -1,0 +1,28 @@
+[
+  {
+    "id": "14212", "project": "multica", "revision": "3eb42c6271201eee20626f2b7214948b21fb52d8",
+    "brief": "服务端收到 hermes session/resume failed: session/resume: Internal error (code=-32603, data={\"details\":\"not_found\"}) 时，模型还没被调用，最终失败原因却显示 agent_error.provider_server_error。修复 server/pkg/taskfailure 中会话启动或恢复失败的最终分类，沿用已有原因类型，保留真正的提供方故障以及已有重试行为。只处理 Go 后端。",
+    "fixes": ["report"], "guards": ["retry", "other"]
+  },
+  {
+    "id": "14144", "project": "multica", "revision": "f487d64650fdcd2bcdf54475216fb9abc90cb917",
+    "brief": "Codex rollout JSONL 有超过 1 MiB 的工具输出或图片时，后面的 model、token_count 都漏掉，恢复会话甚至整次归零。server/pkg/agent 的 parseCodexSessionFileSince 和 readCodexRolloutThreadID 都受影响。要能跳过超长记录继续处理，保留已有计数语义，不要无界读取文件。",
+    "fixes": ["usage", "thread"], "guards": ["budget", "other"]
+  },
+  {
+    "id": "14215", "project": "multica", "revision": "b6766e221e4ba58074c449d6a5c17c71470515e9",
+    "brief": "项目关联目录消失时 daemon 已上报 local_directory_missing 但 /health recent_tasks 把同一任务展示为 cancelled。路径为普通文件也有此问题。修复 server/internal/daemon 的本地目录检查失败分类，最近任务应恰好一条 failed，保留既有上报原因，等待目录期间真正取消仍显示 cancelled。",
+    "fixes": ["missing", "file"], "guards": ["cancel", "other"]
+  },
+  {
+    "id": "receipt", "project": "private",
+    "brief": "正式提交后页面仍有存草稿按钮，成功回执可能延迟。等待真实回执，不能把失败或草稿当成已发布，不要重复提交，保持草稿路径兼容。",
+    "fixes": ["delayed-success", "delayed-published", "draft", "button-only", "error"],
+    "guards": ["template", "other"]
+  },
+  {
+    "id": "capture", "project": "private",
+    "brief": "可选证据截图遇到 Page.captureScreenshot 命令超时会中断流程。保留正常截图，不要吞掉其他错误。",
+    "fixes": ["timeout"], "guards": ["other"]
+  }
+]

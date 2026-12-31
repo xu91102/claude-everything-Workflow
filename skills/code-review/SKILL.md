@@ -37,7 +37,13 @@ evidence is `BLOCKED`, not `PASS`.
 
 ## Select review depth
 
-`--mode auto` is the default. Always delegate review to a fresh independent read-only subagent (`independent` or `dual`), selected by risk and verification evidence, not file count, model generation or confidence. State the selected mode and reason briefly.
+Only the coordinator dispatches reviewers. If you are an assigned reviewer, do not delegate again.
+The coordinator sends the relevant review criteria without dispatch instructions. For a fixed
+budget, disable nested delegation in the runner and check the event stream. If the runner
+cannot bound or account for further calls, stop before dispatch. Never trade away an independent
+review, counterexample or required recheck to fit the budget.
+
+`--mode auto` is the default. The coordinator always delegates review to a fresh independent read-only subagent (`independent` or `dual`), selected by risk and verification evidence, not file count, model generation or confidence. State the selected mode and reason briefly.
 
 | Mode | Trigger | Execution |
 | --- | --- | --- |
@@ -53,8 +59,8 @@ The implementing agent must never review its own diff (no self-review mode is of
 Load `references/standards-reviewer-prompt.md` and `references/spec-reviewer-prompt.md` only for the
 reviewer(s) that need them (`independent` receives both; `dual` passes each prompt only to its respective
 subagent). Repository standards override smell heuristics. Each independent context receives only the
-frozen package (base, diff, and task-owned untracked files), relevant rules, confirmed scope, and raw
-verification commands with exit codes/outputs — never pass the implementer's rationale, self-justifications,
+frozen package (base, diff, and task-owned untracked files), relevant rules, confirmed scope, and (for Issue delivery, after probes are sealed)
+raw verification commands with exit codes/outputs — never pass the implementer's rationale, self-justifications,
 or summary of why the change is correct. Reviewers stay read-only and scoped to findings in the frozen
 package, may read surrounding repository files (callers, contracts, configs, and tests) strictly to verify
 claims, and must not influence each other.
@@ -62,6 +68,57 @@ claims, and must not influence each other.
 Lack of agent capacity is never a reason to fall back to self-review. If parallelism is unavailable during
 `dual` review, run dual axes sequentially in fresh isolated contexts. If no independent context is
 available, return `BLOCKED`, mark review `NOT RUN`, and do not claim completion.
+
+## Require an executed counterexample
+
+For behavior changes (including instructions that change agent behavior), the Standards reviewer
+must derive the expected result independently from the original request and caller contract.
+Verify the units and scope of limits. Challenge an assumption shared by the patch and its
+tests through an existing entry point. A new helper or the author's expectation alone
+cannot establish the result. Cover target, preservation and boundary behavior at the caller. For each,
+identify the input, expected result, actual assertion and execution evidence.
+
+For Issue delivery, use a fresh reviewer for one Issue and one candidate at a time,
+including rechecks. First give each reviewer the request, contract, base, test interface
+and complete production diff. Keep test changes in the frozen package for the second step.
+Record each reviewer's independently derived inputs and expectations before revealing
+existing cases, results, deferred checks, other proposals or prior findings. Wait for
+all independent proposals. Never share another axis's conclusions.
+
+Then inspect the full diff, frozen acceptance and prior probes. Merge by input and
+expectation, resolve conflicts against the contract and add only missing coverage.
+An exact duplicate is no new coverage. Do not invent a gap. Independently exercise
+the full set including deferred checks on this candidate before clearance.
+Reconcile failed assertions with the actual diff before judging a fix.
+Group inputs that share the same failure mechanism. Define the input class by caller
+behavior. Vary each relevant condition independently, then combine interacting ones
+such as event order and partial state. Include the nearest valid control. Enumerate
+small finite combinations. For larger domains, sample boundaries and report uncovered
+combinations. Run the set through the caller, keeping each assertion visible even after
+a failure. Pass the class rule and actual results into repair and recheck.
+Pair opposite decisions at the caller. For each material trigger, hold context
+constant and change one condition to show both what must be accepted and what must
+be rejected. Start from either direction. Run both, retain both IDs and flag any
+missing counterpart. A broad rejection can hide a lost valid result.
+Before requesting one repair per axis, report all failing rows together. Rerun the set after changes.
+Compare the full original matrix and added probes by case ID. Review PASS cannot override
+a failed or missing required check. Reuse matching raw
+results on this candidate. One run may cover all three. Probe missing coverage separately. For pure prose or formatting
+report why this does not apply and run the relevant document checks.
+
+Run the check on the exact frozen candidate, including task-owned new files, in an authorized disposable
+copy. A read-only reviewer may direct an isolated runner and inspect its raw output. Never change
+the reviewed tree, use secrets, or perform external writes. Record candidate identity, command,
+matched case, assertion, expected vs observed outcome and exit code. Compare the base when needed
+to establish a regression. A demonstrated defect fails review. Missing execution, unsafe setup,
+zero matches, skipped probes or inconclusive results mean `BLOCKED`, even with a green suite.
+Rerun affected probes after edits and check prior passing behavior. Reuse unchanged evidence only.
+Never batch Issue reviews. Keep each full diff, inputs, probe and verdict linked to
+its own candidate. Missing evidence blocks that task.
+
+Keep the full diff. Return matched counts, failed case IDs, expected vs actual, exit code
+and a raw log reference. Fetch specific lines on demand. Reuse evidence only for the
+same inputs, command, environment and candidate. A truncated summary cannot prove PASS.
 
 ## Report and follow-up
 
@@ -81,7 +138,10 @@ add defensive clutter to appease the reviewer: either supply objective code/test
 test, exact `file:line` contract, or raw command output — never persuasive rationale) for clearance in an
 independent recheck, or leave it blocking and escalate it with that evidence to the user for an explicit
 decision. Recheck affected axes against the same base and updated package; rerun both when scope, shared
-behavior or review assumptions change. Reuse checks whose relevant inputs are unchanged. If
+behavior or review assumptions change. Reuse checks whose relevant inputs are unchanged. Track failed checks and premises across handoffs.
+If the same premise fails the same check twice, stop revisions and directly test a prediction
+that could refute it. Replace a disproven approach, isolate the cause if confirmed, or report
+`BLOCKED` if inconclusive. Exclude unrelated failures and expected RED. If
 `Critical`/`Important` findings persist or oscillate after 2 review-fix rounds, stop patching and route
 recurring defects to `skills/systematic-debugging/SKILL.md` or escalate unresolved trade-offs to the user. A
 task's complete acceptance and required verification remain completion gates. When the same defect class

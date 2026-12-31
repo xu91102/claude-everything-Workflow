@@ -12,16 +12,15 @@ List every instruction, rule, project skill, and architecture doc in the target 
 
 ## 2. Prune & Shift-Left
 
-- Translate Bucket B items into concrete compiler flags, linter rules, automated tests, or CI checks in the target repository.
+- For each B rule, show the replacement check rejects a real violation and accepts a valid case in the relevant workflow. Keep the rule until verified. An audit alone authorizes no edits.
 - Draft an explicit deletion/consolidation manifest showing each removed/trimmed file, the corresponding Bucket B code guardrail (if any), and the retained Bucket C rules.
 - **Confirmation gate**: Present the manifest and wait for explicit user approval before deleting or overwriting repository documentation.
 
 ## 3. Blinded Ablation
 
-Verify that pruning did not create blind spots by evaluating representative tasks under blinded arms (full historical instructions vs. pruned instructions vs. minimal baseline) with fresh sessions:
-
-- Compare first-pass correctness, independent acceptance pass rate, rework count, unnecessary pauses/over-testing, and token usage.
-- If a removed rule causes a reproducible regression, convert that failure into a deterministic check first (Shift-Left); restore prose only when static or test enforcement is infeasible.
+- Before testing, fix acceptance and rollback criteria. Compare full, pruned and minimal instructions. To isolate a claim, vary only that rule. Include a relevant task and an unrelated negative control for excess work.
+- Repeat with the same model and inputs in fresh sessions. Alternate order, hide labels and check which instructions actually reached each run. Report contamination or missing evidence.
+- Compare first-pass results, independent acceptance, rework, unnecessary checks and tokens. Guard against reproducible regressions with tests or restore the rule. Never infer permission to drop safety or approval gates from a small sample.
 
 ## 4. Global Configuration Check
 

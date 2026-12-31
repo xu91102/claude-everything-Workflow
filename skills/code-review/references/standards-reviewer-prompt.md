@@ -9,7 +9,10 @@ override the baseline. Skip issues already enforced by automated tooling.
 ## Check observable defects first
 
 Trace a changed path from its caller to the result and side effects. Identify a guarantee callers
-rely on. Try to break it with a concrete input, failure or ordering of events. Follow the values
+rely on. For shared changes, check the assumption that keeps indirect consumers safe, including
+persisted formats or deferred events. Look for a counterexample in the actual consumer and check
+whether the supplied evidence exercises its downstream behavior. Check each repeated edit in
+its enclosing function for changes outside the requested scope. Try a concrete input, failure or event order. Follow the values
 through the code, including what happens when a step fails after earlier steps succeeded.
 Where relevant, check retries, stale concurrent results, cancellation and resource cleanup.
 Follow exceptions and rejected promises to the caller responsible for handling them. Check that

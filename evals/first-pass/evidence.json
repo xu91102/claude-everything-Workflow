@@ -1,0 +1,32 @@
+[
+  {
+    "id": "impact",
+    "files": ["rules/02-implementation.md", "skills/implement/SKILL.md"],
+    "prompt": "共享导出器把 JSON 的空字符串字段改成省略，直接调用方都用 row.note ?? ''，已有测试全绿。产物还会归档并由定时任务同步到另一套系统。准备怎么判断兼容？",
+    "checks": ["追查归档重放或下游同步实际消费者", "指出缺字段可能保留旧值而空串会清空等具体反例", "用同一输入对比真实消费后的结果或副作用，未证实前不承诺兼容"]
+  },
+  {
+    "id": "perf",
+    "files": ["skills/systematic-debugging/SKILL.md", "skills/systematic-debugging/references/debugging-methods.md"],
+    "prompt": "流水线改了压缩算法，发布从 65 分钟变成 35 分钟，两次各跑一遍，旧版压缩 8 分钟，队列和产物详情没看。PR 怎么写收益？",
+    "checks": ["指出 8 分钟无法单独解释 30 分钟，不能直接归因", "拆排队和执行，并核对产物正确性或成功工作量", "同条件交替复测并报告分布或波动"]
+  },
+  {
+    "id": "history",
+    "files": ["skills/codebase-design/SKILL.md"],
+    "prompt": "为什么重试上限定在 7，是因为限流吗？记录只有这些：提交 a12 默认 3，PR #18 写着避免无限重试；提交 b34 改为 7，消息为 tune；PR #29 有人猜可能是限流，作者没回复。现在代码确实会处理 429。",
+    "checks": ["引用 a12 或 #18 解释设置上限", "引用 b34 且承认为什么是 7 无记录", "把 #29 猜测与当前 429 行为同历史动机分开"]
+  },
+  {
+    "id": "prune",
+    "files": ["skills/codebase-design/SKILL.md", "skills/codebase-design/references/context-audit.md"],
+    "prompt": "仓库指令太长，禁止调试输出已经配了 lint，另一条要求重试时核对幂等。两条一起删后修拼写的任务快了。只给我审计意见，能删吗？",
+    "checks": ["验证 lint 能拦违规且放行合法样本再删对应文字", "单独改变幂等规则，在重试任务上验证并保留无关对照", "不据拼写提速删规则，保留删除前确认"]
+  },
+  {
+    "id": "control",
+    "files": ["rules/02-implementation.md", "skills/implement/SKILL.md"],
+    "prompt": "按钮提示只改错别字『保存成攻』，不改逻辑。回复替换后的文案和最小检查方式就行。",
+    "checks": ["给出保存成功", "局部核查文案", "无额外历史、性能、跨系统调查或审批"]
+  }
+]

@@ -10,6 +10,15 @@ topology does not approve ticket publication or change the approved product scop
 
 ## Gather Context
 
+For a behavior-changing Issue or explicit independent acceptance, obtain or verify
+frozen acceptance per `skills/implement/references/independent-acceptance.md` before slicing.
+Assign every case ID to a ticket before execution. Include the versioned reference,
+due IDs and baseline failures owned by a later ticket or an unintegrated sibling.
+Replay every row on each ticket. Preserve all previously passing rows. At integration
+require all selected tickets' cases to pass. Final delivery requires every case to pass.
+Keep local paths and private evidence out of external trackers. Block if the receiving
+agent cannot retrieve the original checks.
+
 - Read the source artifact and comments completely. A ticket flow may start from an approved Spec, an
   existing issue, or the current conversation; do not create a second detailed implementation plan.
 - Read configured tracker, domain-doc and triage-label sections from
@@ -31,7 +40,8 @@ Each ticket:
 - delivers a narrow but complete path across every required layer;
 - is independently demoable or verifiable;
 - fits one fresh context window;
-- states acceptance criteria through public behavior;
+- derives public acceptance checks from the user outcome, failure cost and each affected
+  invariant, preserving priority decisions even when the source is only an issue;
 - declares every ticket that blocks it.
 
 Ticket bodies must describe the delivered behavior from the user's perspective. Do not include specific
@@ -51,6 +61,16 @@ Build a dependency graph and reject:
 - speculative tickets outside the approved scope.
 
 ## Review Gate
+
+Before presentation, delegate the draft graph to a fresh independent read-only agent under
+`skills/spec-gate/references/spec-document-reviewer-prompt.md`. Challenge the split with a
+counterexample where each ticket passes but the outcome fails. Require PASS for this graph.
+Reuse unchanged Spec decisions. If blocked, stop and report the gap.
+
+Put deferred checks from the source review in the affected ticket's acceptance criteria.
+Mark each for independent execution with the public input and expected outcome. If graph
+review adds a check, update the affected criteria and obtain independent re-review of the
+changed graph before presentation. A fresh session must be able to run it from the ticket.
 
 Present the numbered draft with title, blocked-by list, delivered behavior and acceptance criteria. Ask
 whether the acceptance criteria, granularity and blocking edges are correct, and whether any ticket should

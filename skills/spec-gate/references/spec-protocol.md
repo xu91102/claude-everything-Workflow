@@ -44,7 +44,8 @@ Return exactly one of:
 ```text
 READY_FOR_USER_REVIEW
 - spec_path
-- self_review_checks
+- independent_review (reviewer, reviewed version, counterexample and result)
+- self_review_checks (legacy field for draft checks only, never grants clearance)
 - non_blocking_risks
 
 BLOCKED_BY_UNRESOLVED_DECISION
@@ -52,6 +53,9 @@ BLOCKED_BY_UNRESOLVED_DECISION
 - blocking_reason
 - known_constraints
 - evidence
+
+REVIEW_BLOCKED
+- missing_review_or_evidence
 
 NOT_APPLICABLE
 - reason

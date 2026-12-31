@@ -1,11 +1,11 @@
 ---
 name: codebase-design
-description: Design deep modules/seams or run read-only architecture audit.
+description: Module design, architecture/rule audits, decision history.
 ---
 
 # Codebase Design
 
-Design deep modules: substantial behavior behind a small interface, placed at a clean seam and tested
+Design deep modules around clear seams: substantial behavior behind a small interface, placed at a clean seam and tested
 through that interface.
 
 ## Vocabulary
@@ -48,12 +48,26 @@ When the user explicitly requests an architecture-health audit, inspect high-chu
 shallow modules, pass-through layers, or leaked ordering/error invariants and report evidence-backed
 deepening candidates without modifying files.
 
+## Decision History
+
+For “why was this chosen?”, trace the introducing change and later revisions with `git log -S`
+or path history. Check the corresponding PR discussions or decision records. Cite each documented
+reason separately from inference and unknowns. Current behavior alone cannot establish past intent.
+Answer read-only and skip the design template.
+
 ## Context & Rules Audit
 
 When auditing bloated `AGENTS.md`, rules, or project docs in a repository, follow the 4-step
 inventory, shift-left, and blinded ablation guide in [references/context-audit.md](references/context-audit.md).
 
 ## Output
+
+Before delivering an interface proposal, map the user goal, invariants and failure cost to
+caller-visible checks. Require PASS from a fresh read-only agent using the independent review
+in `skills/spec-gate/references/spec-document-reviewer-prompt.md`. Test the proposal against
+a counterexample from an actual caller. Reuse a verdict for identical inputs. History queries
+and audits without a proposed design skip this gate.
+
 
 ```text
 Module:
