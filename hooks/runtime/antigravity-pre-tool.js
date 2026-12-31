@@ -70,7 +70,8 @@ function run(raw) {
   }
 
   const commitQualityPath = path.resolve(__dirname, "..", "commit-quality.js");
-  const result = spawnSync(process.execPath, [commitQualityPath], {
+  const flags = process.versions.bun ? require("./bun").bunArgs(__dirname) : [];
+  const result = spawnSync(process.execPath, [...flags, commitQualityPath], {
     input: JSON.stringify({ tool_input: { command: commandLine } }),
     cwd: workDir.cwd,
     encoding: "utf8",
